@@ -1,10 +1,12 @@
 package api
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -37,7 +39,11 @@ func (s *Server) Listen(port int, network bool) error {
 				s.serve(l)
 			}
 		}
-		return fmt.Errorf("port %d is in use or can't be opened: %w", port, err)
+		// Go doesn't translate the Windows error, 10048.
+		if errors.Is(err, syscall.EADDRINUSE) || errors.Is(err, syscall.Errno(10048)) {
+			return fmt.Errorf("port %d is used by another program", port)
+		}
+		return fmt.Errorf("port %d can't be opened: %w", port, err)
 	}
 	if old != nil {
 		old.Close()
@@ -45,6 +51,13 @@ func (s *Server) Listen(port int, network bool) error {
 	s.port, s.network = port, network
 	s.serve(l)
 	return nil
+}
+
+// Listening says whether anything can be posted.
+func (s *Server) Listening() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.current != nil
 }
 
 func open(port int, network bool) (net.Listener, error) {

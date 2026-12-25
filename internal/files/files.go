@@ -12,14 +12,20 @@ import (
 
 // WriteJSON replaces the file in one step, so a crash can't leave half of it.
 func WriteJSON(path string, v any) error {
-	data, err := json.MarshalIndent(v, "", "  ")
+	data, err := JSON(v)
 	if err != nil {
 		return err
 	}
-	return Write(path, append(data, '\n'))
+	return Write(path, data)
 }
 
-// Write replaces the file in one step. Only the user can read it.
+// JSON is v as it is written to a file.
+func JSON(v any) ([]byte, error) {
+	data, err := json.MarshalIndent(v, "", "  ")
+	return append(data, '\n'), err
+}
+
+// Write replaces the file in one step, and waits until it is safe from a power cut. Only the user can read it.
 func Write(path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
@@ -30,10 +36,17 @@ func Write(path string, data []byte) error {
 	}
 	defer os.Remove(tmp.Name())
 	_, err = tmp.Write(data)
-	if err = errors.Join(err, tmp.Close()); err != nil {
+	if err = errors.Join(err, tmp.Sync(), tmp.Close()); err != nil {
 		return err
 	}
-	return os.Rename(tmp.Name(), path)
+	if err := os.Rename(tmp.Name(), path); err != nil {
+		return err
+	}
+	if dir, err := os.Open(filepath.Dir(path)); err == nil {
+		dir.Sync() // the new name too; Windows can't, and doesn't need it
+		dir.Close()
+	}
+	return nil
 }
 
 // ReadJSON fills v from the file, and leaves it alone if there is none. A file that can't be understood is

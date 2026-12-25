@@ -55,8 +55,9 @@ func (a *app) pages() http.Handler {
 		return answer
 	})
 	on("click", func(get func(string) string) any {
-		a.run(func() { a.bar.Click(get("id"), get("url"), number(get("x"))) })
-		return nil
+		var isNew bool
+		a.run(func() { a.bar.Click(get("id"), get("url"), number(get("x"))); isNew = a.bar.IsNew(get("id")) })
+		return isNew
 	})
 	on("row", func(get func(string) string) any {
 		var r bar.Row
@@ -65,11 +66,7 @@ func (a *app) pages() http.Handler {
 		}
 		return nil
 	})
-	on("rest", func(get func(string) string) any {
-		var seen bool
-		a.run(func() { seen = a.bar.Rest(get("id")) })
-		return seen
-	})
+	on("scroll", func(get func(string) string) any { a.run(a.bar.Scrolled); return nil })
 	on("menu", func(get func(string) string) any {
 		window := a.win.bar
 		if get("from") == "list" {
@@ -81,12 +78,14 @@ func (a *app) pages() http.Handler {
 
 	on("settings", func(get func(string) string) any { return a.state(nil) })
 	on("settings/change", func(get func(string) string) any {
-		s := a.live.Get()
-		if err := json.Unmarshal([]byte(get("json")), &s); err != nil {
-			return a.state(errors.New("that is not a valid value"))
-		}
-		return a.state(a.live.Change(s))
+		return a.state(a.live.Edit(func(s *settings.Settings) error {
+			if err := json.Unmarshal([]byte(get("json")), s); err != nil {
+				return errors.New("that is not a valid value")
+			}
+			return nil
+		}))
 	})
+	on("port/retry", func(get func(string) string) any { return a.state(a.live.Retry()) })
 	on("token/copy", func(get func(string) string) any {
 		if a.Token() == "" || !a.wails.Clipboard.SetText(a.Token()) {
 			return a.state(errors.New("the token couldn't be copied"))
@@ -103,11 +102,12 @@ type state struct {
 	Screens  []string          `json:"screens"`
 	Token    string            `json:"token"`
 	Mac      bool              `json:"mac"`
+	Open     bool              `json:"open"` // the port is
 	Error    string            `json:"error"`
 }
 
 func (a *app) state(err error) state {
-	s := state{Settings: a.live.Get(), Token: a.Token(), Mac: runtime.GOOS == "darwin"}
+	s := state{Settings: a.live.Get(), Token: a.Token(), Mac: runtime.GOOS == "darwin", Open: a.Listening()}
 	if s.Settings.Shortcut != "" {
 		s.Shortcut = pretty(s.Settings.Shortcut)
 	}

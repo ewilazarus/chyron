@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
-	"path/filepath"
 	"runtime"
 
 	"github.com/ewilazarus/chyron/internal/files"
@@ -34,25 +34,35 @@ func Default() Settings {
 	}
 }
 
-// Load always returns usable settings. A value that makes no sense gets its default, and the error says which;
-// the file stays, with a copy in <path>.broken because the next save replaces it. A file that isn't JSON at all
-// gives the defaults.
+// Load always returns usable settings, and changes nothing on the disk. A value that makes no sense gets its default,
+// and the error says which. A missing file, or one that isn't JSON at all, gives the defaults.
 func Load(path string) (Settings, error) {
-	s := Default()
 	data, err := os.ReadFile(path)
-	if err != nil || !json.Valid(data) {
-		if err := files.ReadJSON(path, &s); err != nil {
-			return Default(), err
-		}
-		return s, nil
+	if errors.Is(err, fs.ErrNotExist) {
+		return Default(), nil
 	}
+	if err != nil {
+		return Default(), err
+	}
+	s := Default()
+	err = json.Unmarshal(data, &s)
 	// A value of the wrong type is reported, but the rest is still read.
-	wrong := errors.Join(json.Unmarshal(data, &s), s.repair())
-	if wrong == nil {
-		return s, nil
+	if wrong := (*json.UnmarshalTypeError)(nil); err != nil && !errors.As(err, &wrong) {
+		return Default(), fmt.Errorf("%s: %w", path, err)
 	}
-	return s, errors.Join(fmt.Errorf("%s: %w; the file is copied to %s.broken", path, wrong, filepath.Base(path)),
-		files.Write(path+".broken", data))
+	if err = errors.Join(err, s.repair()); err != nil {
+		return s, fmt.Errorf("%s: %w", path, err)
+	}
+	return s, nil
+}
+
+// KeepAside copies the file to <path>.broken, because the next save replaces it.
+func KeepAside(path string) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	return files.Write(path+".broken", data)
 }
 
 func (s Settings) Save(path string) error {

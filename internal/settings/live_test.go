@@ -158,3 +158,35 @@ func TestARefusedShortcutCanBeTriedAgain(t *testing.T) {
 		t.Errorf("%v, registered %q", err, sys.shortcut)
 	}
 }
+
+func TestQuickChangesDoNotUndoEachOther(t *testing.T) {
+	l, _, _ := live(t, Default(), Default())
+	begun, done := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(done)
+		l.Edit(func(s *Settings) error {
+			close(begun)
+			time.Sleep(100 * time.Millisecond)
+			s.Height = 40
+			return nil
+		})
+	}()
+	<-begun
+	l.Edit(func(s *Settings) error { s.Edge = "top"; return nil })
+	<-done
+	if s := l.Get(); s.Height != 40 || s.Edge != "top" {
+		t.Errorf("got %+v", s)
+	}
+}
+
+func TestTheSamePortCanBeTriedAgain(t *testing.T) {
+	l, sys, _ := live(t, Default(), Default())
+	sys.port = 0 // it was taken at the start
+	if err := l.Retry(); err != nil || sys.port != Default().Port {
+		t.Errorf("%v, port %d", err, sys.port)
+	}
+	sys.refuse = "port"
+	if l.Retry() == nil {
+		t.Error("no error")
+	}
+}

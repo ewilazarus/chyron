@@ -59,7 +59,9 @@ Colour says what kind of news it is (`level`); **brightness and a dot say whethe
 ```
 
 - When something new arrives, its tint fades in once, over about a second. That is the only movement on the bar.
-- **It becomes seen** when it is clicked, or the pointer rests on it for a second (not if the pointer has not moved since the topic appeared: nobody may be there). "Mark all as seen" is in the right-click menu.
+- **Only a click on what is new makes it seen** (decided by the user). Hovering does not, and neither does opening a list: each new row
+  keeps its dot until it is clicked, and the topic is new until all of them were. A level that got worse is seen by opening the
+  list. "Mark all as seen" is in the right-click menu.
 - **What counts as new.** Without a list: a new topic, or a changed text, level or link. With a list: a new topic, a row added, or
   a level that got worse. A list's headline changing is not news by itself, so reviewing a PR takes 4 down to 3 quietly.
 - In an open list, the new rows carry the dot. Rows are told apart by link, or by text when they have none.
@@ -117,7 +119,7 @@ defaults are used (call). `-addr` and the other command-line flags override it f
 
 `GET /topics` lists them, `DELETE /topics/{id}` removes one. Bad requests get a 400 that says what is wrong.
 
-- **Dismissed or muted topics.** A dismissed topic stays away until its content changes, so a source that repeats itself does
+- **Dismissed or muted topics.** A dismissed topic stays away until its content changes (it is forgotten after a month without a post), so a source that repeats itself does
   not bring it back. Clicking an urgent topic dismisses it as well as opening it. Rows in a list cannot be dismissed: they go when the
   source drops them. A mute is by topic id, and new content does not lift it.
 - Topics, dismissals, mutes and what has been seen survive a restart. Time spent closed counts towards `ttl`.

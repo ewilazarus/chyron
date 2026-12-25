@@ -26,6 +26,7 @@ type Config struct {
 	Path         string // of the settings file
 	Stored, Used settings.Settings
 	Listen       func(port int, network bool) error
+	Listening    func() bool
 	Token        func() string // empty unless other machines may post
 	ReplaceToken func() error
 	Show         <-chan struct{} // the app was started again
@@ -117,7 +118,7 @@ func (a *app) loop() {
 	s := a.live.Get()
 	if err := a.shortcut("", s.Shortcut); err != nil {
 		a.live.NoShortcut()
-		a.Store.Put(topics.Topic{ID: ShortcutTopic, Level: "warn", Text: "Shortcut " + pretty(s.Shortcut) + " is taken or not possible. See Settings"})
+		a.Store.Put(topics.Topic{ID: ShortcutTopic, Level: "warn", TTL: topics.MaxTTL, Text: "Shortcut " + pretty(s.Shortcut) + " is taken or not possible. See Settings"})
 	}
 	a.running.Store(true)
 	a.show(s)
@@ -156,10 +157,14 @@ func (a *app) look() {
 }
 
 func (a *app) allScreens() []bar.Screen {
-	out := []bar.Screen{}
-	for _, s := range a.wails.Screen.GetAll() {
+	out, screens, names := []bar.Screen{}, a.wails.Screen.GetAll(), []string{}
+	for _, s := range screens {
+		names = append(names, s.Name)
+	}
+	names = bar.Distinct(screenNames(names))
+	for i, s := range screens {
 		rect := func(r application.Rect) bar.Rect { return bar.Rect{X: r.X, Y: r.Y, W: r.Width, H: r.Height} }
-		out = append(out, bar.Screen{Name: s.Name, Rect: rect(s.WorkArea), Whole: rect(s.Bounds), Main: s.IsPrimary})
+		out = append(out, bar.Screen{Name: names[i], Rect: rect(s.WorkArea), Whole: rect(s.Bounds), Main: s.IsPrimary})
 	}
 	return out
 }

@@ -17,22 +17,25 @@ type screen struct {
 	frames    []Frame
 	rows      []Row
 	open      string
+	opened    bool // the last ShowList was for a list that just opened
 	links     []string
 	runs      []string
 	onBar     [2]int
 	onList    [2]int
 }
 
-func (s *screen) ShowBar(r Rect)              { s.bar = r }
-func (s *screen) HideBar()                    { s.bar = Rect{} }
-func (s *screen) DrawBar(f Frame)             { s.frames = append(s.frames, f) }
-func (s *screen) ShowList(r Rect, rows []Row) { s.list, s.rows = r, rows }
-func (s *screen) HideList()                   { s.list, s.rows = Rect{}, nil }
-func (s *screen) MarkOpen(id string)          { s.open = id }
-func (s *screen) PointBar(x, y int)           { s.onBar = [2]int{x, y} }
-func (s *screen) PointList(x, y int)          { s.onList = [2]int{x, y} }
-func (s *screen) OpenLink(link string)        { s.links = append(s.links, link) }
-func (s *screen) Run(id, command string)      { s.runs = append(s.runs, id+": "+command) }
+func (s *screen) ShowBar(r Rect)  { s.bar = r }
+func (s *screen) HideBar()        { s.bar = Rect{} }
+func (s *screen) DrawBar(f Frame) { s.frames = append(s.frames, f) }
+func (s *screen) ShowList(r Rect, rows []Row, opened bool) {
+	s.list, s.rows, s.opened = r, rows, opened
+}
+func (s *screen) HideList()              { s.list, s.rows = Rect{}, nil }
+func (s *screen) MarkOpen(id string)     { s.open = id }
+func (s *screen) PointBar(x, y int)      { s.onBar = [2]int{x, y} }
+func (s *screen) PointList(x, y int)     { s.onList = [2]int{x, y} }
+func (s *screen) OpenLink(link string)   { s.links = append(s.links, link) }
+func (s *screen) Run(id, command string) { s.runs = append(s.runs, id+": "+command) }
 
 func (s *screen) texts() string {
 	if len(s.frames) == 0 {
@@ -233,7 +236,7 @@ func TestListOpensAndCloses(t *testing.T) {
 	w.bar.Click("prs", "", 90)
 	want(t, "list", w.win.list, Rect{90, 1590, 459, 78})
 	want(t, "marked", w.win.open, "prs")
-	want(t, "seen", w.store.Views()[0].New, false)
+	want(t, "still new", w.store.Views()[0].New, true)
 	want(t, "new rows still marked", []bool{w.win.rows[0].New, w.win.rows[1].New}, []bool{true, true})
 	w.bar.Click("prs", "", 90)
 	want(t, "second click", w.win.list, Rect{})
@@ -330,29 +333,6 @@ func TestNothingOldStaysUnderAParkedPointer(t *testing.T) {
 	w.store.Delete("prs")
 	w.pass(5 * time.Second)
 	want(t, "list of a removed topic", w.win.list, Rect{})
-}
-
-func TestResting(t *testing.T) {
-	w := start(t)
-	w.put(link)
-	w.pass(time.Second)
-	w.point(100, 1680)
-	want(t, "accepted", w.bar.Rest("log"), true)
-	want(t, "new", w.store.Views()[0].New, false)
-}
-
-func TestNewsUnderAParkedPointerStaysNew(t *testing.T) {
-	w := start(t)
-	w.put(link)
-	w.pass(time.Second)
-	w.point(100, 1680)
-	w.pass(time.Minute) // nobody there
-	w.put(topics.Topic{ID: "log", Text: "Log failed", URL: link.URL})
-	w.pass(5 * time.Second)
-	want(t, "accepted", w.bar.Rest("log"), false)
-	want(t, "new", w.store.Views()[0].New, true)
-	w.point(101, 1680) // somebody is back
-	want(t, "accepted after moving", w.bar.Rest("log"), true)
 }
 
 func TestShowBringsAHiddenBarBack(t *testing.T) {
@@ -487,6 +467,7 @@ func TestPick(t *testing.T) {
 		"default is the main one": {both, "", dell},
 		"by name":                 {both, "XG27ACS", asus},
 		"part, any case":          {both, "xg27", asus},
+		"exactly, not a part":     {[]Screen{{Name: "DELL 24"}, {Name: "DELL 2"}}, "DELL 2", Screen{Name: "DELL 2"}},
 		"unplugged":               {[]Screen{dell}, "XG27ACS", dell},
 		"no main one":             {[]Screen{asus}, "", asus},
 	} {
@@ -603,4 +584,95 @@ func TestRowsWithCommands(t *testing.T) {
 	w.bar.Finished("jobs", nil)
 	w.bar.ClickRow(page) // the list is closed
 	want(t, "after closing", len(w.win.runs), 1)
+}
+
+func TestAnUpdateIsNotAnOpening(t *testing.T) {
+	w := start(t)
+	w.put(list)
+	w.pass(time.Second)
+	w.point(100, 1680)
+	w.bar.Click("prs", "", 90)
+	want(t, "opened", w.win.opened, true)
+	changed := list
+	changed.Items = list.Items[1:]
+	w.put(changed)
+	w.pass(5 * time.Second)
+	want(t, "rows", len(w.win.rows), 1)
+	want(t, "opened by the update", w.win.opened, false)
+}
+
+func TestAListHoldsStillWhileItIsScrolled(t *testing.T) {
+	w := start(t)
+	w.put(list)
+	w.pass(time.Second)
+	w.point(100, 1680)
+	w.bar.Click("prs", "", 90)
+	w.point(100, 1640)
+	w.pass(5 * time.Second)
+	w.bar.Scrolled()
+	changed := list
+	changed.Items = list.Items[1:]
+	w.put(changed)
+	w.pass(time.Second)
+	want(t, "rows while scrolling", len(w.win.rows), 2)
+	w.pass(2 * time.Second)
+	want(t, "rows after it", len(w.win.rows), 1)
+}
+
+func TestDistinct(t *testing.T) {
+	want(t, "names", Distinct([]string{"DELL", "XG27ACS", "DELL", "DELL"}), []string{"DELL", "XG27ACS", "DELL (2)", "DELL (3)"})
+}
+
+func (w *world) newRows() (out []bool) {
+	for _, r := range w.win.rows {
+		out = append(out, r.New)
+	}
+	return out
+}
+
+func TestOnlyAClickOnANewRowClearsItsDot(t *testing.T) {
+	w := start(t)
+	w.put(list)
+	w.pass(time.Second)
+	w.point(100, 1680)
+	w.pass(5 * time.Second)
+	want(t, "after hovering", w.bar.IsNew("prs"), true)
+	w.bar.Click("prs", "", 90)
+	want(t, "rows", w.newRows(), []bool{true, true})
+	w.bar.Click("prs", "", 90) // closes it
+	w.bar.Click("prs", "", 90)
+	want(t, "rows, opened again", w.newRows(), []bool{true, true})
+	want(t, "topic after opening", w.bar.IsNew("prs"), true)
+
+	w.bar.ClickRow(w.win.rows[0])
+	w.bar.Click("prs", "", 90)
+	want(t, "rows after a click on the first", w.newRows(), []bool{false, true})
+	want(t, "topic", w.bar.IsNew("prs"), true)
+	w.bar.ClickRow(w.win.rows[1])
+	want(t, "topic after both", w.bar.IsNew("prs"), false)
+}
+
+func TestClickingARowWithoutALinkClearsItsDotAtOnce(t *testing.T) {
+	w := start(t)
+	w.put(topics.Topic{ID: "a", Text: "x", Items: []topics.Item{{Text: "one"}, {Text: "two"}}})
+	w.pass(time.Second)
+	w.point(100, 1680)
+	w.bar.Click("a", "", 90)
+	w.bar.ClickRow(w.win.rows[1])
+	want(t, "rows", w.newRows(), []bool{true, false})
+	want(t, "opened again", w.win.opened, false)
+}
+
+func TestAWorseLevelIsSeenByOpeningTheList(t *testing.T) {
+	w := start(t)
+	quiet := list
+	quiet.Quiet = true
+	w.put(quiet)
+	worse := list
+	worse.Level = "warn"
+	w.put(worse)
+	w.pass(time.Second)
+	want(t, "new", w.bar.IsNew("prs"), true)
+	w.bar.Click("prs", "", 90)
+	want(t, "new after opening", w.bar.IsNew("prs"), false)
 }

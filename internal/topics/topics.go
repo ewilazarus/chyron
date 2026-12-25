@@ -17,6 +17,9 @@ const (
 	maxID      = 200
 	maxSeconds = 10 * 365 * 24 * 60 * 60
 	defaultTTL = 24 * time.Hour
+	remembered = 30 * 24 * time.Hour // how long a dismissal outlives the last post
+
+	MaxTTL = maxSeconds // for what must not go by itself
 )
 
 // ranks orders levels by how bad they are.
@@ -63,6 +66,7 @@ type entry struct {
 
 // Store is safe to use from several goroutines.
 type Store struct {
+	saving   sync.Mutex // taken before mu
 	mu       sync.Mutex
 	now      func() time.Time
 	entries  []*entry
@@ -113,6 +117,8 @@ func (s *Store) purge(now time.Time) {
 
 func (e *entry) expires() (time.Time, bool) {
 	switch {
+	case e.Dismissed: // it has to stay known, or the same news would come back
+		return e.Updated.Add(max(remembered, time.Duration(e.Topic.TTL)*time.Second)), true
 	case e.Topic.TTL > 0:
 		return e.Updated.Add(time.Duration(e.Topic.TTL) * time.Second), true
 	case e.Topic.Level == "urgent":
@@ -226,16 +232,23 @@ func (s *Store) Delete(id string) bool {
 
 // Views returns what belongs on the bar, in order of arrival.
 func (s *Store) Views() []View {
+	views, _ := s.State()
+	return views
+}
+
+// State is Views and the next moment they change with nobody doing anything; zero if they won't. Both are for the
+// same moment, so no change can fall between them.
+func (s *Store) State() (views []View, next time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
 	s.purge(now)
-	views := []View{}
+	views = []View{}
 	for _, e := range s.entries {
 		if _, muted := s.mutes[e.Topic.ID]; muted || e.Dismissed {
 			continue
 		}
-		v := View{Topic: e.Topic, New: e.Fresh || len(e.NewRows) > 0}
+		v := View{Topic: e.Topic, New: e.isNew()}
 		v.Items = slices.Clone(e.Topic.Items)
 		at, ok := e.stale()
 		v.Stale = ok && !now.Before(at)
@@ -246,19 +259,59 @@ func (s *Store) Views() []View {
 		}
 		views = append(views, v)
 	}
-	return views
+
+	consider := func(at time.Time, ok bool) {
+		if ok && at.After(now) && (next.IsZero() || at.Before(next)) {
+			next = at
+		}
+	}
+	for _, e := range s.entries {
+		consider(e.expires())
+		consider(e.stale())
+	}
+	for _, until := range s.mutes {
+		consider(until, !until.IsZero())
+	}
+	return views, next
 }
 
+func (e *entry) isNew() bool { return e.Fresh || len(e.NewRows) > 0 }
+
 func (e *entry) see() bool {
-	wasNew := e.Fresh || len(e.NewRows) > 0
+	wasNew := e.isNew()
 	e.Fresh, e.NewRows = false, nil
 	return wasNew
 }
 
+// Seen is for a whole topic, with all its rows.
 func (s *Store) Seen(id string) {
 	s.change(func(time.Time) bool {
 		i := s.index(id)
 		return i >= 0 && s.entries[i].see()
+	})
+}
+
+// Opened says that a list was opened. That shows its level, but its new rows stay new until they are clicked.
+func (s *Store) Opened(id string) {
+	s.change(func(time.Time) bool {
+		i := s.index(id)
+		if i < 0 || !s.entries[i].Fresh {
+			return false
+		}
+		s.entries[i].Fresh = false
+		return true
+	})
+}
+
+// SeenRow says that a row of a list was clicked.
+func (s *Store) SeenRow(id string, it Item) {
+	s.change(func(time.Time) bool {
+		i := s.index(id)
+		if i < 0 || !s.entries[i].NewRows[it.key()] {
+			return false
+		}
+		delete(s.entries[i].NewRows, it.key())
+		return true
 	})
 }
 
@@ -311,27 +364,6 @@ func (s *Store) Muted() []string {
 	}
 	slices.Sort(ids)
 	return ids
-}
-
-// Next is the next moment the bar changes with nobody doing anything.
-func (s *Store) Next() (time.Time, bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	now := s.now()
-	var next time.Time
-	consider := func(at time.Time, ok bool) {
-		if ok && at.After(now) && (next.IsZero() || at.Before(next)) {
-			next = at
-		}
-	}
-	for _, e := range s.entries {
-		consider(e.expires())
-		consider(e.stale())
-	}
-	for _, until := range s.mutes {
-		consider(until, !until.IsZero())
-	}
-	return next, !next.IsZero()
 }
 
 // clean checks a topic and puts its texts on one line.

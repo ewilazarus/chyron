@@ -17,7 +17,8 @@ body { border: 1px solid #3a4060; padding: 4px; overflow-y: auto; background: li
 <body>
 <script>
 // Called from Go.
-function render(rows) {
+function render(rows, opened) {
+  const at = opened ? 0 : document.body.scrollTop;
   document.body.replaceChildren(...rows.map(r => {
     const e = el('div', `item ${level(r.level)}`, icon(r.icon), el('span', 'text', r.text), el('small', '', r.note));
     if (r.list) e.append(el('small', '', '›'));
@@ -25,7 +26,7 @@ function render(rows) {
     e.row = r;
     return e;
   }));
-  document.body.scrollTop = 0;
+  document.body.scrollTop = at;
   hot = null;
   pointer(px, py);
 }
@@ -38,5 +39,11 @@ addEventListener('contextmenu', event => {
   ask('menu', { from: 'list', id: event.target.closest?.('.item')?.row.id ?? '', x: event.clientX, y: event.clientY });
 });
 document.body.addEventListener('scroll', () => pointer(px, py));
+let told = 0;
+addEventListener('wheel', event => {
+  if (event.timeStamp - told < 300) return;
+  told = event.timeStamp;
+  ask('scroll');
+}, { passive: true });
 start('list');
 </script>

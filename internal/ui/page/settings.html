@@ -25,6 +25,7 @@ p { margin: 6px 0; color: var(--seen); line-height: 1.45; }
 <label>Start at login <input id="start_at_login" type="checkbox"></label>
 <h2>Who can post</h2>
 <label>Port <input id="port" type="number" min="1024" max="65535"></label>
+<div class="line" id="closed" hidden><p>This port is not open, so nothing can be posted.</p><button id="retry">Try again</button></div>
 <label>Accept from <select id="network"><option value="">only this computer</option><option value="1">also other machines, with the token</option></select></label>
 <div id="remote" hidden>
   <div class="line"><input id="token" readonly aria-label="Token"><button id="copy">Copy</button><button id="replace">Replace</button></div>
@@ -53,10 +54,23 @@ function fill(s) {
   for (const id of checks) $(id).checked = v[id];
   $('token').value = s.token;
   $('remote').hidden = !v.network;
+  $('closed').hidden = s.open;
   $('error').hidden = !s.error;
   $('error').textContent = s.error;
 }
-const change = async values => fill(await ask('settings/change', { json: JSON.stringify(values) }));
+// One change after the other. Only the last answer is shown, or it would undo what was entered since.
+let queue = Promise.resolve(), waiting = 0, failed = '';
+function change(values) {
+  waiting++;
+  queue = queue.then(async () => {
+    waiting--;
+    const s = await ask('settings/change', { json: JSON.stringify(values) });
+    failed ||= s.error;
+    if (waiting) return;
+    fill({ ...s, error: failed });
+    failed = '';
+  }).catch(console.error);
+}
 for (const id of ['screen', 'edge']) $(id).onchange = e => change({ [id]: e.target.value });
 for (const id of numbers) $(id).onchange = e => change({ [id]: e.target.valueAsNumber });
 for (const id of checks) $(id).onchange = e => change({ [id]: e.target.checked });
@@ -66,6 +80,7 @@ $('copy').onclick = async () => {
   fill(s);
   if (!s.error) { $('copy').textContent = 'Copied'; setTimeout(() => $('copy').textContent = 'Copy', 1500); }
 };
+$('retry').onclick = async () => fill(await ask('port/retry'));
 $('replace').onclick = async () => fill(await ask('token/replace'));
 
 const named = { Space: 'space', ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Home: 'home', End: 'end',

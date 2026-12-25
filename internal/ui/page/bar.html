@@ -69,9 +69,12 @@ function markOpen(id) {
   for (const e of bar.children) e.classList.toggle('open', e.topic.id === id);
 }
 const topicAt = event => event.target.closest?.('#bar .item');
-addEventListener('click', event => {
+addEventListener('click', async event => {
   const e = topicAt(event);
-  if (e) ask('click', { id: e.topic.id, url: e.topic.url ?? '', x: Math.round(e.getBoundingClientRect().left) });
+  if (!e) return;
+  const isNew = await ask('click', { id: e.topic.id, url: e.topic.url ?? '', x: Math.round(e.getBoundingClientRect().left) });
+  // At once, because the bar holds still while the pointer moves.
+  if (e.topic.id !== '+') e.classList.toggle('new', e.topic.new &&= isNew);
 });
 addEventListener('contextmenu', event => {
   event.preventDefault();

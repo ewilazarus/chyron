@@ -3,6 +3,7 @@ package main
 import (
 	"testing"
 
+	"github.com/ewilazarus/chyron/internal/command"
 	"github.com/ewilazarus/chyron/internal/settings"
 )
 
@@ -27,5 +28,14 @@ func TestFlags(t *testing.T) {
 		if (err != nil) != c.bad || !c.bad && got != c.want {
 			t.Errorf("%s: %+v, %v", name, got, err)
 		}
+	}
+}
+
+func TestAnEmptyArgumentShowsTheUsage(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("AppData", home)
+	if err := run([]string{""}); err == nil || err.Error() != command.Usage {
+		t.Errorf("got %v", err)
 	}
 }

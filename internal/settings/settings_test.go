@@ -72,3 +72,37 @@ func TestValuesThatMakeNoSense(t *testing.T) {
 		t.Errorf("the defaults are refused: %v", err)
 	}
 }
+
+func TestOneBadValueDoesNotResetTheOthers(t *testing.T) {
+	for name, c := range map[string]struct {
+		file string
+		want func(*Settings)
+	}{
+		"out of range":        {`{"edge":"top","height":500,"port":9000}`, func(s *Settings) { s.Edge, s.Port = "top", 9000 }},
+		"several":             {`{"edge":"left","height":40,"port":80,"network":true}`, func(s *Settings) { s.Height, s.Network = 40, true }},
+		"text for a bad bar":  {`{"height":500,"text_size":30,"port":9000}`, func(s *Settings) { s.Port = 9000 }},
+		"text for a low bar":  {`{"height":20,"text_size":30}`, func(s *Settings) { s.Height = 20 }},
+		"wrong type":          {`{"edge":"top","height":"40","port":9000}`, func(s *Settings) { s.Edge, s.Port = "top", 9000 }},
+		"wrong type and size": {`{"edge":"top","height":"40","port":80}`, func(s *Settings) { s.Edge = "top" }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "settings.json")
+			os.WriteFile(path, []byte(c.file), 0o600)
+			want := Default()
+			c.want(&want)
+			got, err := Load(path)
+			if err == nil {
+				t.Error("nothing said")
+			}
+			if got != want {
+				t.Errorf("got %+v, want %+v", got, want)
+			}
+			// The next start has to find the good values too, and the next save must not lose the bad ones.
+			for _, p := range []string{path, path + ".broken"} {
+				if b, _ := os.ReadFile(p); string(b) != c.file {
+					t.Errorf("%s has %q", filepath.Base(p), b)
+				}
+			}
+		})
+	}
+}

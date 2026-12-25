@@ -59,7 +59,7 @@ curl -X DELETE http://127.0.0.1:7788/topics/prs
 | `stale_after` | seconds until it is dimmed as out of date |
 
 **What counts as new:** a new topic, or another text, level or link. For a topic with a list: an added row or a worse level, so a
-count that goes down is not news. A dismissed topic stays away until it has something new to say.
+count that goes down is not news. A dismissed topic stays away until it has something new to say, or nothing was posted to it for a month.
 
 In PowerShell, a program with windows is not waited for. Pipe it to get its output and exit code: `chyron list | Out-Host`.
 

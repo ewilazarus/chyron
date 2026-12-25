@@ -28,13 +28,19 @@ func Load(path string, now func() time.Time) (*Store, error) {
 }
 
 func (s *Store) Save(path string) error {
-	// Held while writing, so an older state can't overwrite a newer one.
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return files.WriteJSON(path, saved{s.entries, s.mutes})
+	s.saving.Lock() // so an older state can't overwrite a newer one
+	defer s.saving.Unlock()
+	s.mu.Lock() // not while writing: the bar would wait for the disk
+	data, err := files.JSON(saved{s.entries, s.mutes})
+	s.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	return files.Write(path, data)
 }
 
-// KeepSaved saves after changes, at most once per interval. stop writes what is still waiting.
+// KeepSaved saves after changes, at most once per interval, and tries again if that fails, less and less often.
+// stop writes what is still waiting.
 func (s *Store) KeepSaved(path string, every time.Duration, done func(error)) (stop func()) {
 	changed, quit, finished := make(chan struct{}, 1), make(chan struct{}), make(chan struct{})
 	s.OnChange(func() {
@@ -45,26 +51,42 @@ func (s *Store) KeepSaved(path string, every time.Duration, done func(error)) (s
 	})
 	go func() {
 		defer close(finished)
+		failed, wait, retry := false, every, every
 		for {
-			select {
-			case <-changed:
-			case <-quit:
+			if !failed {
 				select {
 				case <-changed:
-					done(s.Save(path))
-				default:
+				case <-quit:
+					select {
+					case <-changed:
+						done(s.Save(path))
+					default:
+					}
+					return
 				}
-				return
 			}
 			select {
-			case <-time.After(every):
+			case <-time.After(wait):
 			case <-quit:
 			}
 			select { // everything up to here is in this save
 			case <-changed:
 			default:
 			}
-			done(s.Save(path))
+			err := s.Save(path)
+			done(err)
+			failed, wait = err != nil, every
+			if failed {
+				retry = min(2*retry, max(every, time.Minute))
+				wait = retry
+				select {
+				case <-quit:
+					return
+				default:
+				}
+			} else {
+				retry = every
+			}
 		}
 	}()
 	return sync.OnceFunc(func() { close(quit); <-finished })

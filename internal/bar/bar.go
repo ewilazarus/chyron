@@ -76,7 +76,8 @@ type Windows interface {
 	ShowBar(Rect)
 	HideBar()
 	DrawBar(Frame)
-	ShowList(Rect, []Row)
+	// ShowList opens a list, or brings the open one up to date: then it must not jump.
+	ShowList(r Rect, rows []Row, opened bool)
 	HideList()
 	MarkOpen(id string)
 	PointBar(x, y int)
@@ -188,22 +189,25 @@ func (b *Bar) held(now time.Time) bool {
 	return (b.inBar || b.inList) && now.Sub(b.moved) < settle
 }
 
+// Scrolled is as good as a moved pointer: somebody is reading.
+func (b *Bar) Scrolled() { b.moved = b.now() }
+
 func (b *Bar) draw(now time.Time) {
 	select {
 	case <-b.changed:
 	default:
 	}
 	b.drawn = now
-	views, since := b.store.Views(), map[string]time.Time{}
+	views, next := b.store.State()
+	since := map[string]time.Time{}
 	for _, v := range views {
 		since[v.ID] = now
 		if b.asDrawn(v) {
 			since[v.ID] = b.since[v.ID]
 		}
 	}
-	b.views, b.since = views, since
+	b.views, b.since, b.next = views, since, next
 	slices.SortStableFunc(b.views, func(p, q topics.View) int { return rank(p) - rank(q) })
-	b.next, _ = b.store.Next()
 	force := b.force
 	b.force = false
 
@@ -370,7 +374,7 @@ func (b *Bar) ClickRow(r Row) {
 // since the topic appeared: then there may be nobody there.
 func (b *Bar) Rest(id string) bool {
 	if v, ok := find(b.store.Views(), id); ok && b.asDrawn(v) && b.moved.After(b.since[id]) {
-		b.store.Seen(id)
+		b.store.Glance(id)
 		return true
 	}
 	return false
@@ -420,11 +424,12 @@ func (b *Bar) showList(id string, x int) {
 	if !b.look.Top {
 		r.Y = b.rect.Y - r.H
 	}
-	if b.open != id {
+	opened := b.open != id
+	if opened {
 		b.win.MarkOpen(id)
 	}
 	b.open, b.openAt, b.rows, b.listRect, b.left = id, x, rows, r, time.Time{}
-	b.win.ShowList(r, slices.Clone(rows))
+	b.win.ShowList(r, slices.Clone(rows), opened)
 }
 
 func RowHeight(l Look) int { return int(l.TextSize*2.5 + 0.5) }
@@ -503,12 +508,30 @@ func (b *Bar) pointerWait(now time.Time) time.Duration {
 	return 500 * time.Millisecond
 }
 
+// Distinct numbers names that repeat, such as those of two equal screens.
+func Distinct(names []string) []string {
+	out, count := []string{}, map[string]int{}
+	for _, n := range names {
+		count[n]++
+		if count[n] > 1 {
+			n = fmt.Sprintf("%s (%d)", n, count[n])
+		}
+		out = append(out, n)
+	}
+	return out
+}
+
 // Pick finds the screen the user chose by name or part of it, or else the main one.
 func Pick(screens []Screen, wanted string) (Screen, bool) {
 	if len(screens) == 0 {
 		return Screen{}, false
 	}
 	if wanted != "" {
+		for _, s := range screens {
+			if s.Name == wanted {
+				return s, true
+			}
+		}
 		for _, s := range screens {
 			if strings.Contains(strings.ToLower(s.Name), strings.ToLower(wanted)) {
 				return s, true

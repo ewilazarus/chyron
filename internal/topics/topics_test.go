@@ -189,17 +189,17 @@ func TestTimesSurviveSleep(t *testing.T) {
 
 func TestNextSaysWhenTheBarChangesByItself(t *testing.T) {
 	s, c := newStore()
-	if _, ok := s.Next(); ok {
+	if _, next := s.State(); !next.IsZero() {
 		t.Error("nothing to wait for on an empty store")
 	}
 	put(t, s, Topic{ID: "a", Text: "x", TTL: 100, StaleAfter: 40})
-	next, _ := s.Next()
+	_, next := s.State()
 	want(t, "goes stale", next.Sub(c.t), 40*time.Second)
 	c.forward(40 * time.Second)
-	next, _ = s.Next()
+	_, next = s.State()
 	want(t, "expires", next.Sub(c.t), 60*time.Second)
 	s.Mute("a", c.t.Add(10*time.Second))
-	next, _ = s.Next()
+	_, next = s.State()
 	want(t, "mute ends", next.Sub(c.t), 10*time.Second)
 }
 
@@ -331,4 +331,32 @@ func TestHasCommand(t *testing.T) {
 	want(t, "plain", Topic{Text: "x", URL: "https://x.test"}.HasCommand(), false)
 	want(t, "topic", Topic{Run: "true"}.HasCommand(), true)
 	want(t, "row", Topic{Items: []Item{{Text: "a"}, {Text: "b", Run: "true"}}}.HasCommand(), true)
+}
+
+func TestADismissedTopicStaysAwayAfterItsTime(t *testing.T) {
+	for name, topic := range map[string]Topic{
+		"a day": {ID: "a", Text: "x"}, "a minute": {ID: "a", Text: "x", TTL: 60}, "urgent": {ID: "a", Text: "x", Level: "urgent"},
+	} {
+		s, c := newStore()
+		put(t, s, topic)
+		s.Dismiss("a")
+		c.forward(7 * 24 * time.Hour)
+		put(t, s, topic)
+		want(t, name+": after a week", ids(s), "")
+		c.forward(31 * 24 * time.Hour)
+		s.Views()
+		want(t, name+": remembered after a month of silence", len(s.entries), 0)
+	}
+}
+
+// Time goes on between two looks at the clock.
+func TestNoChangeFallsBetweenTheViewsAndTheNextOne(t *testing.T) {
+	c := &clock{time.Date(2026, 12, 25, 9, 0, 0, 0, time.UTC)}
+	s := New(func() time.Time { c.forward(time.Second); return c.t })
+	put(t, s, Topic{ID: "a", Text: "x", TTL: 10})
+	for range 20 {
+		if views, next := s.State(); len(views) > 0 && next.IsZero() {
+			t.Fatal("the topic is shown, and nothing says when it goes")
+		}
+	}
 }

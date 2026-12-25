@@ -231,7 +231,7 @@ func TestATakenPortKeepsTheOldOne(t *testing.T) {
 	other, _ := net.Listen("tcp", "127.0.0.1:0")
 	defer other.Close()
 	taken := other.Addr().(*net.TCPAddr).Port
-	if err := s.Listen(taken, false); err == nil || !strings.Contains(err.Error(), "in use") {
+	if err := s.Listen(taken, false); err == nil || !strings.Contains(err.Error(), "used by another program") {
 		t.Errorf("error: %v", err)
 	}
 	if !Running(mine) {
@@ -239,5 +239,20 @@ func TestATakenPortKeepsTheOldOne(t *testing.T) {
 	}
 	if Running(taken) {
 		t.Error("another program was taken for chyron")
+	}
+}
+
+func TestWhyAPortIsNotOpen(t *testing.T) {
+	_, h := handler()
+	s := &Server{Handler: h}
+	defer s.Close()
+	if err := s.Listen(70000, false); err == nil || strings.Contains(err.Error(), "used") || !strings.Contains(err.Error(), "can't be opened") {
+		t.Errorf("an impossible port: %v", err)
+	}
+	if s.Listening() {
+		t.Error("listening after a failure")
+	}
+	if err := s.Listen(freePort(t), false); err != nil || !s.Listening() {
+		t.Errorf("%v, listening %v", err, s.Listening())
 	}
 }

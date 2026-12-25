@@ -34,12 +34,21 @@ func (l *Live) Get() Settings { return *l.used.Load() }
 
 // Change applies and saves new settings. If one is refused, everything stays as it was.
 func (l *Live) Change(s Settings) error {
+	return l.Edit(func(now *Settings) error { *now = s; return nil })
+}
+
+// Edit is Change for a part of the settings. Edits wait for each other, so none undoes another.
+func (l *Live) Edit(f func(*Settings) error) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	old := l.Get()
+	s := old
+	if err := f(&s); err != nil {
+		return err
+	}
 	if err := s.Check(); err != nil {
 		return err
 	}
-	old := l.Get()
 	undo := []func(){}
 	try := func(changed bool, do func() error, back func()) error {
 		if !changed {
@@ -97,4 +106,12 @@ func (l *Live) NoShortcut() {
 	s := l.Get()
 	s.Shortcut = ""
 	l.used.Store(&s)
+}
+
+// Retry opens the port again that is in the settings, after another program had it.
+func (l *Live) Retry() error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	s := l.Get()
+	return l.sys.Listen(s.Port, s.Network)
 }

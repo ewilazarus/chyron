@@ -73,3 +73,51 @@ func TestSavingIsNotDoneForEveryPost(t *testing.T) {
 	}
 	want(t, "saved", ids(again), "busy last")
 }
+
+func TestAFailedSaveIsTriedAgain(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "dir")
+	os.WriteFile(dir, nil, 0o600) // a file where the folder should be
+	path := filepath.Join(dir, "topics.json")
+	s, _ := newStore()
+	results := make(chan error, 100)
+	stop := s.KeepSaved(path, 10*time.Millisecond, func(err error) { results <- err })
+	put(t, s, Topic{ID: "a", Text: "x"})
+	if err := <-results; err == nil {
+		t.Fatal("saved into a file")
+	}
+	os.Remove(dir)
+	for deadline := time.After(3 * time.Second); ; {
+		select {
+		case err := <-results:
+			if err != nil {
+				continue
+			}
+			stop()
+			again, _ := Load(path, s.now)
+			want(t, "saved", ids(again), "a")
+			return
+		case <-deadline:
+			t.Fatal("not tried again")
+		}
+	}
+}
+
+func TestStoppingWhileSavingFails(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "dir")
+	os.WriteFile(dir, nil, 0o600)
+	s, _ := newStore()
+	tries := 0
+	stop := s.KeepSaved(filepath.Join(dir, "topics.json"), 10*time.Millisecond, func(error) { tries++ })
+	put(t, s, Topic{ID: "a", Text: "x"})
+	time.Sleep(50 * time.Millisecond)
+	done := make(chan struct{})
+	go func() { stop(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		t.Fatal("doesn't stop")
+	}
+	if tries > 10 {
+		t.Errorf("%d tries", tries)
+	}
+}

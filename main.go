@@ -42,7 +42,11 @@ func run(args []string) error {
 	settingsPath, tokenPath, topicsPath := filepath.Join(dir, "settings.json"), filepath.Join(dir, "token"), filepath.Join(dir, "topics.json")
 	stored, settingsErr := settings.Load(settingsPath)
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
-		return command.Run(args, stored.Port, os.Stdout)
+		err := command.Run(args, stored.Port, os.Stdout)
+		if err != nil && settingsErr != nil { // then the port may be the wrong one
+			return errors.Join(err, settingsErr)
+		}
+		return err
 	}
 	used, err := flags(args, stored)
 	if err != nil {
@@ -61,7 +65,7 @@ func run(args []string) error {
 		log.SetOutput(io.MultiWriter(f, os.Stderr))
 	}
 	if settingsErr != nil {
-		log.Println("using defaults for what is wrong in the settings:", settingsErr)
+		log.Println("using defaults for what is wrong in the settings:", errors.Join(settingsErr, settings.KeepAside(settingsPath)))
 	}
 	store, err := topics.Load(topicsPath, time.Now)
 	if err != nil {
@@ -96,8 +100,8 @@ func run(args []string) error {
 	}
 	if err := listen(used.Port, used.Network); err != nil {
 		log.Println(err)
-		store.Put(topics.Topic{ID: portTopic, Level: "warn",
-			Text: fmt.Sprintf("Port %d is taken, so nothing can be posted. See Settings", used.Port)})
+		store.Put(topics.Topic{ID: portTopic, Level: "warn", TTL: topics.MaxTTL,
+			Text: fmt.Sprintf("Can't receive: %v. See Settings", err)})
 	}
 	stop := store.KeepSaved(topicsPath, time.Second, func(err error) {
 		if err != nil {
@@ -106,7 +110,7 @@ func run(args []string) error {
 	})
 	defer server.Close()
 	return ui.Run(ui.Config{
-		Store: store, Path: settingsPath, Stored: stored, Used: used, Listen: listen, Show: show, Stopped: stop,
+		Store: store, Path: settingsPath, Stored: stored, Used: used, Listen: listen, Listening: server.Listening, Show: show, Stopped: stop,
 		Token: func() string { return *token.Load() },
 		ReplaceToken: func() error {
 			secret, err := api.ReplaceToken(tokenPath)

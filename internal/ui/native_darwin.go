@@ -74,3 +74,6 @@ func openURL(link string) error { return exec.Command("/usr/bin/open", link).Run
 func shell(command string) *exec.Cmd {
 	return exec.Command(cmp.Or(os.Getenv("SHELL"), "/bin/zsh"), "-l", "-c", command)
 }
+
+// screenNames is for Windows; the Mac's names are good.
+func screenNames(names []string) []string { return names }

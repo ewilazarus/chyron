@@ -17,22 +17,25 @@ type screen struct {
 	frames    []Frame
 	rows      []Row
 	open      string
+	opened    bool // the last ShowList was for a list that just opened
 	links     []string
 	runs      []string
 	onBar     [2]int
 	onList    [2]int
 }
 
-func (s *screen) ShowBar(r Rect)              { s.bar = r }
-func (s *screen) HideBar()                    { s.bar = Rect{} }
-func (s *screen) DrawBar(f Frame)             { s.frames = append(s.frames, f) }
-func (s *screen) ShowList(r Rect, rows []Row) { s.list, s.rows = r, rows }
-func (s *screen) HideList()                   { s.list, s.rows = Rect{}, nil }
-func (s *screen) MarkOpen(id string)          { s.open = id }
-func (s *screen) PointBar(x, y int)           { s.onBar = [2]int{x, y} }
-func (s *screen) PointList(x, y int)          { s.onList = [2]int{x, y} }
-func (s *screen) OpenLink(link string)        { s.links = append(s.links, link) }
-func (s *screen) Run(id, command string)      { s.runs = append(s.runs, id+": "+command) }
+func (s *screen) ShowBar(r Rect)  { s.bar = r }
+func (s *screen) HideBar()        { s.bar = Rect{} }
+func (s *screen) DrawBar(f Frame) { s.frames = append(s.frames, f) }
+func (s *screen) ShowList(r Rect, rows []Row, opened bool) {
+	s.list, s.rows, s.opened = r, rows, opened
+}
+func (s *screen) HideList()              { s.list, s.rows = Rect{}, nil }
+func (s *screen) MarkOpen(id string)     { s.open = id }
+func (s *screen) PointBar(x, y int)      { s.onBar = [2]int{x, y} }
+func (s *screen) PointList(x, y int)     { s.onList = [2]int{x, y} }
+func (s *screen) OpenLink(link string)   { s.links = append(s.links, link) }
+func (s *screen) Run(id, command string) { s.runs = append(s.runs, id+": "+command) }
 
 func (s *screen) texts() string {
 	if len(s.frames) == 0 {
@@ -487,6 +490,7 @@ func TestPick(t *testing.T) {
 		"default is the main one": {both, "", dell},
 		"by name":                 {both, "XG27ACS", asus},
 		"part, any case":          {both, "xg27", asus},
+		"exactly, not a part":     {[]Screen{{Name: "DELL 24"}, {Name: "DELL 2"}}, "DELL 2", Screen{Name: "DELL 2"}},
 		"unplugged":               {[]Screen{dell}, "XG27ACS", dell},
 		"no main one":             {[]Screen{asus}, "", asus},
 	} {
@@ -603,4 +607,69 @@ func TestRowsWithCommands(t *testing.T) {
 	w.bar.Finished("jobs", nil)
 	w.bar.ClickRow(page) // the list is closed
 	want(t, "after closing", len(w.win.runs), 1)
+}
+
+func TestRestingOnAListKeepsItsNewRowsMarked(t *testing.T) {
+	w := start(t)
+	w.put(list)
+	w.pass(time.Second)
+	w.point(100, 1680)
+	want(t, "accepted", w.bar.Rest("prs"), true)
+	want(t, "topic is new", w.store.Views()[0].New, false)
+	w.bar.Click("prs", "", 90)
+	want(t, "new rows in the list", []bool{w.win.rows[0].New, w.win.rows[1].New}, []bool{true, true})
+	w.bar.Click("prs", "", 90) // closes it
+	w.bar.Click("prs", "", 90)
+	want(t, "opened again", []bool{w.win.rows[0].New, w.win.rows[1].New}, []bool{false, false})
+}
+
+func TestANewRowAfterRestingIsNews(t *testing.T) {
+	w := start(t)
+	w.put(list)
+	w.pass(time.Second)
+	w.point(100, 1680)
+	w.bar.Rest("prs")
+	w.put(list)
+	want(t, "after a repeat", w.store.Views()[0].New, false)
+	more := list
+	more.Items = append([]topics.Item{{Text: "three", URL: "https://x.test/3"}}, list.Items...)
+	w.put(more)
+	want(t, "after another row", w.store.Views()[0].New, true)
+}
+
+func TestAnUpdateIsNotAnOpening(t *testing.T) {
+	w := start(t)
+	w.put(list)
+	w.pass(time.Second)
+	w.point(100, 1680)
+	w.bar.Click("prs", "", 90)
+	want(t, "opened", w.win.opened, true)
+	changed := list
+	changed.Items = list.Items[1:]
+	w.put(changed)
+	w.pass(5 * time.Second)
+	want(t, "rows", len(w.win.rows), 1)
+	want(t, "opened by the update", w.win.opened, false)
+}
+
+func TestAListHoldsStillWhileItIsScrolled(t *testing.T) {
+	w := start(t)
+	w.put(list)
+	w.pass(time.Second)
+	w.point(100, 1680)
+	w.bar.Click("prs", "", 90)
+	w.point(100, 1640)
+	w.pass(5 * time.Second)
+	w.bar.Scrolled()
+	changed := list
+	changed.Items = list.Items[1:]
+	w.put(changed)
+	w.pass(time.Second)
+	want(t, "rows while scrolling", len(w.win.rows), 2)
+	w.pass(2 * time.Second)
+	want(t, "rows after it", len(w.win.rows), 1)
+}
+
+func TestDistinct(t *testing.T) {
+	want(t, "names", Distinct([]string{"DELL", "XG27ACS", "DELL", "DELL"}), []string{"DELL", "XG27ACS", "DELL (2)", "DELL (3)"})
 }

@@ -45,8 +45,8 @@ func (w *windows) HideList()           { w.list.Hide() }
 func (w *windows) MarkOpen(id string)  { call(w.bar, "markOpen", id) }
 func (w *windows) PointBar(x, y int)   { call(w.bar, "pointer", x, y) }
 func (w *windows) PointList(x, y int)  { call(w.list, "pointer", x, y) }
-func (w *windows) ShowList(r bar.Rect, rows []bar.Row) {
-	call(w.list, "render", rows)
+func (w *windows) ShowList(r bar.Rect, rows []bar.Row, opened bool) {
+	call(w.list, "render", rows, opened)
 	place(w.list, r)
 }
 

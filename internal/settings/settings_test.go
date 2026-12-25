@@ -45,6 +45,22 @@ func TestABrokenFileGivesTheDefaults(t *testing.T) {
 	}
 }
 
+// chyron set, rm and list read the settings too, perhaps while the user is editing them.
+func TestLoadingTouchesNothing(t *testing.T) {
+	for _, content := range []string{`{"height": 50, "edge"`, `{"height": 500}`} {
+		dir := t.TempDir()
+		path := filepath.Join(dir, "settings.json")
+		os.WriteFile(path, []byte(content), 0o600)
+		Load(path)
+		if b, _ := os.ReadFile(path); string(b) != content {
+			t.Errorf("%s: the file is now %q", content, b)
+		}
+		if all, _ := os.ReadDir(dir); len(all) != 1 {
+			t.Errorf("%s: left %v", content, all)
+		}
+	}
+}
+
 func TestValuesThatMakeNoSense(t *testing.T) {
 	for name, change := range map[string]func(*Settings){
 		"edge":           func(s *Settings) { s.Edge = "left" },
@@ -98,6 +114,9 @@ func TestOneBadValueDoesNotResetTheOthers(t *testing.T) {
 				t.Errorf("got %+v, want %+v", got, want)
 			}
 			// The next start has to find the good values too, and the next save must not lose the bad ones.
+			if err := KeepAside(path); err != nil {
+				t.Error(err)
+			}
 			for _, p := range []string{path, path + ".broken"} {
 				if b, _ := os.ReadFile(p); string(b) != c.file {
 					t.Errorf("%s has %q", filepath.Base(p), b)

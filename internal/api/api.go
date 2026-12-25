@@ -25,10 +25,23 @@ func Handler(s *topics.Store, token func() string, show func()) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /topics", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(s.Views())
+		views := s.Views()
+		if !local(r) { // commands can hold passwords, and this is not encrypted
+			for i := range views {
+				views[i].Run = ""
+				for j := range views[i].Items {
+					views[i].Items[j].Run = ""
+				}
+			}
+		}
+		json.NewEncoder(w).Encode(views)
 	})
 	mux.HandleFunc("PUT /topics/{id}", func(w http.ResponseWriter, r *http.Request) {
 		t, err := decode(http.MaxBytesReader(w, r.Body, maxBody))
+		if err == nil && t.HasCommand() && !local(r) {
+			http.Error(w, "refused: a command (run) is accepted only from this computer", http.StatusForbidden)
+			return
+		}
 		if err == nil {
 			t.ID = r.PathValue("id")
 			err = s.Put(t)

@@ -17,6 +17,7 @@ var (
 	getWindowRect       = user32.NewProc("GetWindowRect")
 	getClassName        = user32.NewProc("GetClassNameW")
 	getWindowLong       = user32.NewProc("GetWindowLongW")
+	setWindowLong       = user32.NewProc("SetWindowLongW")
 	isZoomed            = user32.NewProc("IsZoomed")
 	setWindowPos        = user32.NewProc("SetWindowPos")
 )
@@ -39,7 +40,27 @@ func raise(w *application.WebviewWindow) {
 	})
 }
 
-func prepare(*application.WebviewWindow, bool) {}
+// prepare makes a window a plain pop-up. Windows forces a minimum height of 39 pixels on the kind Wails makes.
+func prepare(w *application.WebviewWindow, _ bool) {
+	const index, overlapped, popup = ^uintptr(15), 0xCF0000, 0x80000000 // GWL_STYLE is -16
+	const noSize, noMove, noOrder, noActivate, frameChanged = 1, 2, 4, 0x10, 0x20
+	application.InvokeSync(func() {
+		h := uintptr(w.NativeWindow())
+		if h == 0 {
+			return
+		}
+		style, _, _ := getWindowLong.Call(h, index)
+		setWindowLong.Call(h, index, style&^overlapped|popup)
+		setWindowPos.Call(h, 0, 0, 0, 0, 0, noSize|noMove|noOrder|noActivate|frameChanged)
+	})
+}
+
+// shell runs a command as if typed after "cmd /c", without showing a console.
+func shell(command string) *exec.Cmd {
+	c := exec.Command("cmd.exe")
+	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000, CmdLine: `cmd.exe /d /s /c "` + command + `"`}
+	return c
+}
 
 // covered says whether the window in front fills the whole screen the bar is on, as games and videos do.
 func covered(screen bar.Rect) bool {

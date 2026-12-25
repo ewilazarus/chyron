@@ -10,7 +10,10 @@ import (
 )
 
 // windows draws what package bar decides. The pages answer through /ui/... in pages.go.
-type windows struct{ bar, list *application.WebviewWindow }
+type windows struct {
+	bar, list *application.WebviewWindow
+	run       func(id, command string)
+}
 
 func call(w *application.WebviewWindow, f string, args ...any) {
 	js := f + "("
@@ -46,6 +49,8 @@ func (w *windows) ShowList(r bar.Rect, rows []bar.Row) {
 	call(w.list, "render", rows)
 	place(w.list, r)
 }
+
+func (w *windows) Run(id, command string) { w.run(id, command) }
 
 func (w *windows) OpenLink(link string) {
 	go func() {

@@ -153,6 +153,29 @@ func TestShowReachesARunningApp(t *testing.T) {
 	}
 }
 
+func TestCommandsOnlyFromThisComputer(t *testing.T) {
+	remote := func(r *http.Request) {
+		r.RemoteAddr = "10.0.0.33:5000"
+		r.Header.Set("Authorization", "Bearer "+secret)
+	}
+	for _, body := range []string{`{"text":"x","run":"open -a Notes"}`, `{"text":"x","items":[{"text":"a"},{"text":"b","run":"true"}]}`} {
+		s, h := handler()
+		if w := send(h, "PUT", "/topics/a", body, remote); w.Code != 403 || !strings.Contains(w.Body.String(), "command") || len(s.Views()) != 0 {
+			t.Errorf("other machine: %d %s", w.Code, w.Body)
+		}
+		if w := send(h, "PUT", "/topics/a", body, nil); w.Code != 204 || !s.Views()[0].HasCommand() {
+			t.Errorf("here: %d %s", w.Code, w.Body)
+		}
+		if w := send(h, "GET", "/topics", "", nil); !strings.Contains(w.Body.String(), `"run"`) {
+			t.Errorf("list here: %s", w.Body)
+		}
+		// A command can hold a password, and the way to other machines is not encrypted.
+		if w := send(h, "GET", "/topics", "", remote); w.Code != 200 || strings.Contains(w.Body.String(), `"run"`) {
+			t.Errorf("list for another machine: %s", w.Body)
+		}
+	}
+}
+
 func TestToken(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "x", "token")
 	first, err := Token(path)

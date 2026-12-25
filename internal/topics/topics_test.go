@@ -95,6 +95,7 @@ func TestWhatIsNew(t *testing.T) {
 		"same again":          {plain, plain, false},
 		"other text":          {plain, with(plain, func(t *Topic) { t.Text = "Backup failed" }), true},
 		"other link":          {plain, with(plain, func(t *Topic) { t.URL = "https://x.test/2" }), true},
+		"other command":       {Topic{ID: "x", Text: "Job", Run: "a"}, Topic{ID: "x", Text: "Job", Run: "b"}, true},
 		"other level":         {plain, with(plain, func(t *Topic) { t.Level = "info" }), true},
 		"only another icon":   {plain, with(plain, func(t *Topic) { t.Icon = "f09b" }), false},
 		"quiet text":          {plain, with(plain, func(t *Topic) { t.Text = "50%"; t.Quiet = true }), false},
@@ -255,6 +256,8 @@ func TestBadTopicsAreRefused(t *testing.T) {
 		"stale that overflows":  {ID: "a", Text: "x", StaleAfter: 1 << 60},
 		"201 items":             {ID: "a", Text: "x", Items: many},
 		"item without text":     {ID: "a", Text: "x", Items: []Item{{URL: "https://x.test"}}},
+		"link and command":      {ID: "a", Text: "x", URL: "https://x.test", Run: "true"},
+		"both in an item":       {ID: "a", Text: "x", Items: []Item{{Text: "x", URL: "https://x.test", Run: "true"}}},
 		"file link":             {ID: "a", Text: "x", URL: "file:///etc/passwd"},
 		"script link":           {ID: "a", Text: "x", URL: "JavaScript:alert(1)"},
 		"data link":             {ID: "a", Text: "x", URL: "data:text/html,x"},
@@ -322,4 +325,10 @@ func TestViewsAreCopies(t *testing.T) {
 	put(t, s, Topic{ID: "a", Text: "x", Items: rows("one")})
 	view(t, s, "a").Items[0].Text = "changed"
 	want(t, "row", view(t, s, "a").Items[0].Text, "one")
+}
+
+func TestHasCommand(t *testing.T) {
+	want(t, "plain", Topic{Text: "x", URL: "https://x.test"}.HasCommand(), false)
+	want(t, "topic", Topic{Run: "true"}.HasCommand(), true)
+	want(t, "row", Topic{Items: []Item{{Text: "a"}, {Text: "b", Run: "true"}}}.HasCommand(), true)
 }

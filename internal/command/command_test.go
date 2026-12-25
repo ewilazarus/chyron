@@ -35,6 +35,22 @@ func TestSet(t *testing.T) {
 	}
 }
 
+func TestSetCommands(t *testing.T) {
+	s, port := start(t)
+	if err := Run([]string{"set", "a", "--text", "A", "--run", "echo hi | wc"}, port, &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := Run([]string{"set", "b", "--text", "B", "--item", "Restart a|b|run: ps | grep x|wc"}, port, &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Views()[0].Run; got != "echo hi | wc" {
+		t.Errorf("topic: %q", got)
+	}
+	if got, want := s.Views()[1].Items[0], (topics.Item{Text: "Restart a|b", Run: "ps | grep x|wc"}); got != want {
+		t.Errorf("row: %+v", got)
+	}
+}
+
 func TestSetAPlainQuietTopic(t *testing.T) {
 	s, port := start(t)
 	if err := Run([]string{"set", "b", "--text", "50%", "--url", "https://x.test", "--quiet"}, port, &bytes.Buffer{}); err != nil {

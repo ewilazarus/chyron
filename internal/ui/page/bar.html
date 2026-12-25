@@ -29,7 +29,7 @@ const bar = document.getElementById('bar'), ruler = document.getElementById('rul
 let frame = null, open = '', asked = 0;
 
 function cell(t) {
-  const e = el('div', `item ${level(t.level)}`, icon(t.icon), el('span', 'text', t.text));
+  const e = el('div', `item ${level(t.level)}`, icon(t.running ? 'f252' : t.icon), el('span', 'text', t.text));
   if (t.list) e.append(el('span', 'arrow', document.body.classList.contains('top') ? '\uf0d7' : '\uf0d8'));
   for (const name of ['new', 'stale', 'arrived']) e.classList.toggle(name, !!t[name]);
   e.topic = t;

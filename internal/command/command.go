@@ -22,7 +22,9 @@ const Usage = `usage:
       --icon CODE             a Nerd Font character or its code, such as f09b
       --level LEVEL           info, good, warn or urgent
       --url LINK              opened by a click
+      --run COMMAND           a shell command, run by a click instead of a link
       --item "TEXT|LINK"      a row of the topic's list; repeat it for more
+      --item "TEXT|run:CMD"   a row that runs a command
       --ttl SECONDS           when it disappears (default: a day; urgent stays)
       --stale-after SECONDS   when it is dimmed as out of date
       --quiet                 this change is not news
@@ -61,11 +63,16 @@ func parse(id string, args []string) (topics.Topic, error) {
 	f.StringVar(&t.Icon, "icon", "", "")
 	f.StringVar(&t.Level, "level", "", "")
 	f.StringVar(&t.URL, "url", "", "")
+	f.StringVar(&t.Run, "run", "", "")
 	f.IntVar(&t.TTL, "ttl", 0, "")
 	f.IntVar(&t.StaleAfter, "stale-after", 0, "")
 	f.BoolVar(&t.Quiet, "quiet", false, "")
 	f.Func("item", "", func(s string) error {
 		it := topics.Item{Text: s}
+		if text, run, ok := strings.Cut(s, "|run:"); ok { // a command may contain a | itself
+			t.Items = append(t.Items, topics.Item{Text: text, Run: strings.TrimSpace(run)})
+			return nil
+		}
 		// Only the part after the last | can be the link, and only if it is one: titles may contain a |.
 		if i := strings.LastIndex(s, "|"); i >= 0 {
 			if link, err := url.Parse(strings.TrimSpace(s[i+1:])); err == nil && link.Scheme != "" {

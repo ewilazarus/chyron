@@ -25,6 +25,7 @@ var ranks = map[string]int{"": 0, "info": 0, "good": 0, "warn": 1, "urgent": 2}
 type Item struct {
 	Text string `json:"text"`
 	URL  string `json:"url,omitempty"`
+	Run  string `json:"run,omitempty"` // a shell command, instead of a link
 	Icon string `json:"icon,omitempty"`
 	Note string `json:"note,omitempty"`
 }
@@ -36,6 +37,7 @@ type Topic struct {
 	Icon       string `json:"icon,omitempty"`
 	Level      string `json:"level,omitempty"`
 	URL        string `json:"url,omitempty"`
+	Run        string `json:"run,omitempty"` // a shell command, instead of a link
 	Items      []Item `json:"items,omitempty"`
 	TTL        int    `json:"ttl,omitempty"`
 	StaleAfter int    `json:"stale_after,omitempty"`
@@ -182,7 +184,7 @@ func (e *entry) replace(t Topic, now time.Time) {
 		return
 	}
 	if t.Items == nil {
-		if !t.Quiet && (old.Text != t.Text || old.URL != t.URL || old.Level != t.Level) {
+		if !t.Quiet && (old.Text != t.Text || old.URL != t.URL || old.Run != t.Run || old.Level != t.Level) {
 			e.Fresh, e.Dismissed = true, false
 		}
 		return
@@ -351,6 +353,8 @@ func clean(t Topic) (Topic, error) {
 		return t, errors.New("stale_after must be a number of seconds, at most ten years")
 	case len(t.Items) > maxItems:
 		return t, fmt.Errorf("more than %d items", maxItems)
+	case t.URL != "" && t.Run != "":
+		return t, errors.New("use url or run, not both")
 	}
 	if err := CheckLink(t.URL); err != nil {
 		return t, err
@@ -361,6 +365,9 @@ func clean(t Topic) (Topic, error) {
 		it.Text, it.Note = oneLine(it.Text), oneLine(it.Note)
 		if it.Text == "" {
 			return t, fmt.Errorf("item %d: text is required", i+1)
+		}
+		if it.URL != "" && it.Run != "" {
+			return t, fmt.Errorf("item %d: use url or run, not both", i+1)
 		}
 		if err := CheckLink(it.URL); err != nil {
 			return t, fmt.Errorf("item %d: %w", i+1, err)
@@ -386,4 +393,9 @@ func CheckLink(link string) error {
 		return fmt.Errorf("%s links are not allowed", u.Scheme)
 	}
 	return nil
+}
+
+// HasCommand says whether the topic or one of its rows can run something.
+func (t Topic) HasCommand() bool {
+	return t.Run != "" || slices.ContainsFunc(t.Items, func(i Item) bool { return i.Run != "" })
 }

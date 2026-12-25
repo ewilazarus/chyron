@@ -1,6 +1,7 @@
 package bar
 
 import (
+	"errors"
 	"fmt"
 	"reflect"
 	"strings"
@@ -17,6 +18,7 @@ type screen struct {
 	rows      []Row
 	open      string
 	links     []string
+	runs      []string
 	onBar     [2]int
 	onList    [2]int
 }
@@ -30,6 +32,7 @@ func (s *screen) MarkOpen(id string)          { s.open = id }
 func (s *screen) PointBar(x, y int)           { s.onBar = [2]int{x, y} }
 func (s *screen) PointList(x, y int)          { s.onList = [2]int{x, y} }
 func (s *screen) OpenLink(link string)        { s.links = append(s.links, link) }
+func (s *screen) Run(id, command string)      { s.runs = append(s.runs, id+": "+command) }
 
 func (s *screen) texts() string {
 	if len(s.frames) == 0 {
@@ -474,7 +477,7 @@ func TestFit(t *testing.T) {
 }
 
 func TestPick(t *testing.T) {
-	dell, asus := Screen{"DELL U3223QE", Rect{0, 0, 3008, 1692}, true}, Screen{"XG27ACS", Rect{3008, 0, 2560, 1440}, false}
+	dell, asus := Screen{Name: "DELL U3223QE", Rect: Rect{0, 0, 3008, 1692}, Main: true}, Screen{Name: "XG27ACS", Rect: Rect{3008, 0, 2560, 1440}}
 	both := []Screen{asus, dell}
 	for name, c := range map[string]struct {
 		screens []Screen
@@ -537,4 +540,67 @@ func TestTheShortcutDoesNotHideAnEmptyBar(t *testing.T) {
 	w.put(link)
 	w.pass(time.Second)
 	want(t, "bar", w.win.bar, Rect{0, 1668, 3000, 32})
+}
+
+var job = topics.Topic{ID: "job", Text: "Job failed", Run: "retry-job"}
+
+func (w *world) running() bool { return w.win.frames[len(w.win.frames)-1].Topics[0].Running }
+
+func TestClickingATopicWithACommand(t *testing.T) {
+	w := start(t)
+	w.put(job)
+	w.pass(time.Second)
+	w.bar.Click("job", "", 0)
+	w.bar.Click("job", "", 0) // a double click
+	w.pass(time.Second)
+	want(t, "ran once", w.win.runs, []string{"job: retry-job"})
+	want(t, "shown as running", w.running(), true)
+	want(t, "new", w.store.Views()[0].New, false)
+	w.bar.Finished("job", nil)
+	w.pass(time.Second)
+	want(t, "still running", w.running(), false)
+	want(t, "topics", w.win.texts(), "Job failed")
+	w.bar.Click("job", "", 0)
+	want(t, "can run again", len(w.win.runs), 2)
+}
+
+func TestAFailedCommandSaysSo(t *testing.T) {
+	w := start(t)
+	urgent := job
+	urgent.Level = "urgent"
+	w.put(urgent)
+	w.pass(time.Second)
+	w.bar.Click("job", "", 0)
+	w.pass(time.Second)
+	want(t, "dismissed", w.win.bar, Rect{})
+	w.bar.Finished("job", errors.New("no such job"))
+	w.pass(time.Second)
+	want(t, "topics", w.win.texts(), "Command of “Job failed” failed: no such job")
+	want(t, "level", w.store.Views()[0].Level, "warn")
+}
+
+func TestACommandThatWasNotShownDoesNotRun(t *testing.T) {
+	w := start(t)
+	w.put(job)
+	w.pass(time.Second)
+	other := job
+	other.Run = "delete-everything"
+	w.put(other)
+	w.bar.Click("job", "", 0)
+	want(t, "runs", len(w.win.runs), 0)
+}
+
+func TestRowsWithCommands(t *testing.T) {
+	w := start(t)
+	w.put(topics.Topic{ID: "jobs", Text: "2 jobs", Items: []topics.Item{{Text: "one", Run: "retry 1"}, {Text: "two", Run: "retry 2"}}})
+	w.pass(time.Second)
+	w.bar.Click("jobs", "", 0)
+	two := w.win.rows[1]
+	page := Row{Index: two.Index, ID: two.ID, Text: two.Text, New: two.New} // what comes back from the page
+	w.bar.ClickRow(page)
+	want(t, "ran", w.win.runs, []string{"jobs: retry 2"})
+	want(t, "list", w.win.list, Rect{})
+	w.bar.Finished("jobs", nil)
+	w.bar.ClickRow(page) // the list is closed
+	want(t, "after closing", len(w.win.runs), 1)
 }

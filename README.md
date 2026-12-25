@@ -52,7 +52,8 @@ curl -X DELETE http://127.0.0.1:7788/topics/prs
 | `icon` | a [Nerd Font](https://www.nerdfonts.com/cheat-sheet) character or its code, such as `f09b` |
 | `level` | `info` (default), `good`, `warn` or `urgent` |
 | `url` | opened by a click, when there is no list |
-| `items` | `[{"text", "url", "icon", "note"}]`; an empty list removes the topic |
+| `run` | a shell command, run by a click instead of opening a link |
+| `items` | `[{"text", "url" or "run", "icon", "note"}]`; an empty list removes the topic |
 | `quiet` | `true` if this change is not news, such as progress |
 | `ttl` | seconds until it disappears; a day by default, never for `urgent` |
 | `stale_after` | seconds until it is dimmed as out of date |
@@ -61,6 +62,19 @@ curl -X DELETE http://127.0.0.1:7788/topics/prs
 count that goes down is not news. A dismissed topic stays away until it has something new to say.
 
 In PowerShell, a program with windows is not waited for. Pipe it to get its output and exit code: `chyron list | Out-Host`.
+
+## Run a command
+
+```sh
+chyron set nightly --text "Nightly job failed" --level warn --run "my-jobs retry nightly"
+chyron set jobs --text "2 failed jobs" --item "Retry import|run:my-jobs retry import" --item "Retry export|run:my-jobs retry export"
+```
+
+A click runs it in your login shell (`cmd` on Windows), in your home folder, with the topic's id in `CHYRON_TOPIC`. The icon
+is an hourglass while it runs. If it fails, the last line it printed goes on the bar.
+
+**Commands are accepted only from this computer**, whatever the settings say. Other machines can't post them, with or without the token,
+and don't see them in the list of topics.
 
 ## From other machines
 

@@ -35,6 +35,8 @@ static void prepare(void *window, bool overFullScreen) {
 import "C"
 
 import (
+	"cmp"
+	"os"
 	"os/exec"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -62,3 +64,8 @@ func raise(*application.WebviewWindow) {}
 func covered(bar.Rect) bool { return false }
 
 func openURL(link string) error { return exec.Command("/usr/bin/open", link).Run() }
+
+// shell uses the user's own login shell, so that commands are found: an app starts with a bare PATH.
+func shell(command string) *exec.Cmd {
+	return exec.Command(cmp.Or(os.Getenv("SHELL"), "/bin/zsh"), "-l", "-c", command)
+}

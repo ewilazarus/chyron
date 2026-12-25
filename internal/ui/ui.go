@@ -59,6 +59,12 @@ func Run(c Config) error {
 		Listen: c.Listen, Shortcut: a.shortcut, Login: a.login, Show: func(s settings.Settings) { a.run(func() { a.show(s) }) },
 	})
 	a.win = &windows{bar: a.wails.Window.NewWithOptions(panel("bar", "/bar.html")), list: a.wails.Window.NewWithOptions(panel("list", "/list.html"))}
+	a.win.run = func(id, command string) {
+		go func() {
+			err := runShell(id, command)
+			a.run(func() { a.bar.Finished(id, err) })
+		}()
+	}
 	a.bar = bar.New(c.Store, a.win, time.Now)
 	c.Store.OnChange(func() { a.bar.Changed(); a.kick() })
 	if runtime.GOOS == "darwin" { // without a menu, copy and paste don't work in the settings window
@@ -141,14 +147,14 @@ func (a *app) look() {
 		return
 	}
 	a.bar.SetScreen(screen.Rect)
-	a.bar.SetCovered(!s.OverFullScreen && covered(screen.Rect))
+	a.bar.SetCovered(!s.OverFullScreen && covered(screen.Whole))
 }
 
 func (a *app) allScreens() []bar.Screen {
 	out := []bar.Screen{}
 	for _, s := range a.wails.Screen.GetAll() {
-		b := s.Bounds
-		out = append(out, bar.Screen{Name: s.Name, Rect: bar.Rect{X: b.X, Y: b.Y, W: b.Width, H: b.Height}, Main: s.IsPrimary})
+		rect := func(r application.Rect) bar.Rect { return bar.Rect{X: r.X, Y: r.Y, W: r.Width, H: r.Height} }
+		out = append(out, bar.Screen{Name: s.Name, Rect: rect(s.WorkArea), Whole: rect(s.Bounds), Main: s.IsPrimary})
 	}
 	return out
 }

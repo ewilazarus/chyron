@@ -109,7 +109,8 @@ defaults are used (call). `-addr` and the other command-line flags override it f
 | `icon` | a Nerd Font character or its code, such as `f09b` |
 | `level` | `info` (default), `good`, `warn`, `urgent` |
 | `url` | opened on click when there is no list |
-| `items` | `[{text, url, icon, note}]`; an empty list removes the topic |
+| `run` | a shell command, run on click instead of opening a link; only accepted from this computer |
+| `items` | `[{text, url or run, icon, note}]`; an empty list removes the topic |
 | `quiet` | true if this change is not news; default false |
 | `ttl` | seconds until it disappears; default 24 hours, and none for `urgent` |
 | `stale_after` | seconds until it is dimmed as out of date; default never |
@@ -140,6 +141,7 @@ chyron            # starts the bar; if one is running, opens its settings and ex
   use and stored readable by the user only.
 - Requests from browsers are refused always, and so are local ones under a foreign host name.
 - Links may use any scheme except `file`, `javascript`, `data`, `vbscript`, Windows paths, and `shell`, `ms-msdt` and `search-ms`. Topic text is shown as text, never as HTML.
+- **Commands** (added 2026-12-25 at the user's request) are accepted from this computer only, even with the token, and are not shown to other machines. Programs here can run commands anyway, so this gives them nothing new. The page never sends a command back; the app runs the one it stored, and only if it is the one that was shown.
 - The traffic is not encrypted. The settings window says so beside the network option, and suggests Tailscale.
 
 ## Known facts from the prototype

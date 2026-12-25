@@ -2,6 +2,7 @@
 package bar
 
 import (
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -40,6 +41,7 @@ type Cell struct {
 	New     bool   `json:"new"`
 	Stale   bool   `json:"stale"`
 	Arrived bool   `json:"arrived"`
+	Running bool   `json:"running"`
 }
 
 type Frame struct {
@@ -58,6 +60,8 @@ type Row struct {
 	New   bool   `json:"new"`
 	Topic bool   `json:"topic"`
 	List  bool   `json:"list"`
+	Index int    `json:"index"`
+	run   string // stays here: the page says which row was clicked, never what to run
 }
 
 // Layout answers the page's measurements: which topics to show, by index, and how many are behind "+N".
@@ -78,12 +82,15 @@ type Windows interface {
 	PointBar(x, y int)
 	PointList(x, y int)
 	OpenLink(link string)
+	// Run starts a shell command and reports back through Finished.
+	Run(id, command string)
 }
 
 type Screen struct {
-	Name string
-	Rect Rect
-	Main bool
+	Name  string
+	Rect  Rect // without the taskbar, or a Dock and menu bar that are always there
+	Whole Rect
+	Main  bool
 }
 
 // Bar is not safe for concurrent use: call everything but Changed from one goroutine.
@@ -103,7 +110,8 @@ type Bar struct {
 	visible bool
 	rect    Rect
 	serial  int
-	views   []topics.View // as drawn, urgent ones first
+	running map[string]string // topics whose command is running, and what was clicked
+	views   []topics.View     // as drawn, urgent ones first
 	cells   []Cell
 	behind  []string             // ids behind "+N"
 	since   map[string]time.Time // when each topic was first drawn as it is
@@ -120,7 +128,7 @@ type Bar struct {
 }
 
 func New(s *topics.Store, w Windows, now func() time.Time) *Bar {
-	b := &Bar{store: s, win: w, now: now, changed: make(chan struct{}, 1)}
+	b := &Bar{store: s, win: w, now: now, changed: make(chan struct{}, 1), running: map[string]string{}}
 	b.Changed()
 	return b
 }
@@ -214,7 +222,8 @@ func (b *Bar) draw(now time.Time) {
 	}
 	cells := []Cell{}
 	for _, v := range b.views {
-		cells = append(cells, Cell{ID: v.ID, Text: v.Text, Icon: v.Icon, Level: v.Level, URL: v.URL, List: v.Items != nil,
+		_, running := b.running[v.ID]
+		cells = append(cells, Cell{Running: running, ID: v.ID, Text: v.Text, Icon: v.Icon, Level: v.Level, URL: v.URL, List: v.Items != nil,
 			New: v.New, Stale: v.Stale})
 	}
 	if force || !slices.Equal(cells, b.cells) {
@@ -334,6 +343,9 @@ func (b *Bar) Click(id, url string, x int) {
 	if !ok || !b.asDrawn(v) {
 		return
 	}
+	if v.Run != "" {
+		b.run(id, v.Text, v.Run)
+	}
 	b.store.Seen(id)
 	if v.Level == "urgent" {
 		b.store.Dismiss(id)
@@ -346,6 +358,11 @@ func (b *Bar) ClickRow(r Row) {
 	} else if r.URL != "" {
 		b.closeList()
 		b.openLink(r.URL)
+	} else if r.Index >= 0 && r.Index < len(b.rows) {
+		if row := b.rows[r.Index]; row.run != "" && row.ID == r.ID && row.Text == r.Text {
+			b.closeList()
+			b.run(row.ID, row.Text, row.run)
+		}
 	}
 }
 
@@ -426,7 +443,7 @@ func (b *Bar) rowsOf(id string) []Row {
 	}
 	v, _ := find(views, id)
 	for i, it := range v.Items {
-		rows = append(rows, Row{ID: id, Text: it.Text, URL: it.URL, Icon: it.Icon, Note: it.Note, New: slices.Contains(v.NewItems, i)})
+		rows = append(rows, Row{Index: i, run: it.Run, ID: id, Text: it.Text, URL: it.URL, Icon: it.Icon, Note: it.Note, New: slices.Contains(v.NewItems, i)})
 	}
 	return rows
 }
@@ -510,4 +527,23 @@ func Pick(screens []Screen, wanted string) (Screen, bool) {
 func Tomorrow(now time.Time) time.Time {
 	y, m, d := now.Date()
 	return time.Date(y, m, d+1, 6, 0, 0, 0, now.Location())
+}
+
+// run starts a command, unless the topic's last one hasn't finished: a double click must not run it twice.
+func (b *Bar) run(id, text, command string) {
+	if _, busy := b.running[id]; busy {
+		return
+	}
+	b.running[id], b.force = text, true
+	b.win.Run(id, command)
+}
+
+// Finished says that the command of a topic ended. A failure goes on the bar, where the click was.
+func (b *Bar) Finished(id string, err error) {
+	text := b.running[id]
+	delete(b.running, id)
+	b.Changed()
+	if err != nil {
+		b.store.Put(topics.Topic{ID: "chyron/failed", Level: "warn", Text: fmt.Sprintf("Command of “%s” failed: %v", text, err)})
+	}
 }

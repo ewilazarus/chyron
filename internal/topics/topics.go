@@ -61,7 +61,6 @@ type entry struct {
 	Updated   time.Time       `json:"updated"`
 	Fresh     bool            `json:"fresh,omitempty"`    // the topic itself is new
 	NewRows   map[string]bool `json:"new_rows,omitempty"` // keys of the rows that are new
-	Glanced   bool            `json:"glanced,omitempty"`  // the topic was seen, but not its new rows
 	Dismissed bool            `json:"dismissed,omitempty"`
 }
 
@@ -185,7 +184,7 @@ func (e *entry) replace(t Topic, now time.Time) {
 	old := e.Topic
 	e.Topic, e.Updated = t, now
 	if (old.Items == nil) != (t.Items == nil) {
-		e.Fresh, e.NewRows, e.Glanced = false, nil, false
+		e.Fresh, e.NewRows = false, nil
 		e.markNew()
 		e.Dismissed = e.Dismissed && t.Quiet
 		return
@@ -205,12 +204,9 @@ func (e *entry) replace(t Topic, now time.Time) {
 	}
 	isNew := map[string]bool{}
 	for _, it := range t.Items {
-		k := it.key()
-		added := !had[k] && !t.Quiet
-		if e.NewRows[k] || added {
+		if k := it.key(); e.NewRows[k] || !had[k] && !t.Quiet {
 			isNew[k] = true
 		}
-		e.Glanced = e.Glanced && !added
 	}
 	e.NewRows = isNew
 }
@@ -279,14 +275,15 @@ func (s *Store) State() (views []View, next time.Time) {
 	return views, next
 }
 
-func (e *entry) isNew() bool { return e.Fresh || len(e.NewRows) > 0 && !e.Glanced }
+func (e *entry) isNew() bool { return e.Fresh || len(e.NewRows) > 0 }
 
 func (e *entry) see() bool {
-	wasNew := e.Fresh || len(e.NewRows) > 0
-	e.Fresh, e.NewRows, e.Glanced = false, nil, false
+	wasNew := e.isNew()
+	e.Fresh, e.NewRows = false, nil
 	return wasNew
 }
 
+// Seen is for a whole topic, with all its rows.
 func (s *Store) Seen(id string) {
 	s.change(func(time.Time) bool {
 		i := s.index(id)
@@ -294,14 +291,26 @@ func (s *Store) Seen(id string) {
 	})
 }
 
-// Glance is Seen for somebody who didn't open the list: its new rows stay marked.
-func (s *Store) Glance(id string) {
+// Opened says that a list was opened. That shows its level, but its new rows stay new until they are clicked.
+func (s *Store) Opened(id string) {
 	s.change(func(time.Time) bool {
 		i := s.index(id)
-		if i < 0 || !s.entries[i].isNew() {
+		if i < 0 || !s.entries[i].Fresh {
 			return false
 		}
-		s.entries[i].Fresh, s.entries[i].Glanced = false, true
+		s.entries[i].Fresh = false
+		return true
+	})
+}
+
+// SeenRow says that a row of a list was clicked.
+func (s *Store) SeenRow(id string, it Item) {
+	s.change(func(time.Time) bool {
+		i := s.index(id)
+		if i < 0 || !s.entries[i].NewRows[it.key()] {
+			return false
+		}
+		delete(s.entries[i].NewRows, it.key())
 		return true
 	})
 }

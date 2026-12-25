@@ -114,8 +114,7 @@ type Bar struct {
 	running map[string]string // topics whose command is running, and what was clicked
 	views   []topics.View     // as drawn, urgent ones first
 	cells   []Cell
-	behind  []string             // ids behind "+N"
-	since   map[string]time.Time // when each topic was first drawn as it is
+	behind  []string // ids behind "+N"
 
 	open     string // the topic whose list is open, or More
 	openAt   int
@@ -198,15 +197,7 @@ func (b *Bar) draw(now time.Time) {
 	default:
 	}
 	b.drawn = now
-	views, next := b.store.State()
-	since := map[string]time.Time{}
-	for _, v := range views {
-		since[v.ID] = now
-		if b.asDrawn(v) {
-			since[v.ID] = b.since[v.ID]
-		}
-	}
-	b.views, b.since, b.next = views, since, next
+	b.views, b.next = b.store.State()
 	slices.SortStableFunc(b.views, func(p, q topics.View) int { return rank(p) - rank(q) })
 	force := b.force
 	b.force = false
@@ -339,7 +330,7 @@ func (b *Bar) Click(id, url string, x int) {
 	v, ok := find(b.store.Views(), id)
 	if ok && v.Items != nil {
 		b.showList(id, x)
-		b.store.Seen(id)
+		b.store.Opened(id)
 		return
 	}
 	b.closeList()
@@ -362,22 +353,21 @@ func (b *Bar) ClickRow(r Row) {
 	} else if r.URL != "" {
 		b.closeList()
 		b.openLink(r.URL)
+		b.store.SeenRow(r.ID, topics.Item{Text: r.Text, URL: r.URL})
 	} else if r.Index >= 0 && r.Index < len(b.rows) {
-		if row := b.rows[r.Index]; row.run != "" && row.ID == r.ID && row.Text == r.Text {
+		row := b.rows[r.Index]
+		if row.ID != r.ID || row.Text != r.Text {
+			return
+		}
+		b.store.SeenRow(row.ID, topics.Item{Text: row.Text})
+		if row.run != "" {
 			b.closeList()
 			b.run(row.ID, row.Text, row.run)
+		} else if row.New { // the list stays open, so the dot has to go now
+			b.rows[r.Index].New = false
+			b.win.ShowList(b.listRect, slices.Clone(b.rows), false)
 		}
 	}
-}
-
-// Rest is the pointer staying on a topic long enough to have read it. It doesn't count if the pointer hasn't moved
-// since the topic appeared: then there may be nobody there.
-func (b *Bar) Rest(id string) bool {
-	if v, ok := find(b.store.Views(), id); ok && b.asDrawn(v) && b.moved.After(b.since[id]) {
-		b.store.Glance(id)
-		return true
-	}
-	return false
 }
 
 // asDrawn is false if the topic changed after it was last drawn, so the user can't have seen it like this.
@@ -407,16 +397,8 @@ func (b *Bar) showList(id string, x int) {
 		b.closeList()
 		return
 	}
-	if b.open == id {
-		// What was new when the list opened stays marked while it is open.
-		for i := range rows {
-			rows[i].New = rows[i].New || slices.ContainsFunc(b.rows, func(r Row) bool {
-				return r.New && !r.Topic && r.Text == rows[i].Text && r.URL == rows[i].URL
-			})
-		}
-		if slices.Equal(rows, b.rows) {
-			return
-		}
+	if b.open == id && slices.Equal(rows, b.rows) {
+		return
 	}
 	r := Rect{W: min(int(34*b.look.TextSize), b.screen.W), Y: b.rect.Y + b.rect.H}
 	r.H = min(min(len(rows), maxRows)*RowHeight(b.look)+10, b.screen.H-b.look.Height)
@@ -569,4 +551,10 @@ func (b *Bar) Finished(id string, err error) {
 	if err != nil {
 		b.store.Put(topics.Topic{ID: "chyron/failed", Level: "warn", Text: fmt.Sprintf("Command of “%s” failed: %v", text, err)})
 	}
+}
+
+// IsNew says whether a topic still has something nobody clicked on.
+func (b *Bar) IsNew(id string) bool {
+	v, _ := find(b.store.Views(), id)
+	return v.New
 }

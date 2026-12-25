@@ -4,7 +4,7 @@ A thin bar on the edge of the screen for whatever your scripts and systems have 
 Anything that can make an HTTP request can put a topic on it.
 
 - A topic is a line of text with an icon and a link. It can hold a list, which opens on a click.
-- New topics are bright and have a dot. They turn grey once you click them or rest the pointer on them for a second.
+- New topics are bright and have a dot. They turn grey once you click them. A list stays new until every new row in it was clicked.
 - What doesn't fit goes behind **+N** at the right end.
 - It never takes the keyboard focus, and nothing on it moves.
 

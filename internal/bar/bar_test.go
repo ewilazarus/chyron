@@ -236,7 +236,7 @@ func TestListOpensAndCloses(t *testing.T) {
 	w.bar.Click("prs", "", 90)
 	want(t, "list", w.win.list, Rect{90, 1590, 459, 78})
 	want(t, "marked", w.win.open, "prs")
-	want(t, "seen", w.store.Views()[0].New, false)
+	want(t, "still new", w.store.Views()[0].New, true)
 	want(t, "new rows still marked", []bool{w.win.rows[0].New, w.win.rows[1].New}, []bool{true, true})
 	w.bar.Click("prs", "", 90)
 	want(t, "second click", w.win.list, Rect{})
@@ -333,29 +333,6 @@ func TestNothingOldStaysUnderAParkedPointer(t *testing.T) {
 	w.store.Delete("prs")
 	w.pass(5 * time.Second)
 	want(t, "list of a removed topic", w.win.list, Rect{})
-}
-
-func TestResting(t *testing.T) {
-	w := start(t)
-	w.put(link)
-	w.pass(time.Second)
-	w.point(100, 1680)
-	want(t, "accepted", w.bar.Rest("log"), true)
-	want(t, "new", w.store.Views()[0].New, false)
-}
-
-func TestNewsUnderAParkedPointerStaysNew(t *testing.T) {
-	w := start(t)
-	w.put(link)
-	w.pass(time.Second)
-	w.point(100, 1680)
-	w.pass(time.Minute) // nobody there
-	w.put(topics.Topic{ID: "log", Text: "Log failed", URL: link.URL})
-	w.pass(5 * time.Second)
-	want(t, "accepted", w.bar.Rest("log"), false)
-	want(t, "new", w.store.Views()[0].New, true)
-	w.point(101, 1680) // somebody is back
-	want(t, "accepted after moving", w.bar.Rest("log"), true)
 }
 
 func TestShowBringsAHiddenBarBack(t *testing.T) {
@@ -609,34 +586,6 @@ func TestRowsWithCommands(t *testing.T) {
 	want(t, "after closing", len(w.win.runs), 1)
 }
 
-func TestRestingOnAListKeepsItsNewRowsMarked(t *testing.T) {
-	w := start(t)
-	w.put(list)
-	w.pass(time.Second)
-	w.point(100, 1680)
-	want(t, "accepted", w.bar.Rest("prs"), true)
-	want(t, "topic is new", w.store.Views()[0].New, false)
-	w.bar.Click("prs", "", 90)
-	want(t, "new rows in the list", []bool{w.win.rows[0].New, w.win.rows[1].New}, []bool{true, true})
-	w.bar.Click("prs", "", 90) // closes it
-	w.bar.Click("prs", "", 90)
-	want(t, "opened again", []bool{w.win.rows[0].New, w.win.rows[1].New}, []bool{false, false})
-}
-
-func TestANewRowAfterRestingIsNews(t *testing.T) {
-	w := start(t)
-	w.put(list)
-	w.pass(time.Second)
-	w.point(100, 1680)
-	w.bar.Rest("prs")
-	w.put(list)
-	want(t, "after a repeat", w.store.Views()[0].New, false)
-	more := list
-	more.Items = append([]topics.Item{{Text: "three", URL: "https://x.test/3"}}, list.Items...)
-	w.put(more)
-	want(t, "after another row", w.store.Views()[0].New, true)
-}
-
 func TestAnUpdateIsNotAnOpening(t *testing.T) {
 	w := start(t)
 	w.put(list)
@@ -672,4 +621,58 @@ func TestAListHoldsStillWhileItIsScrolled(t *testing.T) {
 
 func TestDistinct(t *testing.T) {
 	want(t, "names", Distinct([]string{"DELL", "XG27ACS", "DELL", "DELL"}), []string{"DELL", "XG27ACS", "DELL (2)", "DELL (3)"})
+}
+
+func (w *world) newRows() (out []bool) {
+	for _, r := range w.win.rows {
+		out = append(out, r.New)
+	}
+	return out
+}
+
+func TestOnlyAClickOnANewRowClearsItsDot(t *testing.T) {
+	w := start(t)
+	w.put(list)
+	w.pass(time.Second)
+	w.point(100, 1680)
+	w.pass(5 * time.Second)
+	want(t, "after hovering", w.bar.IsNew("prs"), true)
+	w.bar.Click("prs", "", 90)
+	want(t, "rows", w.newRows(), []bool{true, true})
+	w.bar.Click("prs", "", 90) // closes it
+	w.bar.Click("prs", "", 90)
+	want(t, "rows, opened again", w.newRows(), []bool{true, true})
+	want(t, "topic after opening", w.bar.IsNew("prs"), true)
+
+	w.bar.ClickRow(w.win.rows[0])
+	w.bar.Click("prs", "", 90)
+	want(t, "rows after a click on the first", w.newRows(), []bool{false, true})
+	want(t, "topic", w.bar.IsNew("prs"), true)
+	w.bar.ClickRow(w.win.rows[1])
+	want(t, "topic after both", w.bar.IsNew("prs"), false)
+}
+
+func TestClickingARowWithoutALinkClearsItsDotAtOnce(t *testing.T) {
+	w := start(t)
+	w.put(topics.Topic{ID: "a", Text: "x", Items: []topics.Item{{Text: "one"}, {Text: "two"}}})
+	w.pass(time.Second)
+	w.point(100, 1680)
+	w.bar.Click("a", "", 90)
+	w.bar.ClickRow(w.win.rows[1])
+	want(t, "rows", w.newRows(), []bool{true, false})
+	want(t, "opened again", w.win.opened, false)
+}
+
+func TestAWorseLevelIsSeenByOpeningTheList(t *testing.T) {
+	w := start(t)
+	quiet := list
+	quiet.Quiet = true
+	w.put(quiet)
+	worse := list
+	worse.Level = "warn"
+	w.put(worse)
+	w.pass(time.Second)
+	want(t, "new", w.bar.IsNew("prs"), true)
+	w.bar.Click("prs", "", 90)
+	want(t, "new after opening", w.bar.IsNew("prs"), false)
 }

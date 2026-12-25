@@ -55,8 +55,9 @@ func (a *app) pages() http.Handler {
 		return answer
 	})
 	on("click", func(get func(string) string) any {
-		a.run(func() { a.bar.Click(get("id"), get("url"), number(get("x"))) })
-		return nil
+		var isNew bool
+		a.run(func() { a.bar.Click(get("id"), get("url"), number(get("x"))); isNew = a.bar.IsNew(get("id")) })
+		return isNew
 	})
 	on("row", func(get func(string) string) any {
 		var r bar.Row
@@ -64,11 +65,6 @@ func (a *app) pages() http.Handler {
 			a.run(func() { a.bar.ClickRow(r) })
 		}
 		return nil
-	})
-	on("rest", func(get func(string) string) any {
-		var seen bool
-		a.run(func() { seen = a.bar.Rest(get("id")) })
-		return seen
 	})
 	on("scroll", func(get func(string) string) any { a.run(a.bar.Scrolled); return nil })
 	on("menu", func(get func(string) string) any {

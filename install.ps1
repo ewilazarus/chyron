@@ -30,7 +30,16 @@
         $running | Stop-Process -Force
         $running | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
     }
-    Move-Item -Force $new $exe
+    foreach ($try in 1..20) { # Windows can hold on to the file for a moment after the program ended
+        try {
+            if (Test-Path $exe) { Remove-Item -Force $exe }
+            Move-Item $new $exe
+            break
+        } catch {
+            if ($try -eq 20) { throw }
+            Start-Sleep -Milliseconds 500
+        }
+    }
 
     $path = [Environment]::GetEnvironmentVariable('Path', 'User')
     if (($path -split ';') -notcontains $folder) {

@@ -105,7 +105,8 @@ type Bar struct {
 	serial  int
 	views   []topics.View // as drawn, urgent ones first
 	cells   []Cell
-	behind  []string // ids behind "+N"
+	behind  []string             // ids behind "+N"
+	since   map[string]time.Time // when each topic was first drawn as it is
 
 	open     string // the topic whose list is open, or More
 	openAt   int
@@ -132,7 +133,12 @@ func (b *Bar) Changed() {
 	}
 }
 
-func (b *Bar) SetLook(l Look)   { b.look, b.force = l, true }
+// SetLook always draws everything again, also for a page that had to reload.
+func (b *Bar) SetLook(l Look) {
+	b.closeList()
+	b.look, b.force = l, true
+}
+
 func (b *Bar) SetScreen(r Rect) { b.force = b.force || r != b.screen; b.screen = r }
 func (b *Bar) SetCovered(covered bool) {
 	b.force = b.force || covered != b.covered
@@ -141,6 +147,9 @@ func (b *Bar) SetCovered(covered bool) {
 
 // Toggle hides the bar, or shows it again.
 func (b *Bar) Toggle() { b.hidden, b.force = !b.hidden, true }
+
+// Show brings a hidden bar back.
+func (b *Bar) Show() { b.hidden, b.force = false, true }
 
 // Tick does what is due and returns how long to wait before the next call.
 func (b *Bar) Tick(pointer func() (x, y int)) time.Duration {
@@ -177,7 +186,14 @@ func (b *Bar) draw(now time.Time) {
 	default:
 	}
 	b.drawn = now
-	b.views = b.store.Views()
+	views, since := b.store.Views(), map[string]time.Time{}
+	for _, v := range views {
+		since[v.ID] = now
+		if b.asDrawn(v) {
+			since[v.ID] = b.since[v.ID]
+		}
+	}
+	b.views, b.since = views, since
 	slices.SortStableFunc(b.views, func(p, q topics.View) int { return rank(p) - rank(q) })
 	b.next, _ = b.store.Next()
 	force := b.force
@@ -333,11 +349,14 @@ func (b *Bar) ClickRow(r Row) {
 	}
 }
 
-// Rest is the pointer staying on a topic long enough to have read it.
-func (b *Bar) Rest(id string) {
-	if v, ok := find(b.store.Views(), id); ok && b.asDrawn(v) {
+// Rest is the pointer staying on a topic long enough to have read it. It doesn't count if the pointer hasn't moved
+// since the topic appeared: then there may be nobody there.
+func (b *Bar) Rest(id string) bool {
+	if v, ok := find(b.store.Views(), id); ok && b.asDrawn(v) && b.moved.After(b.since[id]) {
 		b.store.Seen(id)
+		return true
 	}
+	return false
 }
 
 // asDrawn is false if the topic changed after it was last drawn, so the user can't have seen it like this.

@@ -26,7 +26,7 @@ body.top { border: 0; border-bottom: 1px solid var(--line); }
 <script src="common.js"></script>
 <script>
 const bar = document.getElementById('bar'), ruler = document.getElementById('ruler');
-let frame = null, open = '', resting = 0, asked = 0;
+let frame = null, open = '', asked = 0;
 
 function cell(t) {
   const e = el('div', `item ${level(t.level)}`, icon(t.icon), el('span', 'text', t.text));
@@ -60,14 +60,6 @@ function markOpen(id) {
   open = id;
   for (const e of bar.children) e.classList.toggle('open', e.topic.id === id);
 }
-onHot = e => {
-  clearTimeout(resting);
-  if (e?.topic.new && e.topic.id !== '+') resting = setTimeout(() => {
-    e.topic.new = false;
-    e.classList.remove('new');
-    ask('rest', { id: e.topic.id });
-  }, 1000);
-};
 const topicAt = event => event.target.closest?.('#bar .item');
 addEventListener('click', event => {
   const e = topicAt(event);
@@ -78,5 +70,5 @@ addEventListener('contextmenu', event => {
   ask('menu', { id: topicAt(event)?.topic.id ?? '', x: event.clientX, y: event.clientY });
 });
 addEventListener('resize', () => frame && layout());
-start();
+start('bar');
 </script>

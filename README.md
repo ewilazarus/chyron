@@ -22,7 +22,7 @@ There are no downloads yet. On a Mac with the Command Line Tools, and Go or Nix:
   `ln -s /Applications/Chyron.app/Contents/MacOS/chyron ~/.local/bin/chyron`
 - **Windows:** copy `bin/chyron.exe` anywhere and start it. It isn't signed, so Windows asks the first time.
 
-With nothing to show, the bar hides itself. To see it, post something.
+With nothing to show, the bar hides itself. To see it, post something. Opening Chyron again always brings up its settings.
 
 ## Post something
 

@@ -17,7 +17,7 @@ const secret = "0123456789abcdef0123"
 
 func handler() (*topics.Store, http.Handler) {
 	s := topics.New(time.Now)
-	return s, Handler(s, func() string { return secret })
+	return s, Handler(s, func() string { return secret }, func() {})
 }
 
 func send(h http.Handler, method, path, body string, change func(*http.Request)) *httptest.ResponseRecorder {
@@ -115,13 +115,41 @@ func TestWhoIsAllowed(t *testing.T) {
 }
 
 func TestWithoutATokenNoOtherMachineGetsIn(t *testing.T) {
-	h := Handler(topics.New(time.Now), func() string { return "" })
+	h := Handler(topics.New(time.Now), func() string { return "" }, func() {})
 	w := send(h, "GET", "/topics", "", func(r *http.Request) {
 		r.RemoteAddr = "10.0.0.33:5000"
 		r.Header.Set("Authorization", "Bearer ")
 	})
 	if w.Code != 403 {
 		t.Errorf("got %d", w.Code)
+	}
+}
+
+func TestOnlyThisComputerCanOpenTheApp(t *testing.T) {
+	shown := 0
+	h := Handler(topics.New(time.Now), func() string { return secret }, func() { shown++ })
+	if w := send(h, "POST", "/show", "", nil); w.Code != 204 || shown != 1 {
+		t.Errorf("here: %d, shown %d times", w.Code, shown)
+	}
+	w := send(h, "POST", "/show", "", func(r *http.Request) {
+		r.RemoteAddr = "10.0.0.33:5000"
+		r.Header.Set("Authorization", "Bearer "+secret)
+	})
+	if w.Code != 403 || shown != 1 {
+		t.Errorf("other machine: %d, shown %d times", w.Code, shown)
+	}
+}
+
+func TestShowReachesARunningApp(t *testing.T) {
+	shown := make(chan bool, 1)
+	s := &Server{Handler: Handler(topics.New(time.Now), func() string { return "" }, func() { shown <- true })}
+	defer s.Close()
+	port := freePort(t)
+	if Show(port) {
+		t.Error("nothing runs there")
+	}
+	if err := s.Listen(port, false); err != nil || !Show(port) || len(shown) != 1 {
+		t.Errorf("%v, shown %d times", err, len(shown))
 	}
 }
 

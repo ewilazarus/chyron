@@ -55,6 +55,9 @@ func prepare(w *application.WebviewWindow, overFullScreen bool) {
 	}
 }
 
+// raise is for systems where showing a window puts it behind the others.
+func raise(*application.WebviewWindow) {}
+
 // covered is for systems where the bar has to step aside by itself.
 func covered(bar.Rect) bool { return false }
 

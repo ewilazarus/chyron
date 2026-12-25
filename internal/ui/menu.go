@@ -29,7 +29,11 @@ func (a *app) openMenu(window *application.WebviewWindow, id string, x, y int) {
 		menu.AddSeparator()
 	}
 	item(menu.Menu, "Mark all as seen", a.Store.SeenAll)
-	item(menu.Menu, "Hide bar"+shortcutText(a.live.Get().Shortcut), a.toggle)
+	back := " (open Chyron again to show it)"
+	if s := a.live.Get().Shortcut; s != "" {
+		back = " (" + pretty(s) + ")"
+	}
+	item(menu.Menu, "Hide bar"+back, a.toggle)
 	if muted := a.Store.Muted(); len(muted) > 0 {
 		sub := menu.AddSubmenu("Muted topics")
 		for _, id := range muted {

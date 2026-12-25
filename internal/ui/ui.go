@@ -16,6 +16,9 @@ import (
 	"github.com/ewilazarus/chyron/internal/topics"
 )
 
+// ShortcutTopic tells the user on the bar itself that the shortcut does not work.
+const ShortcutTopic = "chyron/shortcut"
+
 // Config is what the app gets from main.
 type Config struct {
 	Store        *topics.Store
@@ -24,7 +27,8 @@ type Config struct {
 	Listen       func(port int, network bool) error
 	Token        func() string // empty unless other machines may post
 	ReplaceToken func() error
-	Stopped      func() // called when the app is about to end
+	Show         <-chan struct{} // the app was started again
+	Stopped      func()          // called when the app is about to end
 }
 
 type app struct {
@@ -34,10 +38,12 @@ type app struct {
 	win   *windows
 	bar   *bar.Bar // only used on the goroutine of loop
 
-	do       chan func()
-	wake     chan struct{}
-	ready    atomic.Int32 // pages that can be drawn on
-	settings atomic.Pointer[application.WebviewWindow]
+	do        chan func()
+	wake      chan struct{}
+	barReady  atomic.Bool // the pages can be drawn on
+	listReady atomic.Bool
+	running   atomic.Bool
+	settings  atomic.Pointer[application.WebviewWindow]
 }
 
 // Run shows the bar until the user quits.
@@ -62,6 +68,19 @@ func Run(c Config) error {
 		m.AddRole(application.WindowMenu)
 		a.wails.Menu.SetApplicationMenu(m)
 	}
+	for _, w := range []*application.WebviewWindow{a.win.bar, a.win.list} {
+		w.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) { e.Cancel() }) // Alt+F4 must not end them
+	}
+	// Opening the app again is the way back to a hidden bar. Wails would show every hidden window instead.
+	a.wails.Event.RegisterApplicationEventHook(events.Mac.ApplicationShouldHandleReopen, func(e *application.ApplicationEvent) {
+		e.Cancel()
+		go a.reveal()
+	})
+	go func() {
+		for range c.Show {
+			a.reveal()
+		}
+	}()
 	a.wails.Event.OnApplicationEvent(events.Common.SystemDidWake, func(*application.ApplicationEvent) { a.kick() })
 	go a.loop()
 	return a.wails.Run()
@@ -82,13 +101,15 @@ func (a *app) run(f func()) {
 }
 
 func (a *app) loop() {
-	for a.ready.Load() < 2 || len(a.wails.Screen.GetAll()) == 0 {
+	for !a.barReady.Load() || !a.listReady.Load() || len(a.wails.Screen.GetAll()) == 0 {
 		time.Sleep(20 * time.Millisecond)
 	}
 	s := a.live.Get()
 	if err := a.shortcut("", s.Shortcut); err != nil {
-		log.Println(err)
+		a.live.NoShortcut()
+		a.Store.Put(topics.Topic{ID: ShortcutTopic, Level: "warn", Text: "Shortcut " + pretty(s.Shortcut) + " is taken. See Settings"})
 	}
+	a.running.Store(true)
 	a.show(s)
 	var looked time.Time
 	timer := time.NewTimer(0)
@@ -143,6 +164,11 @@ func (a *app) show(s settings.Settings) {
 	a.look()
 }
 
+func (a *app) reveal() {
+	a.run(a.bar.Show)
+	a.openSettings()
+}
+
 func (a *app) toggle() { a.run(a.bar.Toggle) }
 
 // shortcut puts the new one in place before it lets go of the old one.
@@ -153,6 +179,7 @@ func (a *app) shortcut(old, new string) error {
 			return &shortcutError{new}
 		}
 	}
+	a.Store.Delete(ShortcutTopic)
 	if old != "" {
 		if err := a.wails.GlobalShortcut.Unregister(old); err != nil {
 			log.Println("shortcut:", err)

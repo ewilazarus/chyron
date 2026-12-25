@@ -30,7 +30,17 @@ func (a *app) pages() http.Handler {
 	}
 	number := func(s string) int { n, _ := strconv.Atoi(s); return n }
 
-	on("ready", func(get func(string) string) any { a.ready.Add(1); return nil })
+	on("ready", func(get func(string) string) any {
+		if get("page") == "list" {
+			a.listReady.Store(true)
+		} else {
+			a.barReady.Store(true)
+		}
+		if a.running.Load() { // the page had to reload and is empty, which happens after sleep
+			a.run(func() { a.show(a.live.Get()) })
+		}
+		return nil
+	})
 	on("fit", func(get func(string) string) any {
 		widths := []int{}
 		for _, w := range strings.Split(get("widths"), ",") {
@@ -55,7 +65,11 @@ func (a *app) pages() http.Handler {
 		}
 		return nil
 	})
-	on("rest", func(get func(string) string) any { a.run(func() { a.bar.Rest(get("id")) }); return nil })
+	on("rest", func(get func(string) string) any {
+		var seen bool
+		a.run(func() { seen = a.bar.Rest(get("id")) })
+		return seen
+	})
 	on("menu", func(get func(string) string) any {
 		window := a.win.bar
 		if get("from") == "list" {

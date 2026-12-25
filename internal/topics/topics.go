@@ -378,8 +378,11 @@ func CheckLink(link string) error {
 	if err != nil || u.Scheme == "" {
 		return fmt.Errorf("not a full link: %q", link)
 	}
+	if len(u.Scheme) == 1 {
+		return errors.New("links to files are not allowed") // C:\... looks like a scheme called c
+	}
 	switch strings.ToLower(u.Scheme) {
-	case "file", "javascript", "data", "vbscript":
+	case "file", "javascript", "data", "vbscript", "shell", "ms-msdt", "search-ms":
 		return fmt.Errorf("%s links are not allowed", u.Scheme)
 	}
 	return nil

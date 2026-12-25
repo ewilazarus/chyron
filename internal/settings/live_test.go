@@ -138,3 +138,23 @@ func TestShowCanReadTheNewSettings(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// A shortcut the system refused at the start isn't in use, so entering it again must try it again.
+func TestARefusedShortcutCanBeTriedAgain(t *testing.T) {
+	l, sys, path := live(t, Default(), Default())
+	sys.shortcut = ""
+	l.NoShortcut()
+	if got := l.Get().Shortcut; got != "" {
+		t.Errorf("in use: %q", got)
+	}
+	s := l.Get()
+	s.Height = 40
+	l.Change(s)
+	if saved, _ := Load(path); saved.Shortcut != Default().Shortcut {
+		t.Errorf("saved %q", saved.Shortcut)
+	}
+	s.Shortcut = Default().Shortcut
+	if err := l.Change(s); err != nil || sys.shortcut != Default().Shortcut {
+		t.Errorf("%v, registered %q", err, sys.shortcut)
+	}
+}

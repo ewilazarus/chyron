@@ -333,8 +333,48 @@ func TestResting(t *testing.T) {
 	w := start(t)
 	w.put(link)
 	w.pass(time.Second)
-	w.bar.Rest("log")
+	w.point(100, 1680)
+	want(t, "accepted", w.bar.Rest("log"), true)
 	want(t, "new", w.store.Views()[0].New, false)
+}
+
+func TestNewsUnderAParkedPointerStaysNew(t *testing.T) {
+	w := start(t)
+	w.put(link)
+	w.pass(time.Second)
+	w.point(100, 1680)
+	w.pass(time.Minute) // nobody there
+	w.put(topics.Topic{ID: "log", Text: "Log failed", URL: link.URL})
+	w.pass(5 * time.Second)
+	want(t, "accepted", w.bar.Rest("log"), false)
+	want(t, "new", w.store.Views()[0].New, true)
+	w.point(101, 1680) // somebody is back
+	want(t, "accepted after moving", w.bar.Rest("log"), true)
+}
+
+func TestShowBringsAHiddenBarBack(t *testing.T) {
+	w := start(t)
+	w.put(link)
+	w.bar.Toggle()
+	w.pass(time.Second)
+	want(t, "hidden", w.win.bar, Rect{})
+	w.bar.Show()
+	w.bar.Show() // not a toggle
+	w.pass(time.Second)
+	want(t, "shown", w.win.bar, Rect{0, 1668, 3000, 32})
+}
+
+// A page that had to reload is told the look again, and needs everything drawn again.
+func TestSettingTheLookRedrawsAndClosesTheList(t *testing.T) {
+	w := start(t)
+	w.put(list)
+	w.pass(time.Second)
+	w.point(100, 1680)
+	w.bar.Click("prs", "", 90)
+	w.bar.SetLook(Look{Height: 32, TextSize: 13.5})
+	w.pass(300 * time.Millisecond)
+	want(t, "frames", len(w.win.frames), 2)
+	want(t, "list", w.win.list, Rect{})
 }
 
 func TestTheRestOpensAsAList(t *testing.T) {

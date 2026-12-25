@@ -81,3 +81,14 @@ func Running(port int) bool {
 	r.Body.Close()
 	return r.Header.Get("Server") == product
 }
+
+// Show asks the running app to come forward, and says whether there is one.
+func Show(port int) bool {
+	c := http.Client{Timeout: 2 * time.Second}
+	r, err := c.Post(fmt.Sprintf("http://127.0.0.1:%d/show", port), "", nil)
+	if err != nil {
+		return false
+	}
+	r.Body.Close()
+	return r.Header.Get("Server") == product && r.StatusCode == http.StatusNoContent
+}

@@ -19,8 +19,9 @@ const (
 	product = "chyron" // the Server header, by which a second copy knows the first
 )
 
-// Handler serves the topics. token returns the password for other machines; empty lets none in.
-func Handler(s *topics.Store, token func() string) http.Handler {
+// Handler serves the topics. token returns the password for other machines; empty lets none in. show is called when
+// the app is started a second time.
+func Handler(s *topics.Store, token func() string, show func()) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /topics", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -43,6 +44,14 @@ func Handler(s *topics.Store, token func() string) http.Handler {
 			http.Error(w, "no such topic", http.StatusNotFound)
 			return
 		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	mux.HandleFunc("POST /show", func(w http.ResponseWriter, r *http.Request) {
+		if !local(r) {
+			http.Error(w, "only from this computer", http.StatusForbidden)
+			return
+		}
+		show()
 		w.WriteHeader(http.StatusNoContent)
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -75,11 +84,7 @@ func allowed(r *http.Request, token string) bool {
 	if r.Header.Get("Origin") != "" || r.Header.Get("Sec-Fetch-Site") != "" {
 		return false
 	}
-	from, err := netip.ParseAddrPort(r.RemoteAddr)
-	if err != nil {
-		return false
-	}
-	if from.Addr().Unmap().IsLoopback() {
+	if local(r) {
 		// The name must be local as well, or a web site whose name points here would pass.
 		host := r.Host
 		if h, _, err := net.SplitHostPort(host); err == nil {
@@ -90,4 +95,9 @@ func allowed(r *http.Request, token string) bool {
 	}
 	sent, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	return ok && token != "" && subtle.ConstantTimeCompare([]byte(sent), []byte(token)) == 1
+}
+
+func local(r *http.Request) bool {
+	from, err := netip.ParseAddrPort(r.RemoteAddr)
+	return err == nil && from.Addr().Unmap().IsLoopback()
 }

@@ -38,5 +38,5 @@ addEventListener('contextmenu', event => {
   ask('menu', { from: 'list', id: event.target.closest?.('.item')?.row.id ?? '', x: event.clientX, y: event.clientY });
 });
 document.body.addEventListener('scroll', () => pointer(px, py));
-start();
+start('list');
 </script>

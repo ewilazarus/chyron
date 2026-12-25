@@ -36,7 +36,7 @@ Built with Wails v3 (3.2.0 in the prototype), one HTML/CSS page per window.
 ## The bar
 
 - Borderless on both systems: no title bar, buttons, shadow, rounded corners, Dock or taskbar icon.
-- Always on top, on every desktop. It never takes focus.
+- On top of other windows, on every desktop, but below the Mac's Dock and menu bar, so these still slide out. It never takes focus.
 - **Nothing scrolls.** Topics sit side by side from the left, and each keeps its place while it exists. The one under the pointer is
   highlighted.
 - A topic is a Nerd Font icon (or a dot), and its text. The font is built in.
@@ -59,7 +59,7 @@ Colour says what kind of news it is (`level`); **brightness and a dot say whethe
 ```
 
 - When something new arrives, its tint fades in once, over about a second. That is the only movement on the bar.
-- **It becomes seen** when it is clicked, or the pointer rests on it for a second. "Mark all as seen" is in the right-click menu.
+- **It becomes seen** when it is clicked, or the pointer rests on it for a second (not if the pointer has not moved since the topic appeared: nobody may be there). "Mark all as seen" is in the right-click menu.
 - **What counts as new.** Without a list: a new topic, or a changed text, level or link. With a list: a new topic, a row added, or
   a level that got worse. A list's headline changing is not news by itself, so reviewing a PR takes 4 down to 3 quietly.
 - In an open list, the new rows carry the dot. Rows are told apart by link, or by text when they have none.
@@ -130,7 +130,7 @@ The same program, for scripts. It talks to the running app and exits with an err
 chyron set prs --text "3 PRs for review" --icon f09b --item "#114 Fix token|https://…"
 chyron rm prs
 chyron list
-chyron            # starts the bar; if one is running, says so and exits
+chyron            # starts the bar; if one is running, opens its settings and exits
 ```
 
 ## Safety
@@ -139,7 +139,7 @@ chyron            # starts the bar; if one is running, says so and exits
 - This computer posts without a password. Other machines must send `Authorization: Bearer <token>`. The token is made on first
   use and stored readable by the user only.
 - Requests from browsers are refused always, and so are local ones under a foreign host name.
-- Links may use any scheme except `file`, `javascript`, `data` and `vbscript`. Topic text is shown as text, never as HTML.
+- Links may use any scheme except `file`, `javascript`, `data`, `vbscript`, Windows paths, and `shell`, `ms-msdt` and `search-ms`. Topic text is shown as text, never as HTML.
 - The traffic is not encrypted. The settings window says so beside the network option, and suggests Tailscale.
 
 ## Known facts from the prototype

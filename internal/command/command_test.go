@@ -15,7 +15,7 @@ import (
 
 func start(t *testing.T) (*topics.Store, int) {
 	s := topics.New(time.Now)
-	srv := httptest.NewServer(api.Handler(s, func() string { return "" }))
+	srv := httptest.NewServer(api.Handler(s, func() string { return "" }, func() {}))
 	t.Cleanup(srv.Close)
 	return s, srv.Listener.Addr().(*net.TCPAddr).Port
 }

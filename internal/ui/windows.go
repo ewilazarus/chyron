@@ -2,7 +2,6 @@ package ui
 
 import (
 	"encoding/json"
-	"fmt"
 	"log"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -33,6 +32,7 @@ func place(w *application.WebviewWindow, r bar.Rect) {
 	w.SetSize(r.W, r.H)
 	w.SetPosition(r.X, r.Y)
 	w.Show()
+	raise(w)
 }
 
 func (w *windows) ShowBar(r bar.Rect)  { place(w.bar, r) }
@@ -58,26 +58,23 @@ func (w *windows) OpenLink(link string) {
 // panel describes a window with nothing of the system's own: no title bar, buttons, border, shadow or round corners.
 func panel(name, page string) application.WebviewWindowOptions {
 	return application.WebviewWindowOptions{
-		Name: name, Title: "Chyron", URL: page, Width: 460, Height: 60,
+		Name: name, Title: "Chyron", URL: page, Width: 460, Height: 60, MinWidth: 1, MinHeight: 1,
 		Frameless: true, DisableResize: true, AlwaysOnTop: true,
 		Hidden: true, ShowInactive: true, DefaultContextMenuDisabled: true,
 		BackgroundColour: application.NewRGB(0x16, 0x16, 0x1e),
 		Mac: application.MacWindow{
 			WindowClass:      application.MacWindowClassPanel,
 			PanelPreferences: application.MacPanelPreferences{NonActivating: true, FloatingPanel: true, BecomesKeyOnlyIfNeeded: true},
-			WindowLevel:      application.MacWindowLevelStatus,
-			DisableShadow:    true,
-			CornerType:       application.MacWindowCornerTypeSquare,
+			// Above ordinary windows, but below the Dock and the menu bar, so they can still slide out at the edge.
+			WindowLevel:   application.MacWindowLevelFloating,
+			DisableShadow: true,
+			CornerType:    application.MacWindowCornerTypeSquare,
 		},
 		Windows: application.WindowsWindow{
 			DisableFramelessWindowDecorations: true, HiddenOnTaskbar: true, DisableIcon: true, DisableMenu: true,
+			// This replaces the flags Wails would use, to add the one against taking the focus:
+			// WS_EX_TOPMOST, WS_EX_TOOLWINDOW, WS_EX_CONTROLPARENT and WS_EX_NOACTIVATE.
+			ExStyle: 0x8 | 0x80 | 0x10000 | 0x8000000,
 		},
 	}
-}
-
-func shortcutText(shortcut string) string {
-	if shortcut == "" {
-		return ""
-	}
-	return fmt.Sprintf(" (%s)", pretty(shortcut))
 }

@@ -89,3 +89,12 @@ func merge(stored, old, new Settings) Settings {
 	}
 	return stored
 }
+
+// NoShortcut says that the system refused the shortcut at the start. The stored one is kept, for the next start.
+func (l *Live) NoShortcut() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	s := l.Get()
+	s.Shortcut = ""
+	l.used.Store(&s)
+}

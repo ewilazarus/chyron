@@ -16,6 +16,9 @@ var (
 	getForegroundWindow = user32.NewProc("GetForegroundWindow")
 	getWindowRect       = user32.NewProc("GetWindowRect")
 	getClassName        = user32.NewProc("GetClassNameW")
+	getWindowLong       = user32.NewProc("GetWindowLongW")
+	isZoomed            = user32.NewProc("IsZoomed")
+	setWindowPos        = user32.NewProc("SetWindowPos")
 )
 
 func pointer() (int, int) {
@@ -23,6 +26,17 @@ func pointer() (int, int) {
 	getCursorPos.Call(uintptr(unsafe.Pointer(&p)))
 	d := application.Get().Screen.PhysicalToDipPoint(application.Point{X: int(p.X), Y: int(p.Y)})
 	return d.X, d.Y
+}
+
+// raise puts the window back above all others. Wails shows a window that must not take the focus at the very bottom,
+// where it also stops being always on top.
+func raise(w *application.WebviewWindow) {
+	const topmost, noSize, noMove, noActivate = ^uintptr(0), 1, 2, 0x10
+	application.InvokeSync(func() {
+		if h := w.NativeWindow(); h != nil {
+			setWindowPos.Call(uintptr(h), topmost, 0, 0, 0, 0, noSize|noMove|noActivate)
+		}
+	})
 }
 
 func prepare(*application.WebviewWindow, bool) {}
@@ -37,6 +51,13 @@ func covered(screen bar.Rect) bool {
 	getClassName.Call(w, uintptr(unsafe.Pointer(&name[0])), uintptr(len(name)))
 	if class := syscall.UTF16ToString(name[:]); class == "Progman" || class == "WorkerW" { // the desktop itself
 		return false
+	}
+	// A maximised window also fills the screen where there is no taskbar. It still has its title bar.
+	const style, caption = ^uintptr(15), 0xC00000 // GWL_STYLE is -16
+	if zoomed, _, _ := isZoomed.Call(w); zoomed != 0 {
+		if s, _, _ := getWindowLong.Call(w, style); s&caption == caption {
+			return false
+		}
 	}
 	var r struct{ Left, Top, Right, Bottom int32 }
 	if ok, _, _ := getWindowRect.Call(w, uintptr(unsafe.Pointer(&r))); ok == 0 {

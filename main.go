@@ -48,8 +48,9 @@ func run(args []string) error {
 		return err
 	}
 
-	if api.Running(used.Port) {
-		return errors.New("already running")
+	if api.Show(used.Port) {
+		fmt.Println("chyron is already running; opened its settings")
+		return nil
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
@@ -65,10 +66,17 @@ func run(args []string) error {
 		log.Println("starting without the saved topics:", err)
 	}
 	store.Delete(portTopic)
+	store.Delete(ui.ShortcutTopic)
+	show := make(chan struct{}, 1)
 
 	var token atomic.Pointer[string] // empty while only this computer may post
 	token.Store(new(string))
-	server := &api.Server{Handler: api.Handler(store, func() string { return *token.Load() })}
+	server := &api.Server{Handler: api.Handler(store, func() string { return *token.Load() }, func() {
+		select {
+		case show <- struct{}{}:
+		default:
+		}
+	})}
 	listen := func(port int, network bool) error {
 		secret := ""
 		if network {
@@ -96,7 +104,7 @@ func run(args []string) error {
 	})
 	defer server.Close()
 	return ui.Run(ui.Config{
-		Store: store, Path: settingsPath, Stored: stored, Used: used, Listen: listen, Stopped: stop,
+		Store: store, Path: settingsPath, Stored: stored, Used: used, Listen: listen, Show: show, Stopped: stop,
 		Token: func() string { return *token.Load() },
 		ReplaceToken: func() error {
 			secret, err := api.ReplaceToken(tokenPath)

@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -40,7 +41,7 @@ func run(args []string) error {
 	dir := filepath.Join(base, "chyron")
 	settingsPath, tokenPath, topicsPath := filepath.Join(dir, "settings.json"), filepath.Join(dir, "token"), filepath.Join(dir, "topics.json")
 	stored, settingsErr := settings.Load(settingsPath)
-	if len(args) > 0 && args[0][0] != '-' {
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 		return command.Run(args, stored.Port, os.Stdout)
 	}
 	used, err := flags(args, stored)
@@ -60,7 +61,7 @@ func run(args []string) error {
 		log.SetOutput(io.MultiWriter(f, os.Stderr))
 	}
 	if settingsErr != nil {
-		log.Println("using the default settings:", settingsErr)
+		log.Println("using defaults for what is wrong in the settings:", settingsErr)
 	}
 	store, err := topics.Load(topicsPath, time.Now)
 	if err != nil {

@@ -16,3 +16,13 @@ func TestPretty(t *testing.T) {
 		}
 	}
 }
+
+// Someone may write anything into the settings file.
+func TestPrettyTakesAnyShortcut(t *testing.T) {
+	for _, in := range []string{"", "+", "Ctrl+", "Ctrl++", "Ctrl+é"} {
+		pretty(in)
+	}
+	if got := pretty("é"); got != "É" {
+		t.Errorf("got %q", got)
+	}
+}

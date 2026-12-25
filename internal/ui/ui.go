@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -116,7 +117,7 @@ func (a *app) loop() {
 	s := a.live.Get()
 	if err := a.shortcut("", s.Shortcut); err != nil {
 		a.live.NoShortcut()
-		a.Store.Put(topics.Topic{ID: ShortcutTopic, Level: "warn", Text: "Shortcut " + pretty(s.Shortcut) + " is taken. See Settings"})
+		a.Store.Put(topics.Topic{ID: ShortcutTopic, Level: "warn", Text: "Shortcut " + pretty(s.Shortcut) + " is taken or not possible. See Settings"})
 	}
 	a.running.Store(true)
 	a.show(s)
@@ -215,7 +216,8 @@ func (a *app) login(on bool) error {
 func pretty(shortcut string) string {
 	keys := strings.Split(shortcut, "+")
 	last := len(keys) - 1
-	keys[last] = strings.ToUpper(keys[last][:1]) + keys[last][1:]
+	_, first := utf8.DecodeRuneInString(keys[last]) // 0 if there is no key, as in "Ctrl+"
+	keys[last] = strings.ToUpper(keys[last][:first]) + keys[last][first:]
 	if runtime.GOOS != "darwin" {
 		return strings.NewReplacer("OptionOrAlt", "Alt", "Super", "Win").Replace(strings.Join(keys, "+"))
 	}

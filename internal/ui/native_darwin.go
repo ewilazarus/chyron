@@ -60,6 +60,11 @@ func prepare(w *application.WebviewWindow, overFullScreen bool) {
 // raise is for systems where showing a window puts it behind the others.
 func raise(*application.WebviewWindow) {}
 
+// front and giveBack are for systems where the bar can end up with the keyboard focus.
+func front() uintptr { return 0 }
+
+func (w *windows) giveBack(uintptr) {}
+
 // covered is for systems where the bar has to step aside by itself.
 func covered(bar.Rect) bool { return false }
 

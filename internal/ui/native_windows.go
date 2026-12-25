@@ -14,6 +14,7 @@ var (
 	user32              = syscall.NewLazyDLL("user32.dll")
 	getCursorPos        = user32.NewProc("GetCursorPos")
 	getForegroundWindow = user32.NewProc("GetForegroundWindow")
+	setForegroundWindow = user32.NewProc("SetForegroundWindow")
 	getWindowRect       = user32.NewProc("GetWindowRect")
 	getClassName        = user32.NewProc("GetClassNameW")
 	getWindowLong       = user32.NewProc("GetWindowLongW")
@@ -21,6 +22,23 @@ var (
 	isZoomed            = user32.NewProc("IsZoomed")
 	setWindowPos        = user32.NewProc("SetWindowPos")
 )
+
+// front is the window that has the keyboard.
+func front() uintptr {
+	w, _, _ := getForegroundWindow.Call()
+	return w
+}
+
+// giveBack returns the keyboard to the window that had it, if the bar or a list took it.
+func (w *windows) giveBack(to uintptr) {
+	now := front()
+	if to == 0 || now == 0 || now == to {
+		return
+	}
+	if now == uintptr(w.bar.NativeWindow()) || now == uintptr(w.list.NativeWindow()) {
+		setForegroundWindow.Call(to)
+	}
+}
 
 func pointer() (int, int) {
 	var p struct{ X, Y int32 }

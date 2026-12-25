@@ -38,6 +38,8 @@ type app struct {
 	win   *windows
 	bar   *bar.Bar // only used on the goroutine of loop
 
+	before    uintptr     // the window that had the keyboard when the app started
+	opening   atomic.Bool // the settings window is on its way
 	do        chan func()
 	wake      chan struct{}
 	barReady  atomic.Bool // the pages can be drawn on
@@ -48,7 +50,7 @@ type app struct {
 
 // Run shows the bar until the user quits.
 func Run(c Config) error {
-	a := &app{Config: c, do: make(chan func()), wake: make(chan struct{}, 1)}
+	a := &app{Config: c, before: front(), do: make(chan func()), wake: make(chan struct{}, 1)}
 	a.wails = application.New(application.Options{
 		Name:       "Chyron",
 		OnShutdown: c.Stopped,
@@ -109,6 +111,7 @@ func (a *app) run(f func()) {
 func (a *app) loop() {
 	for !a.barReady.Load() || !a.listReady.Load() || len(a.wails.Screen.GetAll()) == 0 {
 		time.Sleep(20 * time.Millisecond)
+		a.win.giveBack(a.before) // on Windows, a new web view takes the keyboard
 	}
 	s := a.live.Get()
 	if err := a.shortcut("", s.Shortcut); err != nil {
@@ -117,6 +120,7 @@ func (a *app) loop() {
 	}
 	a.running.Store(true)
 	a.show(s)
+	a.win.giveBack(a.before)
 	var looked time.Time
 	timer := time.NewTimer(0)
 	for {

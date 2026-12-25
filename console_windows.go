@@ -18,3 +18,9 @@ func attachConsole() {
 		os.Stdout, os.Stderr = out, out
 	}
 }
+
+// allowFocus lets the running app come to the front, which Windows allows only to the program the user just started.
+func allowFocus() {
+	const any = ^uintptr(0)
+	syscall.NewLazyDLL("user32.dll").NewProc("AllowSetForegroundWindow").Call(any)
+}

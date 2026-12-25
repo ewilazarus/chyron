@@ -24,7 +24,7 @@ const (
 func Handler(s *topics.Store, token func() string, show func()) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /topics", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		views := s.Views()
 		if !local(r) { // commands can hold passwords, and this is not encrypted
 			for i := range views {

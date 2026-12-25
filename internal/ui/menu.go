@@ -44,10 +44,19 @@ func (a *app) openMenu(window *application.WebviewWindow, id string, x, y int) {
 	item(menu.Menu, "Settings…", a.openSettings).SetAccelerator("CmdOrCtrl+,")
 	item(menu.Menu, "Quit", a.wails.Quit)
 	a.wails.ContextMenu.Add("bar", menu)
+	had := front()
+	a.opening.Store(false)
 	window.OpenContextMenu(&application.ContextMenuData{Id: "bar", X: x, Y: y})
+	if had != 0 { // a menu can't work without the keyboard on Windows, where this waits until it closes
+		time.Sleep(200 * time.Millisecond)
+		if !a.opening.Load() {
+			a.win.giveBack(had)
+		}
+	}
 }
 
 func (a *app) openSettings() {
+	a.opening.Store(true)
 	if w := a.settings.Load(); w != nil {
 		w.Focus()
 		return

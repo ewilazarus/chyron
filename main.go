@@ -48,6 +48,7 @@ func run(args []string) error {
 		return err
 	}
 
+	allowFocus()
 	if api.Show(used.Port) {
 		fmt.Println("chyron is already running; opened its settings")
 		return nil

@@ -1,15 +1,15 @@
 <!doctype html><meta charset="utf-8"><title>Chyron</title><link rel="stylesheet" href="style.css">
 <style>
 :root { --bg: #1a1b26; }
-body { border: 1px solid var(--line); padding: 4px; overflow-y: auto; }
-.item { display: flex; align-items: center; height: var(--row); padding: 0 12px; gap: 12px; color: var(--seen); }
+body { border: 1px solid #3a4060; padding: 4px; overflow-y: auto; background: linear-gradient(#272b41, #1a1c2a); background-attachment: fixed; box-shadow: inset 0 1px #ffffff1a; }
+.item { display: flex; align-items: center; height: var(--row); padding: 0 12px; gap: 12px; color: var(--seen); border-radius: 6px; }
 .item > .icon { width: 1.3em; text-align: center; }
 .item > .icon:empty { width: .45em; margin: 0 .425em; }
 .item > .text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item > small { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); font-size: .88em; }
 .item:not(.new):not(.warn):not(.urgent) > .icon { --c: var(--dim); }
 .item.new { color: #e6eaff; }
-.item.hot { background: #2a3049; color: #fff; }
+.item.hot { color: #fff; background: linear-gradient(#ffffff29, #ffffff14); box-shadow: inset 0 1px #ffffff2e, 0 1px 3px #00000059; }
 .item.hot > small { color: var(--seen); }
 </style>
 <script type="module" src="/wails/runtime.js"></script>

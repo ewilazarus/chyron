@@ -157,8 +157,8 @@ chyron            # starts the bar; if one is running, opens its settings and ex
 
 ## Still to prove
 
-- **Windows has never been run.** Test it before building the rest: borderless look, always on top, clicks without focus,
-  mixed display scaling. By default it covers what is beneath it; reserving a strip of the screen is a later option.
+- ~~Windows~~ tried on 2026-12-25 on Windows 11 at 100% scaling: borderless, on top, above the taskbar, clicks, menu and start keep the
+  keyboard where it was, steps aside for full-screen apps, about 0.1% CPU at rest. Still open: mixed display scaling, two screens.
 - Posting from a second machine through the Mac's firewall.
 
 ## Testing

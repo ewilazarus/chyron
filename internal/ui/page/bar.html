@@ -1,25 +1,33 @@
 <!doctype html><meta charset="utf-8"><title>Chyron</title><link rel="stylesheet" href="style.css">
 <style>
-body { border-top: 1px solid var(--line); }
-body.top { border: 0; border-bottom: 1px solid var(--line); }
-#bar, #ruler { display: flex; height: 100%; }
+body { background: linear-gradient(#262a3f, #191b29 55%, #13141e); box-shadow: inset 0 1px #ffffff1f, inset 0 2px 5px #ffffff0a; }
+body.top { box-shadow: inset 0 -1px #00000080, inset 0 1px #ffffff14; }
+#bar, #ruler { display: flex; align-items: center; gap: 5px; height: 100%; padding: 0 5px; }
 #ruler { position: absolute; visibility: hidden; top: 0; left: 0; }
-.item { display: flex; flex: none; align-items: center; gap: .75em; height: 100%; max-width: 36em; padding: 0 1.4em;
-  border-right: 1px solid var(--line); color: var(--seen); }
+/* Each topic is a chip that stands a little above the bar: lit from the top, with a shadow below. */
+.item { display: flex; flex: none; align-items: center; gap: .65em; height: calc(100% - 8px); max-width: 36em; padding: 0 .95em;
+  border-radius: 7px; color: var(--seen); background: linear-gradient(#ffffff0f, #ffffff05); box-shadow: inset 0 1px #ffffff12, 0 1px 2px #00000059; }
+/* The gaps belong to the chips too, so a click at the very edge of the screen counts. */
+.item { position: relative; }
+.item::before { content: ""; position: absolute; inset: -5px -2.5px; }
 .item > .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.item > .arrow { flex: none; margin-left: -.2em; color: var(--seen); font-family: Symbols; }
+.item > .arrow { flex: none; margin-left: -.1em; color: var(--seen); font-family: Symbols; }
 .item > .icon { max-width: 3em; }
 .item:not(.new):not(.warn):not(.urgent) > .icon { --c: var(--dim); }
-.item.new { background: color-mix(in srgb, var(--c) 13%, transparent); color: #e6eaff; }
-.item.urgent { background: var(--urgent); color: #16161e; font-weight: 650; }
-.item.urgent > .icon, .item.urgent > .arrow { --c: #16161e; --bg: var(--urgent); color: #16161e; }
+.item.new { color: #f1f3ff; text-shadow: 0 1px 1px #00000066;
+  background: linear-gradient(color-mix(in srgb, var(--c) 40%, #1c1f30), color-mix(in srgb, var(--c) 19%, #1c1f30));
+  box-shadow: inset 0 1px color-mix(in srgb, var(--c) 55%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--c) 28%, transparent), 0 1px 3px #00000080; }
+.item.urgent { color: #fff; font-weight: 650; text-shadow: 0 1px 1px #00000059; background: linear-gradient(#f4617c, #c8324f);
+  box-shadow: inset 0 1px #ffffff59, 0 1px 3px #00000080; }
+.item.urgent.new { box-shadow: inset 0 1px #ffffff59, 0 0 9px #f7768e8c; }
+.item.urgent > .icon, .item.urgent > .arrow { --c: #fff; color: #fff; }
 .item.stale { opacity: .45; }
-.item.hot, .item.open { background: #2a3049; color: #fff; }
-.item.urgent.hot, .item.urgent.open { background: #ff94a8; color: #16161e; }
+.item.hot, .item.open { color: #fff; background: linear-gradient(#ffffff30, #ffffff17); box-shadow: inset 0 1px #ffffff40, 0 1px 3px #00000080; }
+.item.new.hot, .item.new.open { background: linear-gradient(color-mix(in srgb, var(--c) 58%, #1c1f30), color-mix(in srgb, var(--c) 32%, #1c1f30)); }
+.item.urgent.hot, .item.urgent.open { background: linear-gradient(#ff7d95, #da4360); }
 /* The only movement there is. Anything that kept running would make the system redraw all the time. */
-@keyframes arrive { from { background: color-mix(in srgb, var(--c) 60%, transparent); } }
+@keyframes arrive { from { filter: brightness(1.9); } }
 .arrived { animation: arrive 1s ease-out; }
-#more { border: 0; }
 </style>
 <div id="bar"></div><div id="ruler"></div>
 <script type="module" src="/wails/runtime.js"></script>
@@ -43,9 +51,9 @@ const more = (n, isNew) => {
 async function layout() {
   const f = frame, cells = f.topics.map(cell), last = more(888, true);
   ruler.replaceChildren(...cells, last);
-  const width = e => Math.ceil(e.getBoundingClientRect().width);
+  const gap = 5, width = e => Math.ceil(e.getBoundingClientRect().width) + gap;
   const mine = ++asked;
-  const l = await ask('fit', { serial: f.serial, widths: cells.map(width).join(), more: width(last), space: document.body.clientWidth });
+  const l = await ask('fit', { serial: f.serial, widths: cells.map(width).join(), more: width(last), space: document.body.clientWidth - gap });
   if (!l || mine !== asked) return; // a newer frame or size is on its way
   ruler.replaceChildren();
   bar.replaceChildren(...(l.shown ?? []).map(i => cells[i]), ...(l.hidden ? [more(l.hidden, l.hidden_new)] : []));

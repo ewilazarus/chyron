@@ -3,6 +3,8 @@
 :root { --bg: #1a1b26; }
 body { border: 1px solid var(--line); padding: 4px; overflow-y: auto; }
 .item { display: flex; align-items: center; height: var(--row); padding: 0 12px; gap: 12px; color: var(--seen); }
+.item > .icon { width: 1.3em; text-align: center; }
+.item > .icon:empty { width: .45em; margin: 0 .425em; }
 .item > .text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item > small { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); font-size: .88em; }
 .item:not(.new):not(.warn):not(.urgent) > .icon { --c: var(--dim); }

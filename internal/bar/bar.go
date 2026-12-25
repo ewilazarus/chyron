@@ -133,7 +133,7 @@ func (b *Bar) Changed() {
 }
 
 func (b *Bar) SetLook(l Look)   { b.look, b.force = l, true }
-func (b *Bar) SetScreen(r Rect) { b.screen, b.force = r, true }
+func (b *Bar) SetScreen(r Rect) { b.force = b.force || r != b.screen; b.screen = r }
 func (b *Bar) SetCovered(covered bool) {
 	b.force = b.force || covered != b.covered
 	b.covered = covered

@@ -474,3 +474,15 @@ func TestAnExpiryUnderAMovingPointerDoesNotSpin(t *testing.T) {
 		t.Errorf("%d reads in 3 s", w.reads)
 	}
 }
+
+// The app reports the screen every second.
+func TestTheSameScreenAgainDrawsNothing(t *testing.T) {
+	w := start(t)
+	w.put(link)
+	for range 20 {
+		w.bar.SetScreen(Rect{0, 0, 3000, 1700})
+		w.bar.SetCovered(false)
+		w.pass(time.Second)
+	}
+	want(t, "frames", len(w.win.frames), 1)
+}

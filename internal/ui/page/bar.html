@@ -26,7 +26,7 @@ body.top { border: 0; border-bottom: 1px solid var(--line); }
 <script src="common.js"></script>
 <script>
 const bar = document.getElementById('bar'), ruler = document.getElementById('ruler');
-let frame = null, open = '', resting = 0;
+let frame = null, open = '', resting = 0, asked = 0;
 
 function cell(t) {
   const e = el('div', `item ${level(t.level)}`, icon(t.icon), el('span', 'text', t.text));
@@ -44,8 +44,9 @@ async function layout() {
   const f = frame, cells = f.topics.map(cell), last = more(888, true);
   ruler.replaceChildren(...cells, last);
   const width = e => Math.ceil(e.getBoundingClientRect().width);
+  const mine = ++asked;
   const l = await ask('fit', { serial: f.serial, widths: cells.map(width).join(), more: width(last), space: document.body.clientWidth });
-  if (!l || f !== frame) return; // there is a newer frame
+  if (!l || mine !== asked) return; // a newer frame or size is on its way
   ruler.replaceChildren();
   bar.replaceChildren(...(l.shown ?? []).map(i => cells[i]), ...(l.hidden ? [more(l.hidden, l.hidden_new)] : []));
   f.topics.forEach(t => t.arrived = false); // a resize is no news

@@ -12,15 +12,24 @@ Right-click the bar to dismiss or mute a topic, hide the bar, or open the settin
 
 ## Install
 
-There are no downloads yet. On a Mac with the Command Line Tools, and Go or Nix:
+The repository is private, so sign in to GitHub's `gh` first (`gh auth login`). Run the same line again to update.
+
+**Mac** (Apple silicon):
 
 ```sh
-./build.sh
+gh api repos/ewilazarus/chyron/contents/install.sh -H "Accept: application/vnd.github.raw" | sh
 ```
 
-- **Mac:** move `bin/Chyron.app` to Applications and open it. For the command, link it into your path:
-  `ln -s /Applications/Chyron.app/Contents/MacOS/chyron ~/.local/bin/chyron`
-- **Windows:** copy `bin/chyron.exe` anywhere and start it. It isn't signed, so Windows asks the first time.
+**Windows** (PowerShell):
+
+```powershell
+gh api repos/ewilazarus/chyron/contents/install.ps1 -H "Accept: application/vnd.github.raw" | Out-String | iex
+```
+
+Both start Chyron and add the `chyron` command. The app goes to Applications on a Mac, and to `%LocalAppData%\Programs\chyron` on
+Windows. Neither program is signed with a paid certificate, so a copy downloaded in a browser gets a warning; the lines above don't.
+
+To build it yourself, on a Mac with the Command Line Tools, and Go or Nix, run `./build.sh`. It makes `bin/Chyron.app` and `bin/chyron.exe`.
 
 With nothing to show, the bar hides itself. To see it, post something. Opening Chyron again always brings up its settings.
 
@@ -93,6 +102,8 @@ The traffic is not encrypted. On a network you don't trust, use something like T
 Settings, topics, the token and a log are in `~/Library/Application Support/chyron` on a Mac and `%AppData%\chyron` on Windows.
 
 ## Development
+
+GitHub tests and builds every push. To release a version, push a tag: `git tag v1.2.3 && git push origin v1.2.3`.
 
 `go test ./...` runs the tests. `internal/topics` has the rules, `internal/bar` the bar's behaviour (neither needs a screen),
 `internal/api` the HTTP side, and `internal/ui` the windows. The design is in `docs/superpowers/specs`.

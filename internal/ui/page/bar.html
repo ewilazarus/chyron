@@ -1,0 +1,81 @@
+<!doctype html><meta charset="utf-8"><title>Chyron</title><link rel="stylesheet" href="style.css">
+<style>
+body { border-top: 1px solid var(--line); }
+body.top { border: 0; border-bottom: 1px solid var(--line); }
+#bar, #ruler { display: flex; height: 100%; }
+#ruler { position: absolute; visibility: hidden; top: 0; left: 0; }
+.item { display: flex; flex: none; align-items: center; gap: .75em; height: 100%; max-width: 36em; padding: 0 1.4em;
+  border-right: 1px solid var(--line); color: var(--seen); }
+.item > .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item > .arrow { flex: none; margin-left: -.2em; color: var(--dim); font-size: .8em; }
+.item > .icon { max-width: 3em; }
+.item:not(.new):not(.warn):not(.urgent) > .icon { --c: var(--dim); }
+.item.new { background: color-mix(in srgb, var(--c) 13%, transparent); color: #e6eaff; }
+.item.urgent { background: var(--urgent); color: #16161e; font-weight: 650; }
+.item.urgent > .icon, .item.urgent > .arrow { --c: #16161e; --bg: var(--urgent); color: #16161e; }
+.item.stale { opacity: .45; }
+.item.hot, .item.open { background: #2a3049; color: #fff; }
+.item.urgent.hot, .item.urgent.open { background: #ff94a8; color: #16161e; }
+/* The only movement there is. Anything that kept running would make the system redraw all the time. */
+@keyframes arrive { from { background: color-mix(in srgb, var(--c) 60%, transparent); } }
+.arrived { animation: arrive 1s ease-out; }
+#more { border: 0; }
+</style>
+<div id="bar"></div><div id="ruler"></div>
+<script type="module" src="/wails/runtime.js"></script>
+<script src="common.js"></script>
+<script>
+const bar = document.getElementById('bar'), ruler = document.getElementById('ruler');
+let frame = null, open = '', resting = 0;
+
+function cell(t) {
+  const e = el('div', `item ${level(t.level)}`, icon(t.icon), el('span', 'text', t.text));
+  if (t.list) e.append(el('span', 'arrow', document.body.classList.contains('top') ? '▾' : '▴'));
+  for (const name of ['new', 'stale', 'arrived']) e.classList.toggle(name, !!t[name]);
+  e.topic = t;
+  return e;
+}
+const more = (n, isNew) => {
+  const e = cell({ id: '+', text: '+' + n, list: true, new: isNew });
+  e.id = 'more';
+  return e;
+};
+async function layout() {
+  const f = frame, cells = f.topics.map(cell), last = more(888, true);
+  ruler.replaceChildren(...cells, last);
+  const width = e => Math.ceil(e.getBoundingClientRect().width);
+  const l = await ask('fit', { serial: f.serial, widths: cells.map(width).join(), more: width(last), space: document.body.clientWidth });
+  if (!l || f !== frame) return; // there is a newer frame
+  ruler.replaceChildren();
+  bar.replaceChildren(...(l.shown ?? []).map(i => cells[i]), ...(l.hidden ? [more(l.hidden, l.hidden_new)] : []));
+  f.topics.forEach(t => t.arrived = false); // a resize is no news
+  markOpen(open);
+  hot = null;
+  pointer(px, py);
+}
+// Called from Go.
+function render(f) { frame = f; layout(); }
+function markOpen(id) {
+  open = id;
+  for (const e of bar.children) e.classList.toggle('open', e.topic.id === id);
+}
+onHot = e => {
+  clearTimeout(resting);
+  if (e?.topic.new && e.topic.id !== '+') resting = setTimeout(() => {
+    e.topic.new = false;
+    e.classList.remove('new');
+    ask('rest', { id: e.topic.id });
+  }, 1000);
+};
+const topicAt = event => event.target.closest?.('#bar .item');
+addEventListener('click', event => {
+  const e = topicAt(event);
+  if (e) ask('click', { id: e.topic.id, url: e.topic.url ?? '', x: Math.round(e.getBoundingClientRect().left) });
+});
+addEventListener('contextmenu', event => {
+  event.preventDefault();
+  ask('menu', { id: topicAt(event)?.topic.id ?? '', x: event.clientX, y: event.clientY });
+});
+addEventListener('resize', () => frame && layout());
+start();
+</script>

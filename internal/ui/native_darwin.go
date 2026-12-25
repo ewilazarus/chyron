@@ -1,0 +1,61 @@
+package ui
+
+/*
+#cgo LDFLAGS: -framework CoreGraphics -framework AppKit
+#cgo CFLAGS: -x objective-c
+#import <AppKit/AppKit.h>
+#import <objc/runtime.h>
+
+static void pointerAt(double *x, double *y) {
+	CGEventRef e = CGEventCreate(NULL);
+	CGPoint p = CGEventGetLocation(e);
+	CFRelease(e);
+	*x = p.x; *y = p.y;
+}
+
+static BOOL yes(id self, SEL cmd, NSEvent *event) { return YES; }
+
+static void patch(NSView *view) {
+	if ([view isKindOfClass:NSClassFromString(@"WKWebView")])
+		class_replaceMethod([view class], @selector(acceptsFirstMouse:), (IMP)yes, "c@:@");
+	for (NSView *child in view.subviews) patch(child);
+}
+
+static void prepare(void *window, bool overFullScreen) {
+	NSWindow *w = (NSWindow *)window;
+	dispatch_async(dispatch_get_main_queue(), ^{
+		// Without this the first click on an unfocused window only selects the window.
+		patch(w.contentView);
+		w.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorStationary |
+			NSWindowCollectionBehaviorIgnoresCycle |
+			(overFullScreen ? NSWindowCollectionBehaviorFullScreenAuxiliary : NSWindowCollectionBehaviorFullScreenNone);
+	});
+}
+*/
+import "C"
+
+import (
+	"os/exec"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+
+	"github.com/ewilazarus/chyron/internal/bar"
+)
+
+func pointer() (int, int) {
+	var x, y C.double
+	C.pointerAt(&x, &y)
+	return int(x), int(y)
+}
+
+// prepare makes a window take the first click, and sets whether it shows over full-screen apps.
+func prepare(w *application.WebviewWindow, overFullScreen bool) {
+	if p := w.NativeWindow(); p != nil {
+		C.prepare(p, C.bool(overFullScreen))
+	}
+}
+
+// covered is for systems where the bar has to step aside by itself.
+func covered(bar.Rect) bool { return false }
+
+func openURL(link string) error { return exec.Command("/usr/bin/open", link).Run() }

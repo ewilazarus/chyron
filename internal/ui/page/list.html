@@ -1,0 +1,40 @@
+<!doctype html><meta charset="utf-8"><title>Chyron</title><link rel="stylesheet" href="style.css">
+<style>
+:root { --bg: #1a1b26; }
+body { border: 1px solid var(--line); padding: 4px; overflow-y: auto; }
+.item { display: flex; align-items: center; height: var(--row); padding: 0 12px; gap: 12px; color: var(--seen); }
+.item > .text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item > small { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); font-size: .88em; }
+.item:not(.new):not(.warn):not(.urgent) > .icon { --c: var(--dim); }
+.item.new { color: #e6eaff; }
+.item.hot { background: #2a3049; color: #fff; }
+.item.hot > small { color: var(--seen); }
+</style>
+<script type="module" src="/wails/runtime.js"></script>
+<script src="common.js"></script>
+<body>
+<script>
+// Called from Go.
+function render(rows) {
+  document.body.replaceChildren(...rows.map(r => {
+    const e = el('div', `item ${level(r.level)}`, icon(r.icon), el('span', 'text', r.text), el('small', '', r.note));
+    if (r.list) e.append(el('small', '', '›'));
+    e.classList.toggle('new', r.new);
+    e.row = r;
+    return e;
+  }));
+  document.body.scrollTop = 0;
+  hot = null;
+  pointer(px, py);
+}
+addEventListener('click', event => {
+  const row = event.target.closest?.('.item')?.row;
+  if (row) ask('row', { row: JSON.stringify(row) });
+});
+addEventListener('contextmenu', event => {
+  event.preventDefault();
+  ask('menu', { from: 'list', id: event.target.closest?.('.item')?.row.id ?? '', x: event.clientX, y: event.clientY });
+});
+document.body.addEventListener('scroll', () => pointer(px, py));
+start();
+</script>

@@ -1,0 +1,83 @@
+package ui
+
+import (
+	"encoding/json"
+	"fmt"
+	"log"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+
+	"github.com/ewilazarus/chyron/internal/bar"
+)
+
+// windows draws what package bar decides. The pages answer through /ui/... in pages.go.
+type windows struct{ bar, list *application.WebviewWindow }
+
+func call(w *application.WebviewWindow, f string, args ...any) {
+	js := f + "("
+	for i, a := range args {
+		b, err := json.Marshal(a) // escapes <, > and line separators, so it is safe as a script
+		if err != nil {
+			log.Println(f, err)
+			return
+		}
+		if i > 0 {
+			js += ","
+		}
+		js += string(b)
+	}
+	w.ExecJS(js + ")")
+}
+
+func place(w *application.WebviewWindow, r bar.Rect) {
+	w.SetSize(r.W, r.H)
+	w.SetPosition(r.X, r.Y)
+	w.Show()
+}
+
+func (w *windows) ShowBar(r bar.Rect)  { place(w.bar, r) }
+func (w *windows) HideBar()            { w.bar.Hide() }
+func (w *windows) DrawBar(f bar.Frame) { call(w.bar, "render", f) }
+func (w *windows) HideList()           { w.list.Hide() }
+func (w *windows) MarkOpen(id string)  { call(w.bar, "markOpen", id) }
+func (w *windows) PointBar(x, y int)   { call(w.bar, "pointer", x, y) }
+func (w *windows) PointList(x, y int)  { call(w.list, "pointer", x, y) }
+func (w *windows) ShowList(r bar.Rect, rows []bar.Row) {
+	call(w.list, "render", rows)
+	place(w.list, r)
+}
+
+func (w *windows) OpenLink(link string) {
+	go func() {
+		if err := openURL(link); err != nil {
+			log.Println("open link:", err)
+		}
+	}()
+}
+
+// panel describes a window with nothing of the system's own: no title bar, buttons, border, shadow or round corners.
+func panel(name, page string) application.WebviewWindowOptions {
+	return application.WebviewWindowOptions{
+		Name: name, Title: "Chyron", URL: page, Width: 460, Height: 60,
+		Frameless: true, DisableResize: true, AlwaysOnTop: true,
+		Hidden: true, ShowInactive: true, DefaultContextMenuDisabled: true,
+		BackgroundColour: application.NewRGB(0x16, 0x16, 0x1e),
+		Mac: application.MacWindow{
+			WindowClass:      application.MacWindowClassPanel,
+			PanelPreferences: application.MacPanelPreferences{NonActivating: true, FloatingPanel: true, BecomesKeyOnlyIfNeeded: true},
+			WindowLevel:      application.MacWindowLevelStatus,
+			DisableShadow:    true,
+			CornerType:       application.MacWindowCornerTypeSquare,
+		},
+		Windows: application.WindowsWindow{
+			DisableFramelessWindowDecorations: true, HiddenOnTaskbar: true, DisableIcon: true, DisableMenu: true,
+		},
+	}
+}
+
+func shortcutText(shortcut string) string {
+	if shortcut == "" {
+		return ""
+	}
+	return fmt.Sprintf(" (%s)", pretty(shortcut))
+}

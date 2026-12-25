@@ -1,0 +1,84 @@
+<!doctype html><meta charset="utf-8"><title>Chyron Settings</title><link rel="stylesheet" href="style.css">
+<style>
+:root { --bg: #1a1b26; --size: 13px; }
+body { padding: 22px 26px; overflow-y: auto; }
+h2 { margin: 22px 0 8px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+h2:first-child { margin-top: 0; }
+label, .line { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 34px; }
+select, input:not([type=checkbox]), button { font: inherit; color: var(--text); background: #24283b; border: 1px solid #3b4261; border-radius: 6px; padding: 5px 9px; }
+select, #shortcut { width: 230px; } input[type=number] { width: 90px; } input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--info); }
+#token { flex: 1; min-width: 0; font-family: ui-monospace, Consolas, monospace; user-select: text; -webkit-user-select: text; }
+button:hover { background: #2f354f; }
+:focus-visible { outline: 2px solid var(--info); outline-offset: 1px; }
+p { margin: 6px 0; color: var(--seen); line-height: 1.45; }
+#error { position: sticky; bottom: 0; margin-top: 14px; padding: 9px 12px; border-radius: 6px; background: #3b2530; color: #ffb3c1; }
+[hidden] { display: none !important; }
+</style>
+<h2>Bar</h2>
+<label>Screen <select id="screen"></select></label>
+<label>Edge <select id="edge"><option value="top">Top</option><option value="bottom">Bottom</option></select></label>
+<label>Height <input id="height" type="number" min="20" max="80"></label>
+<label>Text size <input id="text_size" type="number" min="9" max="56" step="0.5"></label>
+<label>Show over full-screen apps <input id="over_full_screen" type="checkbox"></label>
+<h2>App</h2>
+<label>Shortcut to hide or show <input id="shortcut" readonly placeholder="none: click, then press keys"></label>
+<label>Start at login <input id="start_at_login" type="checkbox"></label>
+<h2>Who can post</h2>
+<label>Port <input id="port" type="number" min="1024" max="65535"></label>
+<label>Accept from <select id="network"><option value="">only this computer</option><option value="1">also other machines, with the token</option></select></label>
+<div id="remote" hidden>
+  <div class="line"><input id="token" readonly aria-label="Token"><button id="copy">Copy</button><button id="replace">Replace</button></div>
+  <p>Other machines send it as <code>Authorization: Bearer …</code>. Replacing it locks out everything that uses the old one.</p>
+  <p>The traffic is not encrypted: anyone on the same network can read what is posted, and the token. Tailscale solves that.</p>
+</div>
+<div id="error" role="alert" hidden></div>
+<script type="module" src="/wails/runtime.js"></script>
+<script src="common.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const numbers = ['height', 'text_size', 'port'], checks = ['over_full_screen', 'start_at_login'];
+let mac = true;
+
+function fill(s) {
+  const v = s.settings;
+  mac = s.mac;
+  const names = [...new Set(s.screens ?? [])];
+  $('screen').replaceChildren(new Option('The main one', ''), ...names.map(n => new Option(n, n)));
+  if (v.screen && !names.includes(v.screen)) $('screen').append(new Option(v.screen + ' (not connected)', v.screen));
+  $('screen').value = v.screen;
+  $('edge').value = v.edge;
+  $('network').value = v.network ? '1' : '';
+  $('shortcut').value = s.shortcut;
+  for (const id of numbers) $(id).value = v[id];
+  for (const id of checks) $(id).checked = v[id];
+  $('token').value = s.token;
+  $('remote').hidden = !v.network;
+  $('error').hidden = !s.error;
+  $('error').textContent = s.error;
+}
+const change = async values => fill(await ask('settings/change', { json: JSON.stringify(values) }));
+for (const id of ['screen', 'edge']) $(id).onchange = e => change({ [id]: e.target.value });
+for (const id of numbers) $(id).onchange = e => change({ [id]: e.target.valueAsNumber });
+for (const id of checks) $(id).onchange = e => change({ [id]: e.target.checked });
+$('network').onchange = e => change({ network: !!e.target.value });
+$('copy').onclick = async () => {
+  const s = await ask('token/copy');
+  fill(s);
+  if (!s.error) { $('copy').textContent = 'Copied'; setTimeout(() => $('copy').textContent = 'Copy', 1500); }
+};
+$('replace').onclick = async () => fill(await ask('token/replace'));
+
+const named = { Space: 'space', ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Home: 'home', End: 'end',
+  PageUp: 'page up', PageDown: 'page down', Comma: ',', Period: '.', Slash: '/', Semicolon: ';', Minus: '-', Equal: '=' };
+$('shortcut').onkeydown = e => {
+  if (e.code === 'Tab') return;
+  e.preventDefault();
+  if (e.code === 'Backspace' || e.code === 'Delete') return change({ shortcut: '' });
+  const key = /^Key[A-Z]$/.test(e.code) ? e.code[3].toLowerCase() : /^Digit\d$/.test(e.code) ? e.code[5]
+    : /^F\d+$/.test(e.code) ? e.code.toLowerCase() : named[e.code];
+  const held = [e.ctrlKey && 'Ctrl', e.altKey && 'OptionOrAlt', e.shiftKey && 'Shift', e.metaKey && (mac ? 'Cmd' : 'Super')].filter(Boolean);
+  // A plain or shifted letter would stop being typable everywhere.
+  if (key && (held.some(k => k !== 'Shift') || /^f\d/.test(key))) change({ shortcut: [...held, key].join('+') });
+};
+ask('settings').then(fill);
+</script>

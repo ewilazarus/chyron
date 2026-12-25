@@ -4,6 +4,7 @@ import (
 	"errors"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 type system struct {
@@ -113,5 +114,27 @@ func TestCommandLineFlagsAreNotSaved(t *testing.T) {
 	want.Port = 9998
 	if saved, _ := Load(path); saved != want {
 		t.Errorf("then saved %+v", saved)
+	}
+}
+
+// The windows read the settings while they are being changed.
+func TestShowCanReadTheNewSettings(t *testing.T) {
+	var l *Live
+	got := make(chan Settings, 1)
+	l = NewLive(filepath.Join(t.TempDir(), "settings.json"), Default(), Default(), System{Show: func(Settings) { got <- l.Get() }})
+	s := l.Get()
+	s.Height = 40
+	done := make(chan error, 1)
+	go func() { done <- l.Change(s) }()
+	select {
+	case now := <-got:
+		if now != s {
+			t.Errorf("got %+v", now)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("deadlock")
+	}
+	if err := <-done; err != nil {
+		t.Error(err)
 	}
 }

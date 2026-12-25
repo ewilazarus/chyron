@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 	"sync"
+	"sync/atomic"
 )
 
 // System is what a changed setting has to reach. Show gets everything that only concerns the windows.
@@ -16,22 +17,20 @@ type System struct {
 
 // Live is the settings in use. They differ from the stored ones where the command line says so.
 type Live struct {
-	mu     sync.Mutex
+	mu     sync.Mutex // held during a change
 	path   string
 	stored Settings
-	used   Settings
+	used   atomic.Pointer[Settings] // apart, because the windows read it during a change
 	sys    System
 }
 
 func NewLive(path string, stored, used Settings, sys System) *Live {
-	return &Live{path: path, stored: stored, used: used, sys: sys}
+	l := &Live{path: path, stored: stored, sys: sys}
+	l.used.Store(&used)
+	return l
 }
 
-func (l *Live) Get() Settings {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.used
-}
+func (l *Live) Get() Settings { return *l.used.Load() }
 
 // Change applies and saves new settings. If one is refused, everything stays as it was.
 func (l *Live) Change(s Settings) error {
@@ -40,7 +39,7 @@ func (l *Live) Change(s Settings) error {
 	if err := s.Check(); err != nil {
 		return err
 	}
-	old := l.used
+	old := l.Get()
 	undo := []func(){}
 	try := func(changed bool, do func() error, back func()) error {
 		if !changed {
@@ -72,7 +71,7 @@ func (l *Live) Change(s Settings) error {
 		return err
 	}
 	l.stored = merge(l.stored, old, s)
-	l.used = s
+	l.used.Store(&s)
 	l.sys.Show(s)
 	if err := l.stored.Save(l.path); err != nil {
 		return fmt.Errorf("in use, but not saved: %w", err)

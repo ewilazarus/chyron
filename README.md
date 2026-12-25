@@ -1,0 +1,98 @@
+# Chyron
+
+A thin bar on the edge of the screen for whatever your scripts and systems have to say. It runs on macOS and Windows.
+Anything that can make an HTTP request can put a topic on it.
+
+- A topic is a line of text with an icon and a link. It can hold a list, which opens on a click.
+- New topics are bright and have a dot. They turn grey once you click them or rest the pointer on them for a second.
+- What doesn't fit goes behind **+N** at the right end.
+- It never takes the keyboard focus, and nothing on it moves.
+
+Right-click the bar to dismiss or mute a topic, hide the bar, or open the settings. ⌃⌥⇧T (Ctrl+Alt+Shift+T) hides and shows it.
+
+## Install
+
+There are no downloads yet. On a Mac with the Command Line Tools, and Go or Nix:
+
+```sh
+./build.sh
+```
+
+- **Mac:** move `bin/Chyron.app` to Applications and open it. For the command, link it into your path:
+  `ln -s /Applications/Chyron.app/Contents/MacOS/chyron ~/.local/bin/chyron`
+- **Windows:** copy `bin/chyron.exe` anywhere and start it. It isn't signed, so Windows asks the first time.
+
+With nothing to show, the bar hides itself. To see it, post something. Opening Chyron again always brings up its settings.
+
+## Post something
+
+```sh
+chyron set backup --text "Weekly backup finished" --icon f0a0 --level good
+chyron set prs --text "2 PRs for review" --icon f09b \
+  --item "#114 Fix token refresh|https://example.com/114" \
+  --item "#117 Add export|https://example.com/117"
+chyron list
+chyron rm backup
+```
+
+Or over HTTP. Always send the whole topic: it replaces the one with the same id.
+
+```sh
+curl -X PUT http://127.0.0.1:7788/topics/prs -d '{
+  "text": "2 PRs for review", "icon": "f09b",
+  "items": [{"text": "#114 Fix token refresh", "url": "https://example.com/114", "note": "2h"}]
+}'
+curl http://127.0.0.1:7788/topics
+curl -X DELETE http://127.0.0.1:7788/topics/prs
+```
+
+| Field | |
+|---|---|
+| `text` | required |
+| `icon` | a [Nerd Font](https://www.nerdfonts.com/cheat-sheet) character or its code, such as `f09b` |
+| `level` | `info` (default), `good`, `warn` or `urgent` |
+| `url` | opened by a click, when there is no list |
+| `run` | a shell command, run by a click instead of opening a link |
+| `items` | `[{"text", "url" or "run", "icon", "note"}]`; an empty list removes the topic |
+| `quiet` | `true` if this change is not news, such as progress |
+| `ttl` | seconds until it disappears; a day by default, never for `urgent` |
+| `stale_after` | seconds until it is dimmed as out of date |
+
+**What counts as new:** a new topic, or another text, level or link. For a topic with a list: an added row or a worse level, so a
+count that goes down is not news. A dismissed topic stays away until it has something new to say.
+
+In PowerShell, a program with windows is not waited for. Pipe it to get its output and exit code: `chyron list | Out-Host`.
+
+## Run a command
+
+```sh
+chyron set nightly --text "Nightly job failed" --level warn --run "my-jobs retry nightly"
+chyron set jobs --text "2 failed jobs" --item "Retry import|run:my-jobs retry import" --item "Retry export|run:my-jobs retry export"
+```
+
+A click runs it in your login shell (`cmd` on Windows), in your home folder, with the topic's id in `CHYRON_TOPIC`. The icon
+is an hourglass while it runs. If it fails, the last line it printed goes on the bar.
+
+**Commands are accepted only from this computer**, whatever the settings say. Other machines can't post them, with or without the token,
+and don't see them in the list of topics.
+
+## From other machines
+
+By default only this computer can post. Settings → *Accept from* opens it to the network, and shows the token that others must send:
+
+```sh
+curl -X PUT http://my-mac:7788/topics/lab -H "Authorization: Bearer $TOKEN" -d '{"text": "Lab says hi"}'
+```
+
+The traffic is not encrypted. On a network you don't trust, use something like Tailscale. Web pages can never post.
+
+## Files
+
+Settings, topics, the token and a log are in `~/Library/Application Support/chyron` on a Mac and `%AppData%\chyron` on Windows.
+
+## Development
+
+`go test ./...` runs the tests. `internal/topics` has the rules, `internal/bar` the bar's behaviour (neither needs a screen),
+`internal/api` the HTTP side, and `internal/ui` the windows. The design is in `docs/superpowers/specs`.
+
+The icons are Symbols Nerd Font 3.5.0, under the [MIT licence](https://github.com/ryanoasis/nerd-fonts/blob/master/LICENSE).

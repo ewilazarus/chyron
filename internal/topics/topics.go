@@ -1,0 +1,401 @@
+// Package topics holds what is on the bar and every rule about it. It knows nothing about windows.
+package topics
+
+import (
+	"errors"
+	"fmt"
+	"net/url"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+)
+
+const (
+	maxTopics  = 200
+	maxItems   = 200
+	maxID      = 200
+	maxSeconds = 10 * 365 * 24 * 60 * 60
+	defaultTTL = 24 * time.Hour
+)
+
+// ranks orders levels by how bad they are.
+var ranks = map[string]int{"": 0, "info": 0, "good": 0, "warn": 1, "urgent": 2}
+
+type Item struct {
+	Text string `json:"text"`
+	URL  string `json:"url,omitempty"`
+	Run  string `json:"run,omitempty"` // a shell command, instead of a link
+	Icon string `json:"icon,omitempty"`
+	Note string `json:"note,omitempty"`
+}
+
+// Topic is what a source sends. Items nil means a plain topic; an empty list removes the topic.
+type Topic struct {
+	ID         string `json:"id"`
+	Text       string `json:"text"`
+	Icon       string `json:"icon,omitempty"`
+	Level      string `json:"level,omitempty"`
+	URL        string `json:"url,omitempty"`
+	Run        string `json:"run,omitempty"` // a shell command, instead of a link
+	Items      []Item `json:"items,omitempty"`
+	TTL        int    `json:"ttl,omitempty"`
+	StaleAfter int    `json:"stale_after,omitempty"`
+	Quiet      bool   `json:"quiet,omitempty"`
+}
+
+// View is a topic as the bar shows it.
+type View struct {
+	Topic
+	New      bool  `json:"new"`
+	Stale    bool  `json:"stale"`
+	NewItems []int `json:"new_items,omitempty"`
+}
+
+// entry is a topic and what has happened to it since it arrived.
+type entry struct {
+	Topic     Topic           `json:"topic"`
+	Updated   time.Time       `json:"updated"`
+	Fresh     bool            `json:"fresh,omitempty"`    // the topic itself is new
+	NewRows   map[string]bool `json:"new_rows,omitempty"` // keys of the rows that are new
+	Dismissed bool            `json:"dismissed,omitempty"`
+}
+
+// Store is safe to use from several goroutines.
+type Store struct {
+	mu       sync.Mutex
+	now      func() time.Time
+	entries  []*entry
+	mutes    map[string]time.Time // the zero time means until unmuted
+	onChange []func()
+}
+
+func New(now func() time.Time) *Store {
+	return &Store{now: now, mutes: map[string]time.Time{}}
+}
+
+// OnChange adds a function to call after every change.
+func (s *Store) OnChange(f func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.onChange = append(s.onChange, f)
+}
+
+// change runs f with the lock held, then tells the listeners if f says something changed.
+func (s *Store) change(f func(now time.Time) bool) bool {
+	s.mu.Lock()
+	// Round drops the monotonic clock, which stands still while a Mac sleeps.
+	now := s.now().Round(0)
+	s.purge(now)
+	changed := f(now)
+	listeners := slices.Clone(s.onChange)
+	s.mu.Unlock()
+	if changed {
+		for _, tell := range listeners {
+			tell()
+		}
+	}
+	return changed
+}
+
+// purge forgets what has run out.
+func (s *Store) purge(now time.Time) {
+	s.entries = slices.DeleteFunc(s.entries, func(e *entry) bool {
+		at, ok := e.expires()
+		return ok && !now.Before(at)
+	})
+	for id, until := range s.mutes {
+		if !until.IsZero() && !now.Before(until) {
+			delete(s.mutes, id)
+		}
+	}
+}
+
+func (e *entry) expires() (time.Time, bool) {
+	switch {
+	case e.Topic.TTL > 0:
+		return e.Updated.Add(time.Duration(e.Topic.TTL) * time.Second), true
+	case e.Topic.Level == "urgent":
+		return time.Time{}, false
+	}
+	return e.Updated.Add(defaultTTL), true
+}
+
+func (e *entry) stale() (time.Time, bool) {
+	return e.Updated.Add(time.Duration(e.Topic.StaleAfter) * time.Second), e.Topic.StaleAfter > 0
+}
+
+func (s *Store) index(id string) int {
+	return slices.IndexFunc(s.entries, func(e *entry) bool { return e.Topic.ID == id })
+}
+
+// Put adds a topic or replaces the one with the same id.
+func (s *Store) Put(t Topic) error {
+	t, err := clean(t)
+	if err != nil {
+		return err
+	}
+	if t.Items != nil && len(t.Items) == 0 {
+		s.Delete(t.ID)
+		return nil
+	}
+	s.change(func(now time.Time) bool {
+		if i := s.index(t.ID); i >= 0 {
+			s.entries[i].replace(t, now)
+			return true
+		}
+		if len(s.entries) >= maxTopics {
+			i := slices.IndexFunc(s.entries, func(e *entry) bool { return e.Dismissed })
+			if i < 0 {
+				err = fmt.Errorf("there are already %d topics", maxTopics)
+				return false
+			}
+			s.entries = slices.Delete(s.entries, i, i+1)
+		}
+		e := &entry{Topic: t, Updated: now}
+		e.markNew()
+		s.entries = append(s.entries, e)
+		return true
+	})
+	return err
+}
+
+func (e *entry) markNew() {
+	if e.Topic.Quiet {
+		return
+	}
+	if e.Topic.Items == nil {
+		e.Fresh = true
+		return
+	}
+	e.NewRows = map[string]bool{}
+	for _, it := range e.Topic.Items {
+		e.NewRows[it.key()] = true
+	}
+}
+
+func (e *entry) replace(t Topic, now time.Time) {
+	old := e.Topic
+	e.Topic, e.Updated = t, now
+	if (old.Items == nil) != (t.Items == nil) {
+		e.Fresh, e.NewRows = false, nil
+		e.markNew()
+		e.Dismissed = e.Dismissed && t.Quiet
+		return
+	}
+	if t.Items == nil {
+		if !t.Quiet && (old.Text != t.Text || old.URL != t.URL || old.Run != t.Run || old.Level != t.Level) {
+			e.Fresh, e.Dismissed = true, false
+		}
+		return
+	}
+	if !t.Quiet && ranks[t.Level] > ranks[old.Level] {
+		e.Fresh = true
+	}
+	had := map[string]bool{}
+	for _, it := range old.Items {
+		had[it.key()] = true
+	}
+	isNew := map[string]bool{}
+	for _, it := range t.Items {
+		if k := it.key(); e.NewRows[k] || !had[k] && !t.Quiet {
+			isNew[k] = true
+		}
+	}
+	e.NewRows = isNew
+}
+
+// key tells rows apart: by link, or by text when there is none.
+func (i Item) key() string {
+	if i.URL != "" {
+		return i.URL
+	}
+	return i.Text
+}
+
+// Delete removes a topic and says whether it was there.
+func (s *Store) Delete(id string) bool {
+	return s.change(func(time.Time) bool {
+		i := s.index(id)
+		if i >= 0 {
+			s.entries = slices.Delete(s.entries, i, i+1)
+		}
+		return i >= 0
+	})
+}
+
+// Views returns what belongs on the bar, in order of arrival.
+func (s *Store) Views() []View {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.now()
+	s.purge(now)
+	views := []View{}
+	for _, e := range s.entries {
+		if _, muted := s.mutes[e.Topic.ID]; muted || e.Dismissed {
+			continue
+		}
+		v := View{Topic: e.Topic, New: e.Fresh || len(e.NewRows) > 0}
+		v.Items = slices.Clone(e.Topic.Items)
+		at, ok := e.stale()
+		v.Stale = ok && !now.Before(at)
+		for i, it := range v.Items {
+			if e.NewRows[it.key()] {
+				v.NewItems = append(v.NewItems, i)
+			}
+		}
+		views = append(views, v)
+	}
+	return views
+}
+
+func (e *entry) see() bool {
+	wasNew := e.Fresh || len(e.NewRows) > 0
+	e.Fresh, e.NewRows = false, nil
+	return wasNew
+}
+
+func (s *Store) Seen(id string) {
+	s.change(func(time.Time) bool {
+		i := s.index(id)
+		return i >= 0 && s.entries[i].see()
+	})
+}
+
+func (s *Store) SeenAll() {
+	s.change(func(time.Time) bool {
+		any := false
+		for _, e := range s.entries {
+			any = e.see() || any
+		}
+		return any
+	})
+}
+
+// Dismiss hides a topic until its content changes. A list can't be dismissed: its rows go when the source drops them.
+func (s *Store) Dismiss(id string) bool {
+	return s.change(func(time.Time) bool {
+		i := s.index(id)
+		if i < 0 || s.entries[i].Topic.Items != nil || s.entries[i].Dismissed {
+			return false
+		}
+		s.entries[i].Dismissed = true
+		return true
+	})
+}
+
+// Mute hides a topic, whatever it says, until the given time; the zero time means until Unmute.
+func (s *Store) Mute(id string, until time.Time) {
+	s.change(func(time.Time) bool {
+		s.mutes[id] = until.Round(0)
+		return true
+	})
+}
+
+func (s *Store) Unmute(id string) {
+	s.change(func(time.Time) bool {
+		_, was := s.mutes[id]
+		delete(s.mutes, id)
+		return was
+	})
+}
+
+// Muted returns the ids that are muted, in alphabetical order.
+func (s *Store) Muted() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.purge(s.now())
+	ids := []string{}
+	for id := range s.mutes {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	return ids
+}
+
+// Next is the next moment the bar changes with nobody doing anything.
+func (s *Store) Next() (time.Time, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.now()
+	var next time.Time
+	consider := func(at time.Time, ok bool) {
+		if ok && at.After(now) && (next.IsZero() || at.Before(next)) {
+			next = at
+		}
+	}
+	for _, e := range s.entries {
+		consider(e.expires())
+		consider(e.stale())
+	}
+	for _, until := range s.mutes {
+		consider(until, !until.IsZero())
+	}
+	return next, !next.IsZero()
+}
+
+// clean checks a topic and puts its texts on one line.
+func clean(t Topic) (Topic, error) {
+	oneLine := func(s string) string { return strings.Join(strings.Fields(s), " ") }
+	t.Text = oneLine(t.Text)
+	switch _, known := ranks[t.Level]; {
+	case t.ID == "":
+		return t, errors.New("id is required")
+	case len(t.ID) > maxID:
+		return t, fmt.Errorf("id is longer than %d bytes", maxID)
+	case t.Text == "":
+		return t, errors.New("text is required")
+	case !known:
+		return t, fmt.Errorf("unknown level %q: use info, good, warn or urgent", t.Level)
+	case t.TTL < 0 || t.TTL > maxSeconds:
+		return t, errors.New("ttl must be a number of seconds, at most ten years")
+	case t.StaleAfter < 0 || t.StaleAfter > maxSeconds:
+		return t, errors.New("stale_after must be a number of seconds, at most ten years")
+	case len(t.Items) > maxItems:
+		return t, fmt.Errorf("more than %d items", maxItems)
+	case t.URL != "" && t.Run != "":
+		return t, errors.New("use url or run, not both")
+	}
+	if err := CheckLink(t.URL); err != nil {
+		return t, err
+	}
+	t.Items = slices.Clone(t.Items)
+	for i := range t.Items {
+		it := &t.Items[i]
+		it.Text, it.Note = oneLine(it.Text), oneLine(it.Note)
+		if it.Text == "" {
+			return t, fmt.Errorf("item %d: text is required", i+1)
+		}
+		if it.URL != "" && it.Run != "" {
+			return t, fmt.Errorf("item %d: use url or run, not both", i+1)
+		}
+		if err := CheckLink(it.URL); err != nil {
+			return t, fmt.Errorf("item %d: %w", i+1, err)
+		}
+	}
+	return t, nil
+}
+
+// CheckLink refuses links that could run something or open a local file. No link is fine.
+func CheckLink(link string) error {
+	if link == "" {
+		return nil
+	}
+	u, err := url.Parse(link)
+	if err != nil || u.Scheme == "" {
+		return fmt.Errorf("not a full link: %q", link)
+	}
+	if len(u.Scheme) == 1 {
+		return errors.New("links to files are not allowed") // C:\... looks like a scheme called c
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "file", "javascript", "data", "vbscript", "shell", "ms-msdt", "search-ms":
+		return fmt.Errorf("%s links are not allowed", u.Scheme)
+	}
+	return nil
+}
+
+// HasCommand says whether the topic or one of its rows can run something.
+func (t Topic) HasCommand() bool {
+	return t.Run != "" || slices.ContainsFunc(t.Items, func(i Item) bool { return i.Run != "" })
+}

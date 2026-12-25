@@ -1,7 +1,0 @@
-* { box-sizing: border-box; margin: 0; }
-@font-face { font-family: Symbols; src: url(symbols.ttf); }
-.icon { font: 16px/1 Symbols; color: var(--c); }
-:root { --bg:#16161e; --line:#2a2e42; --text:#c0caf5; --dim:#565f89; --info:#7aa2f7; --good:#9ece6a; --warn:#e0af68; --urgent:#f7768e; }
-html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text); cursor: default;
-  font: 500 13.5px/1 -apple-system, "Segoe UI Variable", "Segoe UI", sans-serif; user-select: none; -webkit-user-select: none; }
-.info { --c: var(--info); } .good { --c: var(--good); } .warn { --c: var(--warn); } .urgent { --c: var(--urgent); }

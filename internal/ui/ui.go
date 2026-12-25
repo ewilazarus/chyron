@@ -1,0 +1,223 @@
+// Package ui is the windows, the right-click menu and the settings window.
+package ui
+
+import (
+	"log"
+	"runtime"
+	"strings"
+	"sync/atomic"
+	"time"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
+
+	"github.com/ewilazarus/chyron/internal/bar"
+	"github.com/ewilazarus/chyron/internal/settings"
+	"github.com/ewilazarus/chyron/internal/topics"
+)
+
+// ShortcutTopic tells the user on the bar itself that the shortcut does not work.
+const ShortcutTopic = "chyron/shortcut"
+
+// Config is what the app gets from main.
+type Config struct {
+	Store        *topics.Store
+	Path         string // of the settings file
+	Stored, Used settings.Settings
+	Listen       func(port int, network bool) error
+	Token        func() string // empty unless other machines may post
+	ReplaceToken func() error
+	Show         <-chan struct{} // the app was started again
+	Stopped      func()          // called when the app is about to end
+}
+
+type app struct {
+	Config
+	wails *application.App
+	live  *settings.Live
+	win   *windows
+	bar   *bar.Bar // only used on the goroutine of loop
+
+	before    uintptr     // the window that had the keyboard when the app started
+	opening   atomic.Bool // the settings window is on its way
+	do        chan func()
+	wake      chan struct{}
+	barReady  atomic.Bool // the pages can be drawn on
+	listReady atomic.Bool
+	running   atomic.Bool
+	settings  atomic.Pointer[application.WebviewWindow]
+}
+
+// Run shows the bar until the user quits.
+func Run(c Config) error {
+	a := &app{Config: c, before: front(), do: make(chan func()), wake: make(chan struct{}, 1)}
+	a.wails = application.New(application.Options{
+		Name:       "Chyron",
+		OnShutdown: c.Stopped,
+		Assets:     application.AssetOptions{Handler: a.pages(), DisableLogging: true},
+		Mac:        application.MacOptions{ActivationPolicy: application.ActivationPolicyAccessory},
+	})
+	a.live = settings.NewLive(c.Path, c.Stored, c.Used, settings.System{
+		Listen: c.Listen, Shortcut: a.shortcut, Login: a.login, Show: func(s settings.Settings) { a.run(func() { a.show(s) }) },
+	})
+	a.win = &windows{bar: a.wails.Window.NewWithOptions(panel("bar", "/bar.html")), list: a.wails.Window.NewWithOptions(panel("list", "/list.html"))}
+	a.win.run = func(id, command string) {
+		go func() {
+			err := runShell(id, command)
+			a.run(func() { a.bar.Finished(id, err) })
+		}()
+	}
+	a.bar = bar.New(c.Store, a.win, time.Now)
+	c.Store.OnChange(func() { a.bar.Changed(); a.kick() })
+	if runtime.GOOS == "darwin" { // without a menu, copy and paste don't work in the settings window
+		m := a.wails.Menu.New()
+		m.AddRole(application.AppMenu)
+		m.AddRole(application.EditMenu)
+		m.AddRole(application.WindowMenu)
+		a.wails.Menu.SetApplicationMenu(m)
+	}
+	for _, w := range []*application.WebviewWindow{a.win.bar, a.win.list} {
+		w.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) { e.Cancel() }) // Alt+F4 must not end them
+	}
+	// Opening the app again is the way back to a hidden bar. Wails would show every hidden window instead.
+	a.wails.Event.RegisterApplicationEventHook(events.Mac.ApplicationShouldHandleReopen, func(e *application.ApplicationEvent) {
+		e.Cancel()
+		go a.reveal()
+	})
+	go func() {
+		for range c.Show {
+			a.reveal()
+		}
+	}()
+	a.wails.Event.OnApplicationEvent(events.Common.SystemDidWake, func(*application.ApplicationEvent) { a.kick() })
+	go a.loop()
+	return a.wails.Run()
+}
+
+func (a *app) kick() {
+	select {
+	case a.wake <- struct{}{}:
+	default:
+	}
+}
+
+// run does something on the loop's goroutine, and waits for it.
+func (a *app) run(f func()) {
+	done := make(chan struct{})
+	a.do <- func() { defer close(done); f() }
+	<-done
+}
+
+func (a *app) loop() {
+	for !a.barReady.Load() || !a.listReady.Load() || len(a.wails.Screen.GetAll()) == 0 {
+		time.Sleep(20 * time.Millisecond)
+		a.win.giveBack(a.before) // on Windows, a new web view takes the keyboard
+	}
+	s := a.live.Get()
+	if err := a.shortcut("", s.Shortcut); err != nil {
+		a.live.NoShortcut()
+		a.Store.Put(topics.Topic{ID: ShortcutTopic, Level: "warn", Text: "Shortcut " + pretty(s.Shortcut) + " is taken. See Settings"})
+	}
+	a.running.Store(true)
+	a.show(s)
+	a.win.giveBack(a.before)
+	var looked time.Time
+	timer := time.NewTimer(0)
+	for {
+		select {
+		case f := <-a.do:
+			f()
+		case <-a.wake:
+		case <-timer.C:
+		}
+		// Wall-clock time: the other kind stands still while a Mac sleeps.
+		if now := time.Now().Round(0); now.Sub(looked) >= time.Second {
+			looked = now
+			a.look()
+		}
+		wait := a.bar.Tick(pointer)
+		if runtime.GOOS == "windows" {
+			wait = min(wait, time.Second) // nothing tells when a full-screen app comes or goes
+		}
+		timer.Reset(wait)
+	}
+}
+
+// look notices a screen that came, went or changed, and a full-screen app in front.
+func (a *app) look() {
+	s := a.live.Get()
+	screen, ok := bar.Pick(a.allScreens(), s.Screen)
+	if !ok {
+		return
+	}
+	a.bar.SetScreen(screen.Rect)
+	a.bar.SetCovered(!s.OverFullScreen && covered(screen.Whole))
+}
+
+func (a *app) allScreens() []bar.Screen {
+	out := []bar.Screen{}
+	for _, s := range a.wails.Screen.GetAll() {
+		rect := func(r application.Rect) bar.Rect { return bar.Rect{X: r.X, Y: r.Y, W: r.Width, H: r.Height} }
+		out = append(out, bar.Screen{Name: s.Name, Rect: rect(s.WorkArea), Whole: rect(s.Bounds), Main: s.IsPrimary})
+	}
+	return out
+}
+
+func (a *app) show(s settings.Settings) {
+	l := bar.Look{Top: s.Edge == "top", Height: s.Height, TextSize: s.TextSize}
+	style := map[string]any{"top": l.Top, "size": l.TextSize, "row": bar.RowHeight(l)}
+	call(a.win.bar, "look", style)
+	call(a.win.list, "look", style)
+	prepare(a.win.bar, s.OverFullScreen)
+	prepare(a.win.list, s.OverFullScreen)
+	a.bar.SetLook(l)
+	a.look()
+}
+
+func (a *app) reveal() {
+	a.run(a.bar.Show)
+	a.openSettings()
+}
+
+func (a *app) toggle() { a.run(a.bar.Toggle) }
+
+// shortcut puts the new one in place before it lets go of the old one.
+func (a *app) shortcut(old, new string) error {
+	if new != "" {
+		if err := a.wails.GlobalShortcut.Register(new, a.toggle); err != nil {
+			log.Println("shortcut:", err)
+			return &shortcutError{new}
+		}
+	}
+	a.Store.Delete(ShortcutTopic)
+	if old != "" {
+		if err := a.wails.GlobalShortcut.Unregister(old); err != nil {
+			log.Println("shortcut:", err)
+		}
+	}
+	return nil
+}
+
+type shortcutError struct{ shortcut string }
+
+func (e *shortcutError) Error() string {
+	return "the shortcut " + pretty(e.shortcut) + " is taken or not possible"
+}
+
+func (a *app) login(on bool) error {
+	if on {
+		return a.wails.Autostart.Enable()
+	}
+	return a.wails.Autostart.Disable()
+}
+
+// pretty writes a shortcut the way the system does.
+func pretty(shortcut string) string {
+	keys := strings.Split(shortcut, "+")
+	last := len(keys) - 1
+	keys[last] = strings.ToUpper(keys[last][:1]) + keys[last][1:]
+	if runtime.GOOS != "darwin" {
+		return strings.NewReplacer("OptionOrAlt", "Alt", "Super", "Win").Replace(strings.Join(keys, "+"))
+	}
+	return strings.NewReplacer("Ctrl", "⌃", "OptionOrAlt", "⌥", "Shift", "⇧", "Cmd", "⌘").Replace(strings.Join(keys[:last], "")) + keys[last]
+}

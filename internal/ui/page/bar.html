@@ -1,0 +1,82 @@
+<!doctype html><meta charset="utf-8"><title>Chyron</title><link rel="stylesheet" href="style.css">
+<style>
+body { background: linear-gradient(#262a3f, #191b29 55%, #13141e); box-shadow: inset 0 1px #ffffff1f, inset 0 2px 5px #ffffff0a; }
+body.top { box-shadow: inset 0 -1px #00000080, inset 0 1px #ffffff14; }
+#bar, #ruler { display: flex; align-items: center; gap: 5px; height: 100%; padding: 0 5px; }
+#ruler { position: absolute; visibility: hidden; top: 0; left: 0; }
+/* Each topic is a chip that stands a little above the bar: lit from the top, with a shadow below. */
+.item { display: flex; flex: none; align-items: center; gap: .65em; height: calc(100% - 8px); max-width: 36em; padding: 0 .95em;
+  border-radius: 7px; color: var(--seen); background: linear-gradient(#ffffff0f, #ffffff05); box-shadow: inset 0 1px #ffffff12, 0 1px 2px #00000059; }
+/* The gaps belong to the chips too, so a click at the very edge of the screen counts. */
+.item { position: relative; }
+.item::before { content: ""; position: absolute; inset: -5px -2.5px; }
+.item > .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item > .arrow { flex: none; margin-left: -.1em; color: var(--seen); font-family: Symbols; }
+.item > .icon { max-width: 3em; }
+.item:not(.new):not(.warn):not(.urgent) > .icon { --c: var(--dim); }
+.item.new { color: #f1f3ff; text-shadow: 0 1px 1px #00000066;
+  background: linear-gradient(color-mix(in srgb, var(--c) 40%, #1c1f30), color-mix(in srgb, var(--c) 19%, #1c1f30));
+  box-shadow: inset 0 1px color-mix(in srgb, var(--c) 55%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--c) 28%, transparent), 0 1px 3px #00000080; }
+.item.urgent { color: #fff; font-weight: 650; text-shadow: 0 1px 1px #00000059; background: linear-gradient(#f4617c, #c8324f);
+  box-shadow: inset 0 1px #ffffff59, 0 1px 3px #00000080; }
+.item.urgent.new { box-shadow: inset 0 1px #ffffff59, 0 0 9px #f7768e8c; }
+.item.urgent > .icon, .item.urgent > .arrow { --c: #fff; color: #fff; }
+.item.stale { opacity: .45; }
+.item.hot, .item.open { color: #fff; background: linear-gradient(#ffffff30, #ffffff17); box-shadow: inset 0 1px #ffffff40, 0 1px 3px #00000080; }
+.item.new.hot, .item.new.open { background: linear-gradient(color-mix(in srgb, var(--c) 58%, #1c1f30), color-mix(in srgb, var(--c) 32%, #1c1f30)); }
+.item.urgent.hot, .item.urgent.open { background: linear-gradient(#ff7d95, #da4360); }
+/* The only movement there is. Anything that kept running would make the system redraw all the time. */
+@keyframes arrive { from { filter: brightness(1.9); } }
+.arrived { animation: arrive 1s ease-out; }
+</style>
+<div id="bar"></div><div id="ruler"></div>
+<script type="module" src="/wails/runtime.js"></script>
+<script src="common.js"></script>
+<script>
+const bar = document.getElementById('bar'), ruler = document.getElementById('ruler');
+let frame = null, open = '', asked = 0;
+
+function cell(t) {
+  const e = el('div', `item ${level(t.level)}`, icon(t.running ? 'f252' : t.icon), el('span', 'text', t.text));
+  if (t.list) e.append(el('span', 'arrow', document.body.classList.contains('top') ? '\uf0d7' : '\uf0d8'));
+  for (const name of ['new', 'stale', 'arrived']) e.classList.toggle(name, !!t[name]);
+  e.topic = t;
+  return e;
+}
+const more = (n, isNew) => {
+  const e = cell({ id: '+', text: '+' + n, list: true, new: isNew });
+  e.id = 'more';
+  return e;
+};
+async function layout() {
+  const f = frame, cells = f.topics.map(cell), last = more(888, true);
+  ruler.replaceChildren(...cells, last);
+  const gap = 5, width = e => Math.ceil(e.getBoundingClientRect().width) + gap;
+  const mine = ++asked;
+  const l = await ask('fit', { serial: f.serial, widths: cells.map(width).join(), more: width(last), space: document.body.clientWidth - gap });
+  if (!l || mine !== asked) return; // a newer frame or size is on its way
+  ruler.replaceChildren();
+  bar.replaceChildren(...(l.shown ?? []).map(i => cells[i]), ...(l.hidden ? [more(l.hidden, l.hidden_new)] : []));
+  f.topics.forEach(t => t.arrived = false); // a resize is no news
+  markOpen(open);
+  hot = null;
+  pointer(px, py);
+}
+// Called from Go.
+function render(f) { frame = f; layout(); }
+function markOpen(id) {
+  open = id;
+  for (const e of bar.children) e.classList.toggle('open', e.topic.id === id);
+}
+const topicAt = event => event.target.closest?.('#bar .item');
+addEventListener('click', event => {
+  const e = topicAt(event);
+  if (e) ask('click', { id: e.topic.id, url: e.topic.url ?? '', x: Math.round(e.getBoundingClientRect().left) });
+});
+addEventListener('contextmenu', event => {
+  event.preventDefault();
+  ask('menu', { id: topicAt(event)?.topic.id ?? '', x: event.clientX, y: event.clientY });
+});
+addEventListener('resize', () => frame && layout());
+start('bar');
+</script>

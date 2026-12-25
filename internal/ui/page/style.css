@@ -1,0 +1,14 @@
+* { box-sizing: border-box; margin: 0; }
+@font-face { font-family: Symbols; src: url(symbols.ttf); }
+:root { --size: 13.5px; --row: 34px; --bg: #16161e; --line: #2a2e42; --text: #c0caf5; --seen: #7d86ad; --dim: #565f89;
+  --info: #7aa2f7; --good: #9ece6a; --warn: #e0af68; --urgent: #f7768e; }
+html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text); cursor: default;
+  font: 500 var(--size)/1.35 -apple-system, "Segoe UI Variable", "Segoe UI", sans-serif; user-select: none; -webkit-user-select: none; }
+.icon { position: relative; flex: none; font: calc(var(--size) * 1.18)/1 Symbols; color: var(--c); }
+.icon:empty { width: .45em; height: .45em; border-radius: 50%; background: var(--c); }
+.info { --c: var(--info); } .good { --c: var(--good); } .warn { --c: var(--warn); } .urgent { --c: var(--urgent); }
+/* The dot says "new". A topic without an icon already is a dot, so it gets a halo instead. */
+.new > .icon { filter: brightness(1.12); }
+.new > .icon:not(:empty)::after { content: ""; position: absolute; top: -.18em; right: -.28em; width: .4em; height: .4em;
+  border-radius: 50%; background: #fff; box-shadow: 0 0 5px 1px var(--c); }
+.new > .icon:empty { background: #fff; box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 55%, transparent), 0 0 7px 2px var(--c); }

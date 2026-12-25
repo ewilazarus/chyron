@@ -1,0 +1,549 @@
+// Package bar decides what the bar shows and does. It draws nothing itself, so it can be tested without a screen.
+package bar
+
+import (
+	"fmt"
+	"reflect"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/ewilazarus/chyron/internal/topics"
+)
+
+// More is the id of the "+N" at the end of the bar.
+const More = "+"
+
+const (
+	maxRows   = 10
+	drawEvery = 200 * time.Millisecond
+	grace     = 500 * time.Millisecond // how long the pointer may be away before a list closes
+	settle    = 2 * time.Second        // the bar holds still until the pointer on it has rested this long
+	near      = 150                    // pixels from the bar at which the pointer is read often
+)
+
+type Rect struct{ X, Y, W, H int }
+
+type Look struct {
+	Top      bool
+	Height   int
+	TextSize float64
+}
+
+// Cell is a topic on the bar. Arrived is true once, when it becomes new.
+type Cell struct {
+	ID      string `json:"id"`
+	Text    string `json:"text"`
+	Icon    string `json:"icon"`
+	Level   string `json:"level"`
+	URL     string `json:"url"`
+	List    bool   `json:"list"`
+	New     bool   `json:"new"`
+	Stale   bool   `json:"stale"`
+	Arrived bool   `json:"arrived"`
+	Running bool   `json:"running"`
+}
+
+type Frame struct {
+	Serial int    `json:"serial"`
+	Topics []Cell `json:"topics"`
+}
+
+// Row is a line of an open list: an item of a topic, or a whole topic in the list behind "+N".
+type Row struct {
+	ID    string `json:"id"`
+	Text  string `json:"text"`
+	URL   string `json:"url"`
+	Icon  string `json:"icon"`
+	Note  string `json:"note"`
+	Level string `json:"level"`
+	New   bool   `json:"new"`
+	Topic bool   `json:"topic"`
+	List  bool   `json:"list"`
+	Index int    `json:"index"`
+	run   string // stays here: the page says which row was clicked, never what to run
+}
+
+// Layout answers the page's measurements: which topics to show, by index, and how many are behind "+N".
+type Layout struct {
+	Shown     []int `json:"shown"`
+	Hidden    int   `json:"hidden"`
+	HiddenNew bool  `json:"hidden_new"`
+}
+
+// Windows is what the bar needs from the screen. A pointer position of -1, -1 means it left.
+type Windows interface {
+	ShowBar(Rect)
+	HideBar()
+	DrawBar(Frame)
+	ShowList(Rect, []Row)
+	HideList()
+	MarkOpen(id string)
+	PointBar(x, y int)
+	PointList(x, y int)
+	OpenLink(link string)
+	// Run starts a shell command and reports back through Finished.
+	Run(id, command string)
+}
+
+type Screen struct {
+	Name  string
+	Rect  Rect // without the taskbar, or a Dock and menu bar that are always there
+	Whole Rect
+	Main  bool
+}
+
+// Bar is not safe for concurrent use: call everything but Changed from one goroutine.
+type Bar struct {
+	store *topics.Store
+	win   Windows
+	now   func() time.Time
+
+	look            Look
+	screen          Rect
+	hidden, covered bool
+
+	changed chan struct{} // holds one value while a redraw is due
+	force   bool
+	drawn   time.Time
+	next    time.Time // when the topics change by themselves
+	visible bool
+	rect    Rect
+	serial  int
+	running map[string]string // topics whose command is running, and what was clicked
+	views   []topics.View     // as drawn, urgent ones first
+	cells   []Cell
+	behind  []string             // ids behind "+N"
+	since   map[string]time.Time // when each topic was first drawn as it is
+
+	open     string // the topic whose list is open, or More
+	openAt   int
+	listRect Rect
+	rows     []Row
+
+	x, y          int
+	moved         time.Time
+	inBar, inList bool
+	left          time.Time // when the pointer left an open list; zero if it didn't
+}
+
+func New(s *topics.Store, w Windows, now func() time.Time) *Bar {
+	b := &Bar{store: s, win: w, now: now, changed: make(chan struct{}, 1), running: map[string]string{}}
+	b.Changed()
+	return b
+}
+
+// Changed says that the topics may have changed. It can be called from any goroutine; Tick does the work.
+func (b *Bar) Changed() {
+	select {
+	case b.changed <- struct{}{}:
+	default:
+	}
+}
+
+// SetLook always draws everything again, also for a page that had to reload.
+func (b *Bar) SetLook(l Look) {
+	b.closeList()
+	b.look, b.force = l, true
+}
+
+func (b *Bar) SetScreen(r Rect) { b.force = b.force || r != b.screen; b.screen = r }
+func (b *Bar) SetCovered(covered bool) {
+	b.force = b.force || covered != b.covered
+	b.covered = covered
+}
+
+// Toggle hides the bar if it can be seen. Otherwise it shows it, now or when there is something to show.
+func (b *Bar) Toggle() { b.hidden, b.force = b.visible, true }
+
+// Show brings a hidden bar back.
+func (b *Bar) Show() { b.hidden, b.force = false, true }
+
+// Tick does what is due and returns how long to wait before the next call.
+func (b *Bar) Tick(pointer func() (x, y int)) time.Duration {
+	now := b.now()
+	if !b.next.IsZero() && !now.Before(b.next) {
+		b.next = time.Time{} // the redraw finds the next one; until then there is nothing to wake up for
+		b.Changed()
+	}
+	if b.force || len(b.changed) > 0 && !b.held(now) && now.Sub(b.drawn) >= drawEvery {
+		b.draw(now)
+	}
+	wait := time.Minute
+	if b.visible {
+		b.point(pointer, now)
+		wait = b.pointerWait(now)
+	}
+	if len(b.changed) > 0 {
+		wait = min(wait, drawEvery)
+	}
+	if !b.next.IsZero() {
+		wait = min(wait, b.next.Sub(now))
+	}
+	return max(wait, time.Millisecond)
+}
+
+// held is true while the pointer moves over the bar: a click must hit what the user saw.
+func (b *Bar) held(now time.Time) bool {
+	return (b.inBar || b.inList) && now.Sub(b.moved) < settle
+}
+
+func (b *Bar) draw(now time.Time) {
+	select {
+	case <-b.changed:
+	default:
+	}
+	b.drawn = now
+	views, since := b.store.Views(), map[string]time.Time{}
+	for _, v := range views {
+		since[v.ID] = now
+		if b.asDrawn(v) {
+			since[v.ID] = b.since[v.ID]
+		}
+	}
+	b.views, b.since = views, since
+	slices.SortStableFunc(b.views, func(p, q topics.View) int { return rank(p) - rank(q) })
+	b.next, _ = b.store.Next()
+	force := b.force
+	b.force = false
+
+	if b.hidden || b.covered || len(b.views) == 0 || b.screen.W == 0 {
+		b.closeList()
+		if b.visible {
+			b.visible, b.inBar = false, false
+			b.win.PointBar(-1, -1)
+			b.win.HideBar()
+		}
+		return
+	}
+	wasNew := map[string]bool{}
+	for _, c := range b.cells {
+		wasNew[c.ID] = c.New
+	}
+	cells := []Cell{}
+	for _, v := range b.views {
+		_, running := b.running[v.ID]
+		cells = append(cells, Cell{Running: running, ID: v.ID, Text: v.Text, Icon: v.Icon, Level: v.Level, URL: v.URL, List: v.Items != nil,
+			New: v.New, Stale: v.Stale})
+	}
+	if force || !slices.Equal(cells, b.cells) {
+		b.cells = slices.Clone(cells)
+		for i := range cells {
+			cells[i].Arrived = cells[i].New && !wasNew[cells[i].ID]
+		}
+		b.serial++
+		b.win.DrawBar(Frame{b.serial, cells})
+	}
+	rect := Rect{b.screen.X, b.screen.Y, b.screen.W, b.look.Height}
+	if !b.look.Top {
+		rect.Y += b.screen.H - rect.H
+	}
+	if !b.visible || rect != b.rect {
+		b.visible, b.rect = true, rect
+		b.closeList()
+		b.win.ShowBar(rect)
+	}
+	if b.open != "" && b.open != More {
+		b.showList(b.open, b.openAt)
+	}
+}
+
+func rank(v topics.View) int {
+	if v.Level == "urgent" {
+		return 0
+	}
+	return 1
+}
+
+// Fit answers the page, which measured the topics of a frame. It is false if there is a newer frame by now.
+func (b *Bar) Fit(serial int, widths []int, more, space int) (Layout, bool) {
+	if serial != b.serial || len(widths) != len(b.cells) || len(b.views) != len(b.cells) {
+		return Layout{}, false
+	}
+	shown, hidden := Fit(widths, b.views, more, space)
+	l := Layout{Shown: shown, Hidden: len(hidden)}
+	b.behind = nil
+	for _, i := range hidden {
+		b.behind = append(b.behind, b.views[i].ID)
+		l.HiddenNew = l.HiddenNew || b.views[i].New
+	}
+	if b.open == More {
+		b.showList(More, b.openAt)
+	}
+	return l, true
+}
+
+// Fit says which topics fit side by side. The others go behind a "+N" of the given width: first what can't fit
+// anyway, then seen topics before new ones and the oldest first, with urgent ones last.
+func Fit(widths []int, views []topics.View, more, space int) (shown, hidden []int) {
+	total := 0
+	for _, w := range widths {
+		total += w
+	}
+	out := make([]bool, len(widths))
+	if total > space {
+		space -= more
+		order := []int{}
+		for i, w := range widths {
+			if w > space {
+				out[i] = true
+				total -= w
+			} else {
+				order = append(order, i)
+			}
+		}
+		keep := func(i int) int { // the higher, the longer it stays
+			k := 0
+			if views[i].Level == "urgent" {
+				k = 2
+			}
+			if views[i].New {
+				k++
+			}
+			return k
+		}
+		slices.SortStableFunc(order, func(i, j int) int { return keep(i) - keep(j) })
+		for _, i := range order {
+			if total <= space {
+				break
+			}
+			out[i] = true
+			total -= widths[i]
+		}
+	}
+	for i := range widths {
+		if out[i] {
+			hidden = append(hidden, i)
+		} else {
+			shown = append(shown, i)
+		}
+	}
+	return shown, hidden
+}
+
+// Click is a click on a topic or "+N" at x on the bar. The page sends the link too, so what opens is what was
+// shown, even if the topic has changed since.
+func (b *Bar) Click(id, url string, x int) {
+	if id == b.open && id != "" {
+		b.closeList()
+		return
+	}
+	if id == More {
+		b.showList(id, x)
+		return
+	}
+	v, ok := find(b.store.Views(), id)
+	if ok && v.Items != nil {
+		b.showList(id, x)
+		b.store.Seen(id)
+		return
+	}
+	b.closeList()
+	b.openLink(url)
+	if !ok || !b.asDrawn(v) {
+		return
+	}
+	if v.Run != "" {
+		b.run(id, v.Text, v.Run)
+	}
+	b.store.Seen(id)
+	if v.Level == "urgent" {
+		b.store.Dismiss(id)
+	}
+}
+
+func (b *Bar) ClickRow(r Row) {
+	if r.Topic {
+		b.Click(r.ID, r.URL, b.openAt)
+	} else if r.URL != "" {
+		b.closeList()
+		b.openLink(r.URL)
+	} else if r.Index >= 0 && r.Index < len(b.rows) {
+		if row := b.rows[r.Index]; row.run != "" && row.ID == r.ID && row.Text == r.Text {
+			b.closeList()
+			b.run(row.ID, row.Text, row.run)
+		}
+	}
+}
+
+// Rest is the pointer staying on a topic long enough to have read it. It doesn't count if the pointer hasn't moved
+// since the topic appeared: then there may be nobody there.
+func (b *Bar) Rest(id string) bool {
+	if v, ok := find(b.store.Views(), id); ok && b.asDrawn(v) && b.moved.After(b.since[id]) {
+		b.store.Seen(id)
+		return true
+	}
+	return false
+}
+
+// asDrawn is false if the topic changed after it was last drawn, so the user can't have seen it like this.
+func (b *Bar) asDrawn(v topics.View) bool {
+	old, ok := find(b.views, v.ID)
+	return ok && reflect.DeepEqual(old.Topic, v.Topic)
+}
+
+func find(views []topics.View, id string) (topics.View, bool) {
+	i := slices.IndexFunc(views, func(v topics.View) bool { return v.ID == id })
+	if i < 0 {
+		return topics.View{}, false
+	}
+	return views[i], true
+}
+
+func (b *Bar) openLink(link string) {
+	if link != "" && topics.CheckLink(link) == nil {
+		b.win.OpenLink(link)
+	}
+}
+
+// showList opens a list, or brings the open one up to date.
+func (b *Bar) showList(id string, x int) {
+	rows := b.rowsOf(id)
+	if len(rows) == 0 {
+		b.closeList()
+		return
+	}
+	if b.open == id {
+		// What was new when the list opened stays marked while it is open.
+		for i := range rows {
+			rows[i].New = rows[i].New || slices.ContainsFunc(b.rows, func(r Row) bool {
+				return r.New && !r.Topic && r.Text == rows[i].Text && r.URL == rows[i].URL
+			})
+		}
+		if slices.Equal(rows, b.rows) {
+			return
+		}
+	}
+	r := Rect{W: min(int(34*b.look.TextSize), b.screen.W), Y: b.rect.Y + b.rect.H}
+	r.H = min(min(len(rows), maxRows)*RowHeight(b.look)+10, b.screen.H-b.look.Height)
+	r.X = max(b.screen.X, min(b.screen.X+x, b.screen.X+b.screen.W-r.W))
+	if !b.look.Top {
+		r.Y = b.rect.Y - r.H
+	}
+	if b.open != id {
+		b.win.MarkOpen(id)
+	}
+	b.open, b.openAt, b.rows, b.listRect, b.left = id, x, rows, r, time.Time{}
+	b.win.ShowList(r, slices.Clone(rows))
+}
+
+func RowHeight(l Look) int { return int(l.TextSize*2.5 + 0.5) }
+
+func (b *Bar) rowsOf(id string) []Row {
+	views := b.store.Views()
+	rows := []Row{}
+	if id == More {
+		for _, id := range b.behind {
+			if v, ok := find(views, id); ok {
+				rows = append(rows, Row{ID: id, Text: v.Text, URL: v.URL, Icon: v.Icon, Level: v.Level, New: v.New,
+					Topic: true, List: v.Items != nil})
+			}
+		}
+		return rows
+	}
+	v, _ := find(views, id)
+	for i, it := range v.Items {
+		rows = append(rows, Row{Index: i, run: it.Run, ID: id, Text: it.Text, URL: it.URL, Icon: it.Icon, Note: it.Note, New: slices.Contains(v.NewItems, i)})
+	}
+	return rows
+}
+
+func (b *Bar) closeList() {
+	if b.open == "" {
+		return
+	}
+	b.open, b.rows, b.listRect, b.inList, b.left = "", nil, Rect{}, false, time.Time{}
+	b.win.HideList()
+	b.win.MarkOpen("")
+}
+
+func (r Rect) has(x, y int) bool { return x >= r.X && x < r.X+r.W && y >= r.Y && y < r.Y+r.H }
+
+// point tells the windows where the pointer is: hovering doesn't reach a window without focus.
+func (b *Bar) point(pointer func() (x, y int), now time.Time) {
+	x, y := pointer()
+	moved := x != b.x || y != b.y
+	if moved {
+		b.x, b.y, b.moved = x, y, now
+	}
+	inBar, inList := b.rect.has(x, y), b.open != "" && b.listRect.has(x, y)
+	if inBar && (moved || !b.inBar) {
+		b.win.PointBar(x-b.rect.X, y-b.rect.Y)
+	} else if !inBar && b.inBar {
+		b.win.PointBar(-1, -1)
+	}
+	if inList && (moved || !b.inList) {
+		b.win.PointList(x-b.listRect.X, y-b.listRect.Y)
+	} else if !inList && b.inList {
+		b.win.PointList(-1, -1)
+	}
+	b.inBar, b.inList = inBar, inList
+	switch {
+	case b.open == "" || inBar || inList:
+		b.left = time.Time{}
+	case b.left.IsZero():
+		b.left = now
+	case now.Sub(b.left) >= grace:
+		b.closeList()
+	}
+}
+
+// pointerWait reads the pointer often only where it matters.
+func (b *Bar) pointerWait(now time.Time) time.Duration {
+	still := now.Sub(b.moved)
+	isNear := b.x >= b.rect.X-near && b.x < b.rect.X+b.rect.W+near && b.y >= b.rect.Y-near && b.y < b.rect.Y+b.rect.H+near
+	switch {
+	case (b.open != "" || isNear) && still < settle:
+		return 33 * time.Millisecond
+	case b.open != "" || isNear:
+		return 100 * time.Millisecond
+	case still < 30*time.Second:
+		return 200 * time.Millisecond
+	}
+	return 500 * time.Millisecond
+}
+
+// Pick finds the screen the user chose by name or part of it, or else the main one.
+func Pick(screens []Screen, wanted string) (Screen, bool) {
+	if len(screens) == 0 {
+		return Screen{}, false
+	}
+	if wanted != "" {
+		for _, s := range screens {
+			if strings.Contains(strings.ToLower(s.Name), strings.ToLower(wanted)) {
+				return s, true
+			}
+		}
+	}
+	for _, s := range screens {
+		if s.Main {
+			return s, true
+		}
+	}
+	return screens[0], true
+}
+
+// Tomorrow is when a mute until tomorrow ends: at six in the morning.
+func Tomorrow(now time.Time) time.Time {
+	y, m, d := now.Date()
+	return time.Date(y, m, d+1, 6, 0, 0, 0, now.Location())
+}
+
+// run starts a command, unless the topic's last one hasn't finished: a double click must not run it twice.
+func (b *Bar) run(id, text, command string) {
+	if _, busy := b.running[id]; busy {
+		return
+	}
+	b.running[id], b.force = text, true
+	b.win.Run(id, command)
+}
+
+// Finished says that the command of a topic ended. A failure goes on the bar, where the click was.
+func (b *Bar) Finished(id string, err error) {
+	text := b.running[id]
+	delete(b.running, id)
+	b.Changed()
+	if err != nil {
+		b.store.Put(topics.Topic{ID: "chyron/failed", Level: "warn", Text: fmt.Sprintf("Command of “%s” failed: %v", text, err)})
+	}
+}

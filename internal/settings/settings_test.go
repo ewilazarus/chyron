@@ -1,0 +1,74 @@
+package settings
+
+import (
+	"os"
+	"path/filepath"
+	"runtime"
+	"testing"
+)
+
+func TestDefaults(t *testing.T) {
+	got, err := Load(filepath.Join(t.TempDir(), "none.json"))
+	want := Settings{Edge: "bottom", Height: 32, TextSize: 13.5, OverFullScreen: runtime.GOOS == "darwin",
+		Shortcut: "Ctrl+OptionOrAlt+Shift+T", Port: 7788}
+	if err != nil || got != want {
+		t.Errorf("got %+v, %v", got, err)
+	}
+}
+
+func TestSaveAndLoad(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	want := Default()
+	want.Edge, want.Height, want.Screen, want.Network, want.Port = "top", 40, "XG27ACS", true, 9000
+	if err := want.Save(path); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := Load(path); err != nil || got != want {
+		t.Errorf("got %+v, %v", got, err)
+	}
+}
+
+func TestMissingFieldsKeepTheirDefaults(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	os.WriteFile(path, []byte(`{"edge":"top"}`), 0o600)
+	if got, err := Load(path); err != nil || got.Edge != "top" || got.Height != 32 {
+		t.Errorf("got %+v, %v", got, err)
+	}
+}
+
+func TestABrokenFileGivesTheDefaults(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	os.WriteFile(path, []byte(`{"height": 50, "edge"`), 0o600)
+	got, err := Load(path)
+	if err == nil || got != Default() {
+		t.Errorf("got %+v, %v", got, err)
+	}
+}
+
+func TestValuesThatMakeNoSense(t *testing.T) {
+	for name, change := range map[string]func(*Settings){
+		"edge":           func(s *Settings) { s.Edge = "left" },
+		"flat":           func(s *Settings) { s.Height = 5 },
+		"huge":           func(s *Settings) { s.Height = 500 },
+		"tiny text":      func(s *Settings) { s.TextSize = 1 },
+		"text too tall":  func(s *Settings) { s.TextSize = 31 },
+		"port 0":         func(s *Settings) { s.Port = 0 },
+		"reserved port":  func(s *Settings) { s.Port = 80 },
+		"port too large": func(s *Settings) { s.Port = 70000 },
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := Default()
+			change(&s)
+			if s.Check() == nil {
+				t.Error("accepted")
+			}
+			path := filepath.Join(t.TempDir(), "settings.json")
+			if s.Save(path) == nil {
+				t.Error("saved")
+			}
+		})
+	}
+	if err := Default().Check(); err != nil {
+		t.Errorf("the defaults are refused: %v", err)
+	}
+}

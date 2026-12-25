@@ -62,6 +62,7 @@ type entry struct {
 	Fresh     bool            `json:"fresh,omitempty"`    // the topic itself is new
 	NewRows   map[string]bool `json:"new_rows,omitempty"` // keys of the rows that are new
 	Dismissed bool            `json:"dismissed,omitempty"`
+	GoneRows  map[string]bool `json:"gone_rows,omitempty"` // keys of the rows that were dismissed
 }
 
 // Store is safe to use from several goroutines.
@@ -184,7 +185,7 @@ func (e *entry) replace(t Topic, now time.Time) {
 	old := e.Topic
 	e.Topic, e.Updated = t, now
 	if (old.Items == nil) != (t.Items == nil) {
-		e.Fresh, e.NewRows = false, nil
+		e.Fresh, e.NewRows, e.GoneRows = false, nil, nil
 		e.markNew()
 		e.Dismissed = e.Dismissed && t.Quiet
 		return
@@ -195,20 +196,34 @@ func (e *entry) replace(t Topic, now time.Time) {
 		}
 		return
 	}
-	if !t.Quiet && ranks[t.Level] > ranks[old.Level] {
-		e.Fresh = true
-	}
+	worse := !t.Quiet && ranks[t.Level] > ranks[old.Level]
+	e.Fresh = e.Fresh || worse
 	had := map[string]bool{}
 	for _, it := range old.Items {
 		had[it.key()] = true
 	}
-	isNew := map[string]bool{}
+	isNew, gone, left, added := map[string]bool{}, map[string]bool{}, false, false
 	for _, it := range t.Items {
-		if k := it.key(); e.NewRows[k] || !had[k] && !t.Quiet {
+		k := it.key()
+		if e.NewRows[k] || !had[k] && !t.Quiet {
 			isNew[k] = true
 		}
+		if e.GoneRows[k] {
+			gone[k] = true
+		} else {
+			left = true
+		}
+		added = added || !had[k] && !t.Quiet
 	}
-	e.NewRows = isNew
+	e.NewRows, e.GoneRows = isNew, gone
+	switch {
+	case added:
+		e.Dismissed = false
+	case worse && (e.Dismissed || !left): // no row says what got worse, so they all come back
+		e.Dismissed, e.GoneRows = false, nil
+	case !left:
+		e.Dismissed = true
+	}
 }
 
 // key tells rows apart: by link, or by text when there is none.
@@ -249,7 +264,7 @@ func (s *Store) State() (views []View, next time.Time) {
 			continue
 		}
 		v := View{Topic: e.Topic, New: e.isNew()}
-		v.Items = slices.Clone(e.Topic.Items)
+		v.Items = slices.DeleteFunc(slices.Clone(e.Topic.Items), func(it Item) bool { return e.GoneRows[it.key()] })
 		at, ok := e.stale()
 		v.Stale = ok && !now.Before(at)
 		for i, it := range v.Items {
@@ -325,14 +340,23 @@ func (s *Store) SeenAll() {
 	})
 }
 
-// Dismiss hides a topic until its content changes. A list can't be dismissed: its rows go when the source drops them.
+// Dismiss hides a topic until its content changes. A list goes with all its rows: it comes back for a new row, without
+// the ones that were dismissed, or with all of them when only its level got worse.
 func (s *Store) Dismiss(id string) bool {
 	return s.change(func(time.Time) bool {
 		i := s.index(id)
-		if i < 0 || s.entries[i].Topic.Items != nil || s.entries[i].Dismissed {
+		if i < 0 || s.entries[i].Dismissed {
 			return false
 		}
-		s.entries[i].Dismissed = true
+		e := s.entries[i]
+		e.Dismissed = true
+		if e.Topic.Items != nil {
+			e.see()
+			e.GoneRows = map[string]bool{}
+			for _, it := range e.Topic.Items {
+				e.GoneRows[it.key()] = true
+			}
+		}
 		return true
 	})
 }

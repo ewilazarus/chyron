@@ -19,9 +19,11 @@ func (a *app) openMenu(window *application.WebviewWindow, id string, x, y int) {
 		if v.ID != id {
 			continue
 		}
-		if v.Items == nil {
-			item(menu.Menu, "Dismiss", func() { a.Store.Dismiss(id) })
+		label := "Dismiss"
+		if v.Items != nil { // the menu also opens on a row, which can't go alone
+			label = "Dismiss list"
 		}
+		item(menu.Menu, label, func() { a.Store.Dismiss(id) })
 		mute := menu.AddSubmenu("Mute")
 		item(mute, "For 1 hour", func() { a.Store.Mute(id, time.Now().Add(time.Hour)) })
 		item(mute, "Until tomorrow", func() { a.Store.Mute(id, bar.Tomorrow(time.Now())) })

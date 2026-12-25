@@ -1,0 +1,320 @@
+package topics
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+)
+
+type clock struct{ t time.Time }
+
+func (c *clock) now() time.Time          { return c.t }
+func (c *clock) forward(d time.Duration) { c.t = c.t.Add(d) }
+
+func newStore() (*Store, *clock) {
+	c := &clock{time.Date(2026, 12, 25, 9, 0, 0, 0, time.UTC)}
+	return New(c.now), c
+}
+
+func put(t *testing.T, s *Store, topic Topic) {
+	t.Helper()
+	if err := s.Put(topic); err != nil {
+		t.Fatalf("Put(%q): %v", topic.ID, err)
+	}
+}
+
+func rows(names ...string) []Item {
+	items := []Item{}
+	for _, n := range names {
+		items = append(items, Item{Text: n, URL: "https://x.test/" + n})
+	}
+	return items
+}
+
+func ids(s *Store) string {
+	out := []string{}
+	for _, v := range s.Views() {
+		out = append(out, v.ID)
+	}
+	return strings.Join(out, " ")
+}
+
+func view(t *testing.T, s *Store, id string) View {
+	t.Helper()
+	for _, v := range s.Views() {
+		if v.ID == id {
+			return v
+		}
+	}
+	t.Fatalf("%q is not on the bar", id)
+	return View{}
+}
+
+func want(t *testing.T, what string, got, want any) {
+	t.Helper()
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("%s: got %v, want %v", what, got, want)
+	}
+}
+
+func TestReplacingKeepsThePlace(t *testing.T) {
+	s, _ := newStore()
+	put(t, s, Topic{ID: "a", Text: "one"})
+	put(t, s, Topic{ID: "b", Text: "two"})
+	put(t, s, Topic{ID: "a", Text: "changed"})
+	want(t, "order", ids(s), "a b")
+	want(t, "text", view(t, s, "a").Text, "changed")
+}
+
+func TestAnEmptyListRemovesTheTopic(t *testing.T) {
+	s, _ := newStore()
+	put(t, s, Topic{ID: "prs", Text: "1 PR", Items: rows("a")})
+	put(t, s, Topic{ID: "prs", Text: "0 PRs", Items: []Item{}})
+	want(t, "topics", ids(s), "")
+	put(t, s, Topic{ID: "never-there", Text: "0", Items: []Item{}})
+	want(t, "topics", ids(s), "")
+}
+
+func TestDelete(t *testing.T) {
+	s, _ := newStore()
+	put(t, s, Topic{ID: "a", Text: "one"})
+	want(t, "deleted", s.Delete("a"), true)
+	want(t, "deleted again", s.Delete("a"), false)
+	want(t, "topics", ids(s), "")
+}
+
+func TestWhatIsNew(t *testing.T) {
+	plain := Topic{ID: "x", Text: "Backup done", URL: "https://x.test/1", Level: "good"}
+	list := Topic{ID: "x", Text: "2 PRs", Items: rows("a", "b")}
+	with := func(t Topic, change func(*Topic)) Topic { change(&t); return t }
+	for name, c := range map[string]struct {
+		before, after Topic
+		isNew         bool
+	}{
+		"same again":          {plain, plain, false},
+		"other text":          {plain, with(plain, func(t *Topic) { t.Text = "Backup failed" }), true},
+		"other link":          {plain, with(plain, func(t *Topic) { t.URL = "https://x.test/2" }), true},
+		"other level":         {plain, with(plain, func(t *Topic) { t.Level = "info" }), true},
+		"only another icon":   {plain, with(plain, func(t *Topic) { t.Icon = "f09b" }), false},
+		"quiet text":          {plain, with(plain, func(t *Topic) { t.Text = "50%"; t.Quiet = true }), false},
+		"row added":           {list, with(list, func(t *Topic) { t.Text = "3 PRs"; t.Items = rows("a", "b", "c") }), true},
+		"row gone":            {list, with(list, func(t *Topic) { t.Text = "1 PR"; t.Items = rows("b") }), false},
+		"rows reordered":      {list, with(list, func(t *Topic) { t.Items = rows("b", "a") }), false},
+		"row swapped":         {list, with(list, func(t *Topic) { t.Items = rows("a", "c") }), true},
+		"list got worse":      {list, with(list, func(t *Topic) { t.Level = "warn" }), true},
+		"list got better":     {with(list, func(t *Topic) { t.Level = "warn" }), list, false},
+		"quiet row":           {list, with(list, func(t *Topic) { t.Items = rows("a", "b", "c"); t.Quiet = true }), false},
+		"plain became a list": {plain, list, true},
+		"list became plain":   {list, plain, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, _ := newStore()
+			put(t, s, c.before)
+			want(t, "new at first", view(t, s, "x").New, true)
+			s.Seen("x")
+			want(t, "new once seen", view(t, s, "x").New, false)
+			put(t, s, c.after)
+			want(t, "new", view(t, s, "x").New, c.isNew)
+		})
+	}
+}
+
+func TestAQuietTopicIsNeverNew(t *testing.T) {
+	s, _ := newStore()
+	put(t, s, Topic{ID: "a", Text: "10%", Quiet: true})
+	want(t, "new", view(t, s, "a").New, false)
+}
+
+func TestOnlyTheAddedRowsAreNew(t *testing.T) {
+	s, _ := newStore()
+	put(t, s, Topic{ID: "prs", Text: "2", Items: rows("a", "b")})
+	s.Seen("prs")
+	put(t, s, Topic{ID: "prs", Text: "3", Items: rows("c", "a", "b")})
+	want(t, "new rows", view(t, s, "prs").NewItems, []int{0})
+	// The new row goes away before anybody saw it: nothing is new any more.
+	put(t, s, Topic{ID: "prs", Text: "2", Items: rows("a", "b")})
+	want(t, "new", view(t, s, "prs").New, false)
+}
+
+func TestAnUnseenTopicStaysNewWhenRepeated(t *testing.T) {
+	s, _ := newStore()
+	put(t, s, Topic{ID: "a", Text: "one"})
+	put(t, s, Topic{ID: "a", Text: "one"})
+	want(t, "new", view(t, s, "a").New, true)
+}
+
+func TestSeenAll(t *testing.T) {
+	s, _ := newStore()
+	put(t, s, Topic{ID: "a", Text: "one"})
+	put(t, s, Topic{ID: "b", Text: "two", Items: rows("x")})
+	s.SeenAll()
+	want(t, "new", []bool{view(t, s, "a").New, view(t, s, "b").New}, []bool{false, false})
+}
+
+func TestExpiry(t *testing.T) {
+	s, c := newStore()
+	put(t, s, Topic{ID: "default", Text: "x"})
+	put(t, s, Topic{ID: "short", Text: "x", TTL: 60})
+	put(t, s, Topic{ID: "urgent", Text: "x", Level: "urgent"})
+	put(t, s, Topic{ID: "urgent-short", Text: "x", Level: "urgent", TTL: 60})
+	c.forward(59 * time.Second)
+	want(t, "after 59 s", ids(s), "default short urgent urgent-short")
+	c.forward(time.Second)
+	want(t, "after 60 s", ids(s), "default urgent")
+	c.forward(24 * time.Hour)
+	want(t, "after a day", ids(s), "urgent")
+}
+
+func TestPostingAgainRestartsTheClock(t *testing.T) {
+	s, c := newStore()
+	put(t, s, Topic{ID: "a", Text: "x", TTL: 60, StaleAfter: 30})
+	c.forward(30 * time.Second)
+	want(t, "stale", view(t, s, "a").Stale, true)
+	put(t, s, Topic{ID: "a", Text: "x", TTL: 60, StaleAfter: 30})
+	want(t, "stale after posting again", view(t, s, "a").Stale, false)
+	c.forward(45 * time.Second)
+	want(t, "topics", ids(s), "a")
+}
+
+// macOS stops Go's monotonic clock while it sleeps, so stored times must be wall-clock times.
+func TestTimesSurviveSleep(t *testing.T) {
+	s := New(time.Now)
+	put(t, s, Topic{ID: "a", Text: "x"})
+	if got := s.entries[0].Updated.String(); strings.Contains(got, "m=") {
+		t.Errorf("stored time has a monotonic reading: %s", got)
+	}
+}
+
+func TestNextSaysWhenTheBarChangesByItself(t *testing.T) {
+	s, c := newStore()
+	if _, ok := s.Next(); ok {
+		t.Error("nothing to wait for on an empty store")
+	}
+	put(t, s, Topic{ID: "a", Text: "x", TTL: 100, StaleAfter: 40})
+	next, _ := s.Next()
+	want(t, "goes stale", next.Sub(c.t), 40*time.Second)
+	c.forward(40 * time.Second)
+	next, _ = s.Next()
+	want(t, "expires", next.Sub(c.t), 60*time.Second)
+	s.Mute("a", c.t.Add(10*time.Second))
+	next, _ = s.Next()
+	want(t, "mute ends", next.Sub(c.t), 10*time.Second)
+}
+
+func TestDismiss(t *testing.T) {
+	s, _ := newStore()
+	put(t, s, Topic{ID: "a", Text: "one"})
+	want(t, "dismissed", s.Dismiss("a"), true)
+	put(t, s, Topic{ID: "a", Text: "one"})
+	want(t, "after a repeat", ids(s), "")
+	put(t, s, Topic{ID: "a", Text: "one, 50%", Quiet: true})
+	want(t, "after a quiet change", ids(s), "")
+	put(t, s, Topic{ID: "a", Text: "two"})
+	want(t, "after a change", ids(s), "a")
+	want(t, "new", view(t, s, "a").New, true)
+}
+
+func TestAListCannotBeDismissed(t *testing.T) {
+	s, _ := newStore()
+	put(t, s, Topic{ID: "prs", Text: "1 PR", Items: rows("a")})
+	want(t, "dismissed", s.Dismiss("prs"), false)
+	want(t, "topics", ids(s), "prs")
+}
+
+func TestMute(t *testing.T) {
+	s, c := newStore()
+	put(t, s, Topic{ID: "a", Text: "one"})
+	put(t, s, Topic{ID: "b", Text: "two"})
+	s.Mute("a", c.t.Add(time.Hour))
+	s.Mute("b", time.Time{}) // until unmuted
+	put(t, s, Topic{ID: "a", Text: "changed"})
+	s.Delete("b")
+	put(t, s, Topic{ID: "b", Text: "back"})
+	want(t, "while muted", ids(s), "")
+	want(t, "muted", s.Muted(), []string{"a", "b"})
+	c.forward(time.Hour)
+	want(t, "an hour later", ids(s), "a")
+	c.forward(time.Hour)
+	s.Unmute("b")
+	want(t, "unmuted", ids(s), "a b")
+}
+
+func TestBadTopicsAreRefused(t *testing.T) {
+	many := []Item{}
+	for i := range 201 {
+		many = append(many, Item{Text: fmt.Sprint(i)})
+	}
+	for name, topic := range map[string]Topic{
+		"no id":                {Text: "x"},
+		"no text":              {ID: "a", Text: "  "},
+		"unknown level":        {ID: "a", Text: "x", Level: "loud"},
+		"negative ttl":         {ID: "a", Text: "x", TTL: -1},
+		"negative stale":       {ID: "a", Text: "x", StaleAfter: -1},
+		"ttl that overflows":   {ID: "a", Text: "x", TTL: 1 << 60},
+		"stale that overflows": {ID: "a", Text: "x", StaleAfter: 1 << 60},
+		"201 items":            {ID: "a", Text: "x", Items: many},
+		"item without text":    {ID: "a", Text: "x", Items: []Item{{URL: "https://x.test"}}},
+		"file link":            {ID: "a", Text: "x", URL: "file:///etc/passwd"},
+		"script link":          {ID: "a", Text: "x", URL: "JavaScript:alert(1)"},
+		"data link":            {ID: "a", Text: "x", URL: "data:text/html,x"},
+		"vbscript link":        {ID: "a", Text: "x", URL: "vbscript:x"},
+		"link without scheme":  {ID: "a", Text: "x", URL: "example.com"},
+		"bad link in an item":  {ID: "a", Text: "x", Items: []Item{{Text: "x", URL: "file:///x"}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, _ := newStore()
+			if s.Put(topic) == nil {
+				t.Error("accepted")
+			}
+			want(t, "topics", ids(s), "")
+		})
+	}
+}
+
+func TestAppLinksAreFine(t *testing.T) {
+	s, _ := newStore()
+	put(t, s, Topic{ID: "a", Text: "x", URL: "obsidian://open?vault=Work"})
+	put(t, s, Topic{ID: "b", Text: "x", URL: "orca://open"})
+}
+
+func TestTextIsOneLine(t *testing.T) {
+	s, _ := newStore()
+	put(t, s, Topic{ID: "a", Text: " one\n two\t", Items: []Item{{Text: "x\ny"}}})
+	want(t, "text", view(t, s, "a").Text, "one two")
+	want(t, "row", view(t, s, "a").Items[0].Text, "x y")
+}
+
+func TestAtMost200Topics(t *testing.T) {
+	s, _ := newStore()
+	for i := range 200 {
+		put(t, s, Topic{ID: fmt.Sprint(i), Text: "x"})
+	}
+	if s.Put(Topic{ID: "extra", Text: "x"}) == nil {
+		t.Error("the 201st was accepted")
+	}
+	put(t, s, Topic{ID: "7", Text: "replacing still works"})
+	s.Dismiss("3") // a dismissed topic gives up its place when space is needed
+	put(t, s, Topic{ID: "extra", Text: "x"})
+}
+
+func TestOnChange(t *testing.T) {
+	s, _ := newStore()
+	calls := 0
+	s.OnChange(func() { calls++; s.Views() }) // must not deadlock
+	put(t, s, Topic{ID: "a", Text: "x"})
+	s.Seen("a")
+	s.Seen("a") // already seen: nothing changed
+	s.Mute("a", time.Time{})
+	s.Unmute("a")
+	s.Dismiss("a")
+	s.Delete("a")
+	want(t, "calls", calls, 6)
+}
+
+func TestViewsAreCopies(t *testing.T) {
+	s, _ := newStore()
+	put(t, s, Topic{ID: "a", Text: "x", Items: rows("one")})
+	view(t, s, "a").Items[0].Text = "changed"
+	want(t, "row", view(t, s, "a").Items[0].Text, "one")
+}

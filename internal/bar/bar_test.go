@@ -1,0 +1,476 @@
+package bar
+
+import (
+	"fmt"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/ewilazarus/chyron/internal/topics"
+)
+
+// screen records what the bar asks of the windows.
+type screen struct {
+	bar, list Rect // zero when hidden
+	frames    []Frame
+	rows      []Row
+	open      string
+	links     []string
+	onBar     [2]int
+	onList    [2]int
+}
+
+func (s *screen) ShowBar(r Rect)              { s.bar = r }
+func (s *screen) HideBar()                    { s.bar = Rect{} }
+func (s *screen) DrawBar(f Frame)             { s.frames = append(s.frames, f) }
+func (s *screen) ShowList(r Rect, rows []Row) { s.list, s.rows = r, rows }
+func (s *screen) HideList()                   { s.list, s.rows = Rect{}, nil }
+func (s *screen) MarkOpen(id string)          { s.open = id }
+func (s *screen) PointBar(x, y int)           { s.onBar = [2]int{x, y} }
+func (s *screen) PointList(x, y int)          { s.onList = [2]int{x, y} }
+func (s *screen) OpenLink(link string)        { s.links = append(s.links, link) }
+
+func (s *screen) texts() string {
+	if len(s.frames) == 0 {
+		return ""
+	}
+	out := []string{}
+	for _, c := range s.frames[len(s.frames)-1].Topics {
+		out = append(out, c.Text)
+	}
+	return strings.Join(out, ", ")
+}
+
+type world struct {
+	t     *testing.T
+	at    time.Time
+	store *topics.Store
+	win   *screen
+	bar   *Bar
+	x, y  int
+	reads int
+}
+
+func start(t *testing.T) *world {
+	w := &world{t: t, at: time.Date(2026, 12, 25, 9, 0, 0, 0, time.UTC), win: &screen{}, x: 500, y: 100}
+	now := func() time.Time { return w.at }
+	w.store = topics.New(now)
+	w.bar = New(w.store, w.win, now)
+	w.store.OnChange(w.bar.Changed)
+	w.bar.SetLook(Look{Height: 32, TextSize: 13.5})
+	w.bar.SetScreen(Rect{0, 0, 3000, 1700})
+	return w
+}
+
+func (w *world) put(topic topics.Topic) {
+	w.t.Helper()
+	if err := w.store.Put(topic); err != nil {
+		w.t.Fatal(err)
+	}
+}
+
+// pass lets time go by the way the app does: it ticks, and waits as long as the bar says.
+func (w *world) pass(d time.Duration) {
+	w.t.Helper()
+	end := w.at.Add(d)
+	for {
+		wait := w.bar.Tick(func() (int, int) { w.reads++; return w.x, w.y })
+		if wait <= 0 {
+			w.t.Fatal("the bar would spin")
+		}
+		if w.at.Add(wait).After(end) {
+			w.at = end
+			return
+		}
+		w.at = w.at.Add(wait)
+	}
+}
+
+func (w *world) point(x, y int) { w.x, w.y = x, y; w.pass(300 * time.Millisecond) }
+
+func want(t *testing.T, what string, got, want any) {
+	t.Helper()
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("%s: got %v, want %v", what, got, want)
+	}
+}
+
+var (
+	list = topics.Topic{ID: "prs", Text: "2 PRs", Items: []topics.Item{{Text: "one", URL: "https://x.test/1"}, {Text: "two", URL: "https://x.test/2"}}}
+	link = topics.Topic{ID: "log", Text: "Log", URL: "https://x.test/log"}
+)
+
+func TestShownWhileThereIsSomethingToShow(t *testing.T) {
+	w := start(t)
+	w.pass(time.Second)
+	want(t, "empty bar", w.win.bar, Rect{})
+	w.put(topics.Topic{ID: "a", Text: "A", TTL: 60})
+	w.pass(time.Second)
+	want(t, "bar", w.win.bar, Rect{0, 1668, 3000, 32})
+	want(t, "texts", w.win.texts(), "A")
+	w.pass(time.Minute)
+	want(t, "after expiry", w.win.bar, Rect{})
+}
+
+func TestAtTheTop(t *testing.T) {
+	w := start(t)
+	w.bar.SetLook(Look{Top: true, Height: 40, TextSize: 13.5})
+	w.bar.SetScreen(Rect{-2560, 100, 2560, 1440})
+	w.put(list)
+	w.pass(time.Second)
+	want(t, "bar", w.win.bar, Rect{-2560, 100, 2560, 40})
+	w.bar.Click("prs", "", 200)
+	want(t, "list", w.win.list, Rect{-2360, 140, 459, 78})
+}
+
+func TestUrgentTopicsComeFirst(t *testing.T) {
+	w := start(t)
+	w.put(link)
+	w.put(topics.Topic{ID: "u", Text: "Help", Level: "urgent"})
+	w.pass(time.Second)
+	want(t, "texts", w.win.texts(), "Help, Log")
+}
+
+func TestRepeatedPostsDrawNothing(t *testing.T) {
+	w := start(t)
+	for range 20 {
+		w.put(link)
+		w.pass(time.Second)
+	}
+	want(t, "frames", len(w.win.frames), 1)
+}
+
+func TestManyPostsASecondDrawAFewTimes(t *testing.T) {
+	w := start(t)
+	for i := range 1000 {
+		w.put(topics.Topic{ID: "busy", Text: fmt.Sprint(i)})
+		w.bar.Tick(func() (int, int) { return 500, 100 })
+		w.at = w.at.Add(time.Millisecond)
+	}
+	w.pass(time.Second)
+	if n := len(w.win.frames); n > 7 {
+		t.Errorf("%d frames in a second", n)
+	}
+	want(t, "last text", w.win.texts(), "999")
+}
+
+func TestSleepingPastAnExpiry(t *testing.T) {
+	w := start(t)
+	w.put(topics.Topic{ID: "a", Text: "A", TTL: 60})
+	w.pass(time.Second)
+	want(t, "bar before", w.win.bar, Rect{0, 1668, 3000, 32})
+	w.at = w.at.Add(8 * time.Hour) // asleep: nothing ran
+	w.bar.Tick(func() (int, int) { return 500, 100 })
+	want(t, "bar on wake", w.win.bar, Rect{})
+}
+
+func TestOnlyArrivalsFadeIn(t *testing.T) {
+	w := start(t)
+	w.put(link)
+	w.pass(time.Second)
+	w.put(topics.Topic{ID: "b", Text: "B"})
+	w.pass(time.Second)
+	last := w.win.frames[len(w.win.frames)-1]
+	want(t, "arrived", []bool{last.Topics[0].Arrived, last.Topics[1].Arrived}, []bool{false, true})
+}
+
+func TestNoPointerReadingWhileHidden(t *testing.T) {
+	w := start(t)
+	w.pass(time.Hour)
+	want(t, "reads with an empty bar", w.reads, 0)
+	w.put(link)
+	w.pass(time.Second)
+	w.bar.Toggle()
+	w.reads = 0
+	w.pass(time.Hour)
+	want(t, "reads while hidden", w.reads, 0)
+	want(t, "bar", w.win.bar, Rect{})
+	w.bar.Toggle()
+	w.pass(time.Second)
+	want(t, "bar again", w.win.bar, Rect{0, 1668, 3000, 32})
+}
+
+func TestTheFarPointerIsReadSlowly(t *testing.T) {
+	w := start(t)
+	w.put(link)
+	w.pass(time.Second)
+	w.reads = 0
+	w.pass(10 * time.Second)
+	if w.reads > 60 {
+		t.Errorf("%d reads in 10 s", w.reads)
+	}
+	w.y, w.reads = 1650, 0
+	for range 100 { // moving right above the bar
+		w.x++
+		w.pass(33 * time.Millisecond)
+	}
+	if w.reads < 90 {
+		t.Errorf("%d reads in 3 s near the bar", w.reads)
+	}
+}
+
+func TestPointerPositions(t *testing.T) {
+	w := start(t)
+	w.put(list)
+	w.pass(time.Second)
+	w.point(100, 1680)
+	want(t, "on the bar", w.win.onBar, [2]int{100, 12})
+	w.bar.Click("prs", "", 90)
+	w.point(100, w.win.list.Y+5)
+	want(t, "off the bar", w.win.onBar, [2]int{-1, -1})
+	want(t, "on the list", w.win.onList, [2]int{10, 5})
+}
+
+func TestListOpensAndCloses(t *testing.T) {
+	w := start(t)
+	w.put(list)
+	w.pass(time.Second)
+	w.point(100, 1680)
+	w.bar.Click("prs", "", 90)
+	want(t, "list", w.win.list, Rect{90, 1590, 459, 78})
+	want(t, "marked", w.win.open, "prs")
+	want(t, "seen", w.store.Views()[0].New, false)
+	want(t, "new rows still marked", []bool{w.win.rows[0].New, w.win.rows[1].New}, []bool{true, true})
+	w.bar.Click("prs", "", 90)
+	want(t, "second click", w.win.list, Rect{})
+	want(t, "marked", w.win.open, "")
+
+	w.bar.Click("prs", "", 2990)
+	want(t, "stays on the screen", w.win.list.X, 3000-459)
+	w.point(500, 100)
+	if w.win.list == (Rect{}) {
+		t.Error("closed too soon")
+	}
+	w.pass(time.Second)
+	want(t, "after leaving", w.win.list, Rect{})
+}
+
+func TestALongListIsNotTallerThanTheScreen(t *testing.T) {
+	w := start(t)
+	long := list
+	long.Items = nil
+	for i := range 50 {
+		long.Items = append(long.Items, topics.Item{Text: fmt.Sprint(i)})
+	}
+	w.put(long)
+	w.pass(time.Second)
+	w.bar.Click("prs", "", 0)
+	want(t, "ten rows", w.win.list.H, 10*34+10)
+	w.bar.Click("prs", "", 0)
+	w.bar.SetScreen(Rect{0, 0, 800, 200})
+	w.pass(time.Second)
+	w.bar.Click("prs", "", 0)
+	want(t, "small screen", w.win.list, Rect{0, 0, 459, 168})
+}
+
+func TestClickingALink(t *testing.T) {
+	w := start(t)
+	w.put(link)
+	w.pass(time.Second)
+	w.bar.Click("log", "https://x.test/log", 0)
+	want(t, "opened", w.win.links, []string{"https://x.test/log"})
+	want(t, "new", w.store.Views()[0].New, false)
+}
+
+func TestClickingAnUrgentTopicOpensAndDismissesIt(t *testing.T) {
+	w := start(t)
+	urgent := link
+	urgent.Level = "urgent"
+	w.put(urgent)
+	w.pass(time.Second)
+	w.bar.Click("log", link.URL, 0)
+	want(t, "opened", len(w.win.links), 1)
+	want(t, "left", len(w.store.Views()), 0)
+}
+
+func TestAClickNeverDismissesWhatWasNotSeen(t *testing.T) {
+	w := start(t)
+	w.put(topics.Topic{ID: "u", Text: "Old question", URL: "https://x.test/1", Level: "urgent"})
+	w.pass(time.Second)
+	w.put(topics.Topic{ID: "u", Text: "New question", URL: "https://x.test/2", Level: "urgent"}) // not drawn yet
+	w.bar.Click("u", "https://x.test/1", 0)
+	want(t, "opened what was shown", w.win.links, []string{"https://x.test/1"})
+	want(t, "still there and new", []any{len(w.store.Views()), w.store.Views()[0].New}, []any{1, true})
+}
+
+func TestAListThatChangesWhileOpen(t *testing.T) {
+	w := start(t)
+	w.put(list)
+	w.pass(time.Second)
+	w.point(100, 1680)
+	w.bar.Click("prs", "", 90)
+	changed := list
+	changed.Text, changed.Items = "1 PR", list.Items[1:]
+	w.x = 101
+	w.pass(100 * time.Millisecond)
+	w.put(changed)
+	w.pass(time.Second)
+	want(t, "rows hold still under a moving pointer", len(w.win.rows), 2)
+	w.bar.ClickRow(w.win.rows[0]) // gone by now, but it is what the user clicked
+	want(t, "opened", w.win.links, []string{"https://x.test/1"})
+	want(t, "list", w.win.list, Rect{})
+}
+
+func TestNothingOldStaysUnderAParkedPointer(t *testing.T) {
+	w := start(t)
+	w.put(list)
+	w.pass(time.Second)
+	w.point(100, 1680)
+	w.bar.Click("prs", "", 90)
+	changed := list
+	changed.Text, changed.Items = "1 PR", list.Items[1:]
+	w.put(changed)
+	w.pass(5 * time.Second)
+	want(t, "bar", w.win.texts(), "1 PR")
+	want(t, "rows", w.win.rows, []Row{{ID: "prs", Text: "two", URL: "https://x.test/2", New: true}})
+	w.store.Delete("prs")
+	w.pass(5 * time.Second)
+	want(t, "list of a removed topic", w.win.list, Rect{})
+}
+
+func TestResting(t *testing.T) {
+	w := start(t)
+	w.put(link)
+	w.pass(time.Second)
+	w.bar.Rest("log")
+	want(t, "new", w.store.Views()[0].New, false)
+}
+
+func TestTheRestOpensAsAList(t *testing.T) {
+	w := start(t)
+	w.put(list)
+	w.put(link)
+	w.put(topics.Topic{ID: "c", Text: "C"})
+	w.pass(time.Second)
+	f := w.win.frames[0]
+	if _, ok := w.bar.Fit(f.Serial-1, []int{1, 1, 1}, 50, 1000); ok {
+		t.Error("measurements of an older frame were used")
+	}
+	layout, ok := w.bar.Fit(f.Serial, []int{100, 100, 100}, 50, 180)
+	want(t, "layout", layout, Layout{Shown: []int{2}, Hidden: 2, HiddenNew: true})
+	want(t, "ok", ok, true)
+
+	w.point(170, 1680)
+	w.bar.Click(More, "", 100)
+	want(t, "rows", w.win.rows, []Row{
+		{ID: "prs", Text: "2 PRs", New: true, Topic: true, List: true},
+		{ID: "log", Text: "Log", URL: link.URL, New: true, Topic: true}})
+	w.bar.ClickRow(w.win.rows[0])
+	want(t, "its list, in the same place", []any{w.win.rows[0].Text, w.win.list.X}, []any{"one", 100})
+	w.bar.Click(More, "", 100)
+	w.bar.ClickRow(w.win.rows[1])
+	want(t, "opened", w.win.links, []string{link.URL})
+	want(t, "list", w.win.list, Rect{})
+}
+
+func TestARowWithoutALinkDoesNothing(t *testing.T) {
+	w := start(t)
+	w.put(topics.Topic{ID: "a", Text: "A", Items: []topics.Item{{Text: "just text"}}})
+	w.pass(time.Second)
+	w.bar.Click("a", "", 0)
+	w.bar.ClickRow(w.win.rows[0])
+	want(t, "links", len(w.win.links), 0)
+	if w.win.list == (Rect{}) {
+		t.Error("the list closed")
+	}
+}
+
+func TestBadLinksAreNotOpenedWhateverThePageSays(t *testing.T) {
+	w := start(t)
+	w.bar.Click("x", "file:///etc/passwd", 0)
+	w.bar.ClickRow(Row{URL: "javascript:alert(1)"})
+	w.bar.ClickRow(Row{URL: "https://x.test"})
+	want(t, "links", w.win.links, []string{"https://x.test"})
+}
+
+func TestCoveredByAFullScreenApp(t *testing.T) {
+	w := start(t)
+	w.put(list)
+	w.pass(time.Second)
+	w.bar.Click("prs", "", 0)
+	w.bar.SetCovered(true)
+	w.pass(time.Second)
+	want(t, "bar and list", []Rect{w.win.bar, w.win.list}, []Rect{{}, {}})
+	w.bar.SetCovered(false)
+	w.pass(time.Second)
+	want(t, "bar", w.win.bar, Rect{0, 1668, 3000, 32})
+}
+
+func TestFit(t *testing.T) {
+	v := func(kinds string) []topics.View { // s seen, n new, u urgent and seen, U urgent and new
+		out := []topics.View{}
+		for _, k := range kinds {
+			view := topics.View{New: k == 'n' || k == 'U'}
+			if k == 'u' || k == 'U' {
+				view.Level = "urgent"
+			}
+			out = append(out, view)
+		}
+		return out
+	}
+	for name, c := range map[string]struct {
+		kinds         string
+		widths        []int
+		space         int
+		shown, hidden []int
+	}{
+		"all fit exactly":              {"sns", []int{100, 100, 100}, 300, []int{0, 1, 2}, nil},
+		"oldest seen goes first":       {"snss", []int{100, 100, 100, 100}, 399, []int{1, 2, 3}, []int{0}},
+		"then the next seen":           {"snss", []int{100, 100, 100, 100}, 300, []int{1, 3}, []int{0, 2}},
+		"new ones after all seen":      {"nsn", []int{100, 100, 100}, 160, []int{2}, []int{0, 1}},
+		"urgent last, seen before new": {"Uuns", []int{100, 100, 100, 100}, 160, []int{0}, []int{1, 2, 3}},
+		"wider than everything":        {"sn", []int{100, 9000}, 500, []int{0}, []int{1}},
+		"wider than everything, first": {"ns", []int{9000, 100}, 500, []int{1}, []int{0}},
+		"no space at all":              {"s", []int{100}, 0, nil, []int{0}},
+		"nothing":                      {"", nil, 100, nil, nil},
+	} {
+		shown, hidden := Fit(c.widths, v(c.kinds), 50, c.space)
+		if !reflect.DeepEqual(shown, c.shown) || !reflect.DeepEqual(hidden, c.hidden) {
+			t.Errorf("%s: shown %v hidden %v, want %v %v", name, shown, hidden, c.shown, c.hidden)
+		}
+	}
+}
+
+func TestPick(t *testing.T) {
+	dell, asus := Screen{"DELL U3223QE", Rect{0, 0, 3008, 1692}, true}, Screen{"XG27ACS", Rect{3008, 0, 2560, 1440}, false}
+	both := []Screen{asus, dell}
+	for name, c := range map[string]struct {
+		screens []Screen
+		wanted  string
+		want    Screen
+	}{
+		"default is the main one": {both, "", dell},
+		"by name":                 {both, "XG27ACS", asus},
+		"part, any case":          {both, "xg27", asus},
+		"unplugged":               {[]Screen{dell}, "XG27ACS", dell},
+		"no main one":             {[]Screen{asus}, "", asus},
+	} {
+		if got, ok := Pick(c.screens, c.wanted); !ok || got != c.want {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+	if _, ok := Pick(nil, ""); ok {
+		t.Error("picked a screen out of none")
+	}
+}
+
+func TestTomorrow(t *testing.T) {
+	now := time.Date(2026, 12, 31, 23, 0, 0, 0, time.Local)
+	want(t, "tomorrow", Tomorrow(now), time.Date(2027, 1, 1, 6, 0, 0, 0, time.Local))
+}
+
+func TestAnExpiryUnderAMovingPointerDoesNotSpin(t *testing.T) {
+	w := start(t)
+	w.put(topics.Topic{ID: "a", Text: "A", TTL: 60})
+	w.put(link)
+	w.pass(59 * time.Second)
+	w.y, w.reads = 1680, 0
+	for range 60 { // three seconds on the bar, always moving
+		w.x++
+		w.pass(50 * time.Millisecond)
+	}
+	if w.reads > 250 {
+		t.Errorf("%d reads in 3 s", w.reads)
+	}
+}

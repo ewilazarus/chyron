@@ -216,11 +216,64 @@ func TestDismiss(t *testing.T) {
 	want(t, "new", view(t, s, "a").New, true)
 }
 
-func TestAListCannotBeDismissed(t *testing.T) {
+func prs(level string, names ...string) Topic {
+	return Topic{ID: "prs", Text: "PRs", Level: level, Items: rows(names...)}
+}
+
+func shown(t *testing.T, s *Store) string {
+	t.Helper()
+	names := []string{}
+	for _, it := range view(t, s, "prs").Items {
+		names = append(names, it.Text)
+	}
+	return strings.Join(names, " ")
+}
+
+func TestDismissingAListDismissesItsRows(t *testing.T) {
 	s, _ := newStore()
-	put(t, s, Topic{ID: "prs", Text: "1 PR", Items: rows("a")})
-	want(t, "dismissed", s.Dismiss("prs"), false)
+	put(t, s, prs("", "a", "b"))
+	want(t, "dismissed", s.Dismiss("prs"), true)
+	want(t, "topics", ids(s), "")
+	put(t, s, prs("", "a", "b"))
+	want(t, "after a repeat", ids(s), "")
+	put(t, s, prs("", "b"))
+	want(t, "after a row went", ids(s), "")
+	quiet := prs("", "b", "q")
+	quiet.Quiet = true
+	put(t, s, quiet)
+	want(t, "after a quiet row", ids(s), "")
+
+	put(t, s, prs("", "c", "b"))
+	want(t, "only the row that wasn't dismissed", shown(t, s), "c")
+	want(t, "new rows", view(t, s, "prs").NewItems, []int{0})
+	put(t, s, prs("", "b"))
+	want(t, "when only dismissed rows are left", ids(s), "")
+	put(t, s, prs("", "a", "b"))
+	want(t, "a row that went and came back", shown(t, s), "a")
+}
+
+func TestADismissedListComesBackWhenItGetsWorse(t *testing.T) {
+	s, _ := newStore()
+	put(t, s, prs("", "a", "b"))
+	s.Dismiss("prs")
+	put(t, s, prs("urgent", "a", "b"))
+	want(t, "rows", shown(t, s), "a b")
+	want(t, "new", view(t, s, "prs").New, true)
+
+	s.Dismiss("prs")
+	put(t, s, prs("", "a", "b"))
+	put(t, s, prs("warn", "a", "b", "c"))
+	want(t, "rows when a new one explains it", shown(t, s), "c")
+}
+
+func TestADismissedListThatBecomesAPlainTopic(t *testing.T) {
+	s, _ := newStore()
+	put(t, s, prs("", "a"))
+	s.Dismiss("prs")
+	put(t, s, Topic{ID: "prs", Text: "PRs"})
 	want(t, "topics", ids(s), "prs")
+	put(t, s, prs("", "a"))
+	want(t, "rows", shown(t, s), "a")
 }
 
 func TestMute(t *testing.T) {

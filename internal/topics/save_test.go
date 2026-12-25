@@ -12,11 +12,13 @@ func TestARestartForgetsNothing(t *testing.T) {
 	s, c := newStore()
 	put(t, s, Topic{ID: "seen", Text: "x", Items: rows("a", "b")})
 	put(t, s, Topic{ID: "dismissed", Text: "x"})
+	put(t, s, prs("", "a", "b"))
 	put(t, s, Topic{ID: "muted", Text: "x"})
 	put(t, s, Topic{ID: "short", Text: "x", TTL: 60})
 	put(t, s, Topic{ID: "new", Text: "x"})
 	s.Seen("seen")
 	s.Dismiss("dismissed")
+	s.Dismiss("prs")
 	s.Mute("muted", c.t.Add(time.Hour))
 	put(t, s, Topic{ID: "seen", Text: "x", Items: rows("a", "b", "c")})
 	if err := s.Save(path); err != nil {
@@ -33,7 +35,10 @@ func TestARestartForgetsNothing(t *testing.T) {
 	want(t, "new", view(t, s, "new").New, true)
 	want(t, "muted", s.Muted(), []string{"muted"})
 	put(t, s, Topic{ID: "dismissed", Text: "x"})
+	put(t, s, prs("", "a", "b"))
 	want(t, "still dismissed", ids(s), "seen new")
+	put(t, s, prs("", "a", "b", "c"))
+	want(t, "rows of a dismissed list", shown(t, s), "c")
 }
 
 func TestABrokenFileStartsEmpty(t *testing.T) {

@@ -87,7 +87,7 @@ func run(args []string) error {
 	if err := listen(used.Port, used.Network); err != nil {
 		log.Println(err)
 		store.Put(topics.Topic{ID: portTopic, Level: "warn",
-			Text: fmt.Sprintf("Nothing can be posted: port %d is taken. Right-click, Settings to choose another", used.Port)})
+			Text: fmt.Sprintf("Port %d is taken, so nothing can be posted. See Settings", used.Port)})
 	}
 	stop := store.KeepSaved(topicsPath, time.Second, func(err error) {
 		if err != nil {

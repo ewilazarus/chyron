@@ -7,7 +7,7 @@ body.top { border: 0; border-bottom: 1px solid var(--line); }
 .item { display: flex; flex: none; align-items: center; gap: .75em; height: 100%; max-width: 36em; padding: 0 1.4em;
   border-right: 1px solid var(--line); color: var(--seen); }
 .item > .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.item > .arrow { flex: none; margin-left: -.2em; color: var(--dim); font-size: .8em; }
+.item > .arrow { flex: none; margin-left: -.2em; color: var(--seen); font-family: Symbols; }
 .item > .icon { max-width: 3em; }
 .item:not(.new):not(.warn):not(.urgent) > .icon { --c: var(--dim); }
 .item.new { background: color-mix(in srgb, var(--c) 13%, transparent); color: #e6eaff; }
@@ -30,7 +30,7 @@ let frame = null, open = '', resting = 0, asked = 0;
 
 function cell(t) {
   const e = el('div', `item ${level(t.level)}`, icon(t.icon), el('span', 'text', t.text));
-  if (t.list) e.append(el('span', 'arrow', document.body.classList.contains('top') ? '▾' : '▴'));
+  if (t.list) e.append(el('span', 'arrow', document.body.classList.contains('top') ? '\uf0d7' : '\uf0d8'));
   for (const name of ['new', 'stale', 'arrived']) e.classList.toggle(name, !!t[name]);
   e.topic = t;
   return e;

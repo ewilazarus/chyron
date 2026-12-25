@@ -145,8 +145,8 @@ func (b *Bar) SetCovered(covered bool) {
 	b.covered = covered
 }
 
-// Toggle hides the bar, or shows it again.
-func (b *Bar) Toggle() { b.hidden, b.force = !b.hidden, true }
+// Toggle hides the bar if it can be seen. Otherwise it shows it, now or when there is something to show.
+func (b *Bar) Toggle() { b.hidden, b.force = b.visible, true }
 
 // Show brings a hidden bar back.
 func (b *Bar) Show() { b.hidden, b.force = false, true }

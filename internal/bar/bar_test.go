@@ -355,6 +355,7 @@ func TestNewsUnderAParkedPointerStaysNew(t *testing.T) {
 func TestShowBringsAHiddenBarBack(t *testing.T) {
 	w := start(t)
 	w.put(link)
+	w.pass(time.Second)
 	w.bar.Toggle()
 	w.pass(time.Second)
 	want(t, "hidden", w.win.bar, Rect{})
@@ -525,4 +526,15 @@ func TestTheSameScreenAgainDrawsNothing(t *testing.T) {
 		w.pass(time.Second)
 	}
 	want(t, "frames", len(w.win.frames), 1)
+}
+
+// Pressing the shortcut to see where the bar is must not hide the news that comes later.
+func TestTheShortcutDoesNotHideAnEmptyBar(t *testing.T) {
+	w := start(t)
+	w.pass(time.Second)
+	w.bar.Toggle()
+	w.pass(time.Second)
+	w.put(link)
+	w.pass(time.Second)
+	want(t, "bar", w.win.bar, Rect{0, 1668, 3000, 32})
 }

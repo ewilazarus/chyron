@@ -15,11 +15,7 @@ main() {
   trap 'rm -rf "$tmp"' EXIT
   if [ -n "$version" ]; then from=download/$version; else from=latest/download; fi
   echo "Downloading Chyron..."
-  if ! curl -fsSL -o "$tmp/$file" "https://github.com/$repo/releases/$from/$file" 2>/dev/null; then
-    # A private repository only answers someone who is signed in.
-    command -v gh >/dev/null || fail "the download failed; if the repository is private, install gh and run: gh auth login"
-    gh release download ${version:+"$version"} --repo "$repo" --pattern "$file" --dir "$tmp" --clobber
-  fi
+  curl -fsSL -o "$tmp/$file" "https://github.com/$repo/releases/$from/$file" || fail "the download failed"
   ditto -x -k "$tmp/$file" "$tmp"
   codesign --verify "$tmp/Chyron.app" || fail "the download is damaged"
 

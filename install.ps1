@@ -13,17 +13,7 @@
     New-Item -ItemType Directory -Force $folder | Out-Null
     $from = if ($version) { "download/$version" } else { 'latest/download' }
     Write-Host 'Downloading Chyron...'
-    try {
-        Invoke-WebRequest -UseBasicParsing "https://github.com/$repo/releases/$from/$file" -OutFile $new
-    } catch {
-        # A private repository only answers someone who is signed in.
-        if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
-            throw 'The download failed. If the repository is private, install gh and run: gh auth login'
-        }
-        $which = @(if ($version) { $version })
-        gh release download @which --repo $repo --pattern $file --output $new --clobber
-        if ($LASTEXITCODE -ne 0) { throw 'The download failed.' }
-    }
+    Invoke-WebRequest -UseBasicParsing "https://github.com/$repo/releases/$from/$file" -OutFile $new
 
     $running = @(Get-Process chyron -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq (Get-Process -Id $PID).SessionId })
     if ($running) {

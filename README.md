@@ -12,18 +12,18 @@ Right-click the bar to dismiss or mute a topic, hide the bar, or open the settin
 
 ## Install
 
-The repository is private, so sign in to GitHub's `gh` first (`gh auth login`). Run the same line again to update.
+Run the same line again to update.
 
 **Mac** (Apple silicon):
 
 ```sh
-gh api repos/ewilazarus/chyron/contents/install.sh -H "Accept: application/vnd.github.raw" | sh
+curl -fsSL https://raw.githubusercontent.com/ewilazarus/chyron/main/install.sh | sh
 ```
 
 **Windows** (PowerShell):
 
 ```powershell
-gh api repos/ewilazarus/chyron/contents/install.ps1 -H "Accept: application/vnd.github.raw" | Out-String | iex
+irm https://raw.githubusercontent.com/ewilazarus/chyron/main/install.ps1 | iex
 ```
 
 Both start Chyron and add the `chyron` command. The app goes to Applications on a Mac, and to `%LocalAppData%\Programs\chyron` on

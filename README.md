@@ -1,18 +1,57 @@
-# Chyron
+<p align="center">
+  <img src=".github/banner.png" width="800" alt="A bar along the bottom of a screen, with a list of pull requests open above it" />
+</p>
 
-A thin bar on the edge of the screen for whatever your scripts and systems have to say. It runs on macOS and Windows.
-Anything that can make an HTTP request can put a topic on it.
+<h3 align="center"><code>chyron</code></h3>
+<h6 align="center">A thin bar for whatever your scripts have to say.</h6>
 
-- A topic is a line of text with an icon and a link. It can hold a list, which opens on a click.
-- New topics are bright and have a dot. They turn grey once you click them. A list stays new until every new row in it was clicked.
-- What doesn't fit goes behind **+N** at the right end.
-- It never takes the keyboard focus, and nothing on it moves.
+<br/>
 
-Right-click the bar to dismiss or mute a topic, hide the bar, or open the settings. ⌃⌥⇧T (Ctrl+Alt+Shift+T) hides and shows it.
+<p align="center">
+  <a href="https://github.com/ewilazarus/chyron/actions/workflows/build.yml"><img src="https://github.com/ewilazarus/chyron/actions/workflows/build.yml/badge.svg?branch=main" alt="Build"></a>
+  &nbsp;
+  <a href="https://github.com/ewilazarus/chyron/releases/latest"><img src="https://img.shields.io/github/v/release/ewilazarus/chyron" alt="Latest release"></a>
+</p>
 
-## Install
+<hr/>
 
-Run the same line again to update.
+`chyron` is a bar on the edge of your screen, like the one under the news on TV. Any script or system can put a line on it, with one command or
+one HTTP request. It runs on macOS and Windows.
+
+#### The problem it solves
+
+Pull requests wait for a review, a backup fails, an agent needs an answer. Each one tells you in its own place, or in a notification that is
+gone before you read it.
+
+With `chyron` they share one quiet line that is always in sight. What's new is bright, what you've seen turns grey, and a click takes you there.
+
+<details>
+<summary><i>Table of contents</i></summary>
+<br/>
+
+- [Features](#features)
+- [Installation](#installation)
+- [Quick start](#quick-start)
+- [Using the bar](#using-the-bar)
+- [For tinkerers](#for-tinkerers)
+- [Licence](#licence)
+</details>
+
+---
+
+## Features
+
+- 📰 **One line for everything** — anything that can run a command or make an HTTP request can post
+- 📋 **Lists** — "3 PRs for review" opens into the three, each with its own link
+- ✨ **New or seen** — new topics are bright and have a dot until you click them
+- 🔗 **Links and commands** — a click opens a page, or runs a command on your computer
+- 🎨 **Icons and levels** — any [Nerd Font](https://www.nerdfonts.com/cheat-sheet) icon, and colours from info to urgent
+- 🤫 **Out of your way** — it doesn't scroll, never takes the keyboard, and hides when there is nothing to show
+- 🔒 **Private by default** — only your own computer can post, unless you open it to your network
+
+---
+
+## Installation
 
 **Mac** (Apple silicon):
 
@@ -26,25 +65,46 @@ curl -fsSL https://raw.githubusercontent.com/ewilazarus/chyron/main/install.sh |
 irm https://raw.githubusercontent.com/ewilazarus/chyron/main/install.ps1 | iex
 ```
 
-Both start Chyron and add the `chyron` command. The app goes to Applications on a Mac, and to `%LocalAppData%\Programs\chyron` on
-Windows. Neither program is signed with a paid certificate, so a copy downloaded in a browser gets a warning; the lines above don't.
+Run the same line again to update.
 
-To build it yourself, on a Mac with the Command Line Tools, and Go or Nix, run `./build.sh`. It makes `bin/Chyron.app` and `bin/chyron.exe`.
+---
 
-With nothing to show, the bar hides itself. To see it, post something. Opening Chyron again always brings up its settings.
+## Quick start
 
-## Post something
+With nothing to show, the bar hides itself. Post something and it appears:
+
+```sh
+chyron set hello --text "Hello"
+```
+
+Give it an icon and a level, or a list:
 
 ```sh
 chyron set backup --text "Weekly backup finished" --icon f0a0 --level good
-chyron set prs --text "2 PRs for review" --icon f09b \
-  --item "#114 Fix token refresh|https://example.com/114" \
-  --item "#117 Add export|https://example.com/117"
-chyron list
-chyron rm backup
+chyron set prs --text "2 PRs for review" --icon f09b --item "#114 Fix token refresh|https://example.com/114" --item "#117 Add export|https://example.com/117"
 ```
 
-Or over HTTP. Always send the whole topic: it replaces the one with the same id.
+Posting to the same name replaces what was there. `chyron list` shows what is on the bar, and `chyron rm prs` takes something off.
+
+---
+
+## Using the bar
+
+- **Click** a topic to open it, or to open its list. What doesn't fit is behind **+N** at the right end.
+- **Right-click** to dismiss or mute a topic, hide the bar, or open the settings.
+- **⌃⌥⇧T** (Ctrl+Alt+Shift+T) hides and shows the bar.
+
+Opening Chyron again always brings up its settings.
+
+---
+
+## For tinkerers
+
+<details>
+<summary><i>Post over HTTP</i></summary>
+<br/>
+
+Always send the whole topic: it replaces the one with the same id.
 
 ```sh
 curl -X PUT http://127.0.0.1:7788/topics/prs -d '{
@@ -67,14 +127,11 @@ curl -X DELETE http://127.0.0.1:7788/topics/prs
 | `ttl` | seconds until it disappears; a day by default, never for `urgent` |
 | `stale_after` | seconds until it is dimmed as out of date |
 
-**What counts as new:** a new topic, or another text, level or link. For a topic with a list: an added row or a worse level, so a
-count that goes down is not news. A dismissed topic stays away until it has something new to say, or nothing was posted to it for a month.
-Dismissing a list dismisses all its rows too: when a row is added, the list comes back with only what wasn't dismissed. If only its level
-gets worse, it comes back with every row.
+</details>
 
-In PowerShell, a program with windows is not waited for. Pipe it to get its output and exit code: `chyron list | Out-Host`.
-
-## Run a command
+<details>
+<summary><i>Run a command with a click</i></summary>
+<br/>
 
 ```sh
 chyron set nightly --text "Nightly job failed" --level warn --run "my-jobs retry nightly"
@@ -87,7 +144,11 @@ is an hourglass while it runs. If it fails, the last line it printed goes on the
 **Commands are accepted only from this computer**, whatever the settings say. Other machines can't post them, with or without the token,
 and don't see them in the list of topics.
 
-## From other machines
+</details>
+
+<details>
+<summary><i>Post from other machines</i></summary>
+<br/>
 
 By default only this computer can post. Settings → *Accept from* opens it to the network, and shows the token that others must send:
 
@@ -97,16 +158,76 @@ curl -X PUT http://my-mac:7788/topics/lab -H "Authorization: Bearer $TOKEN" -d '
 
 The traffic is not encrypted. On a network you don't trust, use something like Tailscale. Web pages can never post.
 
-## Files
+</details>
+
+<details>
+<summary><i>What counts as new, and when dismissed topics come back</i></summary>
+<br/>
+
+A topic turns grey once you click it. A list stays new until every new row in it was clicked.
+
+A topic is new when it first arrives, and when its text, level or link changes. A list is new when a row is added or its level gets worse, so a
+count that goes down is not news.
+
+A dismissed topic stays away until it has something new to say, or nothing was posted to it for a month.
+Dismissing a list dismisses all its rows too: when a row is added, the list comes back with only what wasn't dismissed. If only its level
+gets worse, it comes back with every row.
+
+</details>
+
+<details>
+<summary><i>Use it in PowerShell scripts</i></summary>
+<br/>
+
+In PowerShell, a program with windows is not waited for. Pipe it to get its output and exit code: `chyron list | Out-Host`.
+
+</details>
+
+<details>
+<summary><i>Where things are kept</i></summary>
+<br/>
+
+The app is in Applications on a Mac, with the command linked from `~/.local/bin`, and in `%LocalAppData%\Programs\chyron` on Windows.
 
 Settings, topics, the token and a log are in `~/Library/Application Support/chyron` on a Mac and `%AppData%\chyron` on Windows.
 
-## Development
+</details>
+
+<details>
+<summary><i>Install a certain version, or by hand</i></summary>
+<br/>
+
+Set `CHYRON_VERSION` to pick a [release](https://github.com/ewilazarus/chyron/releases):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/ewilazarus/chyron/main/install.sh | CHYRON_VERSION=v0.1.0 sh
+```
+
+```powershell
+$env:CHYRON_VERSION = 'v0.1.0'; irm https://raw.githubusercontent.com/ewilazarus/chyron/main/install.ps1 | iex
+```
+
+You can also download the program from there. It isn't signed with a paid certificate, so a copy downloaded in a browser gets a warning. The
+lines above don't.
+
+</details>
+
+<details>
+<summary><i>Build and develop</i></summary>
+<br/>
+
+On a Mac with the Command Line Tools, and Go or Nix, `./build.sh` makes `bin/Chyron.app` and `bin/chyron.exe`.
+
+`go test ./...` runs the tests. `internal/topics` has the rules, `internal/bar` the bar's behaviour (neither needs a screen), `internal/api` the
+HTTP side, and `internal/ui` the windows. The design is in [`docs/superpowers/specs`](docs/superpowers/specs).
 
 GitHub tests and builds every push. To release a version, push a tag: `git tag v1.2.3 && git push origin v1.2.3`.
 
-`go test ./...` runs the tests. `internal/topics` has the rules, `internal/bar` the bar's behaviour (neither needs a screen),
-`internal/api` the HTTP side, and `internal/ui` the windows. The design is in `docs/superpowers/specs`.
+The picture at the top is made from [`.github/banner.html`](.github/banner.html), which says how.
+
+</details>
+
+---
 
 ## Licence
 

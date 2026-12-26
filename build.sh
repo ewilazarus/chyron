@@ -8,7 +8,7 @@ app=bin/Chyron.app/Contents
 mkdir -p $app/MacOS
 export MACOSX_DEPLOYMENT_TARGET=14.0 CGO_CFLAGS=-mmacosx-version-min=14.0 CGO_LDFLAGS=-mmacosx-version-min=14.0
 go build -trimpath -ldflags "-s -w -extldflags=-Wl,-w" -o $app/MacOS/chyron .
-cat > $app/Info.plist <<'X'
+cat > $app/Info.plist <<X
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
@@ -16,8 +16,8 @@ cat > $app/Info.plist <<'X'
 <key>CFBundleIdentifier</key><string>com.github.ewilazarus.chyron</string>
 <key>CFBundleExecutable</key><string>chyron</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>0.1.0</string>
-<key>CFBundleShortVersionString</key><string>0.1.0</string>
+<key>CFBundleVersion</key><string>${VERSION:-0.0.0}</string>
+<key>CFBundleShortVersionString</key><string>${VERSION:-0.0.0}</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>

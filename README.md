@@ -108,4 +108,6 @@ GitHub tests and builds every push. To release a version, push a tag: `git tag v
 `go test ./...` runs the tests. `internal/topics` has the rules, `internal/bar` the bar's behaviour (neither needs a screen),
 `internal/api` the HTTP side, and `internal/ui` the windows. The design is in `docs/superpowers/specs`.
 
-The icons are Symbols Nerd Font 3.5.0, under the [MIT licence](https://github.com/ryanoasis/nerd-fonts/blob/master/LICENSE).
+## Licence
+
+Chyron is under the [MIT licence](LICENSE). The icons are Symbols Nerd Font 3.5.0, under the [MIT licence](https://github.com/ryanoasis/nerd-fonts/blob/master/LICENSE).

@@ -19,8 +19,8 @@ main() {
   ditto -x -k "$tmp/$file" "$tmp"
   codesign --verify "$tmp/Chyron.app" || fail "the download is damaged"
 
-  # Only the bar itself, not a chyron command that happens to run.
-  pkill -f '/Chyron\.app/Contents/MacOS/chyron$' || true
+  # Only the bar itself, not a chyron command that happens to run. Without -a, pkill spares the bar if that started this.
+  pkill -a -f '/Chyron\.app/Contents/MacOS/chyron$' || true
   rm -rf /Applications/Chyron.app
   mv "$tmp/Chyron.app" /Applications/
   mkdir -p "$HOME/.local/bin"

@@ -106,6 +106,8 @@ main .clear:hover { background: none; color: var(--strong); }
 .row.hero > :first-child { flex: none; }
 .big #logo { display: block; width: 38px; }
 .bad { color: var(--warn); }
+main .link { display: inline; margin-left: 7px; padding: 0; background: none; box-shadow: none; border-radius: 2px; font-size: inherit; color: var(--info); cursor: pointer; }
+main .link:hover { background: none; text-decoration: underline; }
 [hidden] { display: none !important; }
 </style>
 <nav>
@@ -174,7 +176,7 @@ main .clear:hover { background: none; color: var(--strong); }
   <section id="about"><h1>About</h1>
     <div class="card">
       <div class="row hero"><span class="big"></span><span><span id="version"></span><small>A thin bar for whatever your scripts have to say</small></span></div>
-      <div class="row"><span>Updates<small id="latest">Checked only when you ask</small></span><button id="check">Check for updates</button><button id="update" class="primary" hidden>Update and restart</button></div>
+      <div class="row"><span>Updates<small><span id="latest">Checked only when you ask</span><button id="notes" class="link" hidden>What’s new</button></small></span><button id="check">Check for updates</button><button id="update" class="primary" hidden>Update and restart</button></div>
     </div>
     <h2>Developer</h2>
     <div class="card">
@@ -401,15 +403,17 @@ $('check').onclick = async () => {
   $('check').disabled = false;
   $('latest').textContent = u.error ? '' : u.newer ? u.latest + ' is available' : 'Up to date';
   $('check').hidden = !!u.newer;
-  $('update').hidden = !u.newer;
+  $('update').hidden = $('notes').hidden = !u.newer;
+  $('notes').onclick = () => ask('update/notes', { version: u.latest });
   say(u.error);
 };
 $('update').onclick = async () => {
   $('update').disabled = true;
   $('latest').textContent = 'Updating. Chyron restarts by itself…';
+  $('notes').hidden = true;
   const s = await ask('update/run'); // when it works, the app is gone before it answers
   $('update').disabled = false;
-  $('latest').textContent = '';
+  $('latest').textContent = s.error ? '' : 'Installed. Quit Chyron and open it again to use it';
   fill(s);
 };
 

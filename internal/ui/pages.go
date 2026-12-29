@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -173,6 +174,10 @@ func (a *app) pages() http.Handler {
 			answer["error"] = err.Error()
 		}
 		return answer
+	})
+	on("update/notes", func(get func(string) string) any {
+		a.win.OpenLink("https://github.com/ewilazarus/chyron/releases/tag/v" + url.PathEscape(get("version")))
+		return nil
 	})
 	on("update/run", func(get func(string) string) any {
 		if !a.updating.CompareAndSwap(false, true) {

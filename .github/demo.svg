@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 170" role="img" aria-label="A new topic glows on the bar. The bar folds into a dot, which sends out a ripple when a backup fails, and opens again.">
+<!-- An animation that plays on GitHub. It loops every 14 seconds. The colors and sizes are the app's own. -->
+<style>
+text { font: 500 17px -apple-system, "Segoe UI", sans-serif; fill: #7f8496 }
+.on { fill: #e9ebf2 } .red { fill: #ff9aa3 }
+.tv { fill: none; stroke: #c9cddb; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round }
+#roll, #come, #glow, #drop, #label, #bad, #ring, #fire { animation: 14s infinite both }
+#roll { animation-name: roll; animation-timing-function: cubic-bezier(.35,.6,.2,1) }
+@keyframes roll { 0%, 34% { width: 912px } 38%, 80% { width: 52px } 85%, 100% { width: 912px } }
+#come { animation-name: come } @keyframes come { 0%, 8% { opacity: 0 } 9%, 97% { opacity: 1 } 100% { opacity: 0 } }
+#glow { animation-name: glow } @keyframes glow { 0%, 8% { opacity: 0 } 10.5% { opacity: .4 } 20%, 100% { opacity: 0 } }
+#ring { animation-name: ring } @keyframes ring { 0%, 36% { opacity: 0 } 39%, 79% { opacity: 1 } 80.5%, 100% { opacity: 0 } }
+#bad, #fire { animation-name: bad } @keyframes bad { 0%, 48% { opacity: 0 } 49%, 97% { opacity: 1 } 100% { opacity: 0 } }
+#drop { transform-origin: 50px 85px; animation-name: drop }
+@keyframes drop { 0%, 48% { opacity: 0; transform: scale(1); animation-timing-function: cubic-bezier(.2,.6,.4,1) } 48.1% { opacity: 1; transform: scale(1); animation-timing-function: cubic-bezier(.2,.6,.4,1) } 54% { opacity: .9; transform: scale(2.2) } 60%, 100% { opacity: 0; transform: scale(2.4) } }
+#label { animation-name: label } @keyframes label { 0%, 49% { opacity: 0; transform: translateX(-18px) } 51%, 74% { opacity: 1; transform: none } 76%, 100% { opacity: 0; transform: none } }
+@media (prefers-reduced-motion: reduce) { #roll, #come, #glow, #drop, #label, #bad, #ring, #fire { animation: none } #drop, #label, #ring, #glow { opacity: 0 } }
+</style>
+<defs>
+  <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1b2350"/><stop offset=".55" stop-color="#6b3f7d"/><stop offset="1" stop-color="#b8705f"/></linearGradient>
+  <clipPath id="all"><rect width="960" height="170" rx="14"/></clipPath>
+  <clipPath id="part"><rect id="roll" x="24" y="59" width="912" height="52" rx="26"/></clipPath>
+</defs>
+<g clip-path="url(#all)">
+  <rect width="960" height="170" fill="url(#sky)"/>
+  <circle id="drop" cx="50" cy="85" r="26" fill="#ff6b78" fill-opacity=".25" stroke="#ff6b78" stroke-width="1"/>
+  <g clip-path="url(#part)">
+    <rect x="24" y="59" width="912" height="52" rx="26" fill="#17181f"/>
+    <g transform="translate(39 74) scale(1.38)" class="tv"><path d="M5 .9 8 3.9 11 .9M4.3 4.2h7.4a2.6 2.6 0 0 1 2.6 2.6v4.8a2.6 2.6 0 0 1-2.6 2.6H4.3a2.6 2.6 0 0 1-2.6-2.6V6.8a2.6 2.6 0 0 1 2.6-2.6z"/><path d="M5 11h6" stroke="#6ea8fe" stroke-width="2"/></g>
+    <text x="100" y="91" class="on">PRs for review</text>
+    <g fill="#6ea8fe"><rect x="100" y="107" width="36" height="3"/><rect x="138" y="107" width="36" height="3"/><rect x="176" y="107" width="36" height="3" fill="#3a3c47"/></g>
+    <text x="246" y="91">Deployed</text>
+    <g id="come"><rect id="glow" x="337" y="62" width="150" height="46" rx="7" fill="#5fd08a"/><circle cx="356" cy="85" r="4" fill="#5fd08a"/><text x="370" y="91" class="on">Tests passed</text></g>
+    <g id="bad"><circle cx="516" cy="85" r="4" fill="#ff6b78"/><text x="530" y="91" class="red">Backup failed</text></g>
+    <text x="868" y="91">+2</text><path d="M898 73v24" stroke="#33353f"/>
+    <g transform="translate(913 85)" fill="none" stroke="#7f8496"><circle r="4.6" stroke-width="3.4"/><circle r="7.6" stroke-width="2.6" stroke-dasharray="3 2.97"/></g>
+  </g>
+  <g id="ring" fill="none" stroke-width="2.6" stroke-linecap="round" transform="rotate(-90 50 85)">
+    <circle cx="50" cy="85" r="22" stroke="#4a4c57" stroke-dasharray="28.6 109.6"/>
+    <circle cx="50" cy="85" r="22" stroke="#6ea8fe" stroke-dasharray="28.6 109.6" stroke-dashoffset="-34.55"/>
+    <circle cx="50" cy="85" r="22" stroke="#5fd08a" stroke-dasharray="28.6 109.6" stroke-dashoffset="-69.1"/>
+    <circle cx="50" cy="85" r="22" stroke="#4a4c57" stroke-dasharray="28.6 109.6" stroke-dashoffset="-103.65"/>
+    <circle id="fire" cx="50" cy="85" r="22" stroke="#ff6b78" stroke-dasharray="28.6 109.6" stroke-dashoffset="-103.65"/>
+  </g>
+  <g id="label"><rect x="86" y="64" width="158" height="42" rx="12" fill="#17181f"/><circle cx="104" cy="85" r="4" fill="#ff6b78"/><text x="119" y="91" class="red">Backup failed</text></g>
+</g>
+</svg>

@@ -65,6 +65,14 @@ type entry struct {
 	GoneRows  map[string]bool `json:"gone_rows,omitempty"` // keys of the rows that were dismissed
 }
 
+// RowMute hides one row of a list, also when the source drops it and adds it again.
+type RowMute struct {
+	ID    string    `json:"id"`
+	Row   string    `json:"row"`  // its key
+	Text  string    `json:"text"` // for the user
+	Until time.Time `json:"until"`
+}
+
 // Store is safe to use from several goroutines.
 type Store struct {
 	saving   sync.Mutex // taken before mu
@@ -72,6 +80,7 @@ type Store struct {
 	now      func() time.Time
 	entries  []*entry
 	mutes    map[string]time.Time // the zero time means until unmuted
+	rowMutes []RowMute
 	onChange []func()
 }
 
@@ -114,6 +123,11 @@ func (s *Store) purge(now time.Time) {
 			delete(s.mutes, id)
 		}
 	}
+	s.rowMutes = slices.DeleteFunc(s.rowMutes, func(m RowMute) bool { return !m.Until.IsZero() && !now.Before(m.Until) })
+}
+
+func (s *Store) rowMuted(id, key string) bool {
+	return slices.ContainsFunc(s.rowMutes, func(m RowMute) bool { return m.ID == id && m.Row == key })
 }
 
 func (e *entry) expires() (time.Time, bool) {
@@ -263,13 +277,18 @@ func (s *Store) State() (views []View, next time.Time) {
 		if _, muted := s.mutes[e.Topic.ID]; muted || e.Dismissed {
 			continue
 		}
-		v := View{Topic: e.Topic, New: e.isNew()}
-		v.Items = slices.DeleteFunc(slices.Clone(e.Topic.Items), func(it Item) bool { return e.GoneRows[it.key()] })
+		v := View{Topic: e.Topic, New: e.Fresh}
+		v.Items = slices.DeleteFunc(slices.Clone(e.Topic.Items), func(it Item) bool {
+			return e.GoneRows[it.key()] || s.rowMuted(e.Topic.ID, it.key())
+		})
+		if e.Topic.Items != nil && len(v.Items) == 0 {
+			continue // the rest is dismissed or muted
+		}
 		at, ok := e.stale()
 		v.Stale = ok && !now.Before(at)
 		for i, it := range v.Items {
 			if e.NewRows[it.key()] {
-				v.NewItems = append(v.NewItems, i)
+				v.NewItems, v.New = append(v.NewItems, i), true
 			}
 		}
 		views = append(views, v)
@@ -286,6 +305,9 @@ func (s *Store) State() (views []View, next time.Time) {
 	}
 	for _, until := range s.mutes {
 		consider(until, !until.IsZero())
+	}
+	for _, m := range s.rowMutes {
+		consider(m.Until, !m.Until.IsZero())
 	}
 	return views, next
 }
@@ -399,6 +421,34 @@ func (s *Store) Unmute(id string) {
 		delete(s.mutes, id)
 		return was
 	})
+}
+
+// MuteRow is Mute for one row of a list.
+func (s *Store) MuteRow(id string, it Item, until time.Time) {
+	s.change(func(time.Time) bool {
+		s.dropRowMute(id, it.key())
+		s.rowMutes = append(s.rowMutes, RowMute{id, it.key(), it.Text, until.Round(0)})
+		return true
+	})
+}
+
+// UnmuteRow takes the row's key, as in RowMute.
+func (s *Store) UnmuteRow(id, key string) {
+	s.change(func(time.Time) bool { return s.dropRowMute(id, key) })
+}
+
+func (s *Store) dropRowMute(id, key string) bool {
+	n := len(s.rowMutes)
+	s.rowMutes = slices.DeleteFunc(s.rowMutes, func(m RowMute) bool { return m.ID == id && m.Row == key })
+	return len(s.rowMutes) < n
+}
+
+// MutedRows returns the rows that are muted, in the order they were.
+func (s *Store) MutedRows() []RowMute {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.purge(s.now())
+	return append([]RowMute{}, s.rowMutes...)
 }
 
 // Muted returns the ids that are muted, in alphabetical order.

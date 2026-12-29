@@ -40,9 +40,9 @@ Built with Wails v3 (3.2.0 in the prototype), one HTML/CSS page per window.
   takes no more room than a bar without them. A thin line separates the topics.
 - On top of other windows, on every desktop, but below the Mac's Dock and menu bar, so these still slide out. It never takes focus.
 - **Nothing scrolls.** Topics sit side by side from the left, and each keeps its place while it exists. The one under the pointer is
-  highlighted.
+  highlighted, and the cursor is a pointing hand on whatever can be clicked.
 - A topic is a Nerd Font icon, if it has one, and its text. The font is built in.
-- Chyron's own icon, a small TV, is at the left end, and a gear that opens the settings at the right end.
+- Chyron's own icon, a small TV, is at the left end and opens the repository on GitHub, and a gear that opens the settings at the right end.
 - Urgent topics come first, with red text.
 - **When they don't all fit**, some collapse into "+N" at the right end, which opens as a list. Seen topics collapse before new ones,
   oldest first; urgent ones last. If a new topic is in there, "+N" is marked as new.
@@ -75,18 +75,19 @@ Colour says what kind of news it is (`level`); **brightness and a dot say whethe
 
 On a topic:
 
-- **Dismiss** (**Dismiss list** for a list, which goes with all its rows; on a row of an open list also **Dismiss**, for that row), **Mute for 1 hour / until tomorrow / until I unmute**
+- **Dismiss** (**Dismiss list** for a list, which goes with all its rows; on a row of an open list also **Dismiss** and **Mute**, for that row), **Mute for 1 hour / until tomorrow / until I unmute**
 
 Always:
 
-- **Mark all as seen**, **Hide bar** (with its shortcut), **Muted topics ▸** (click one to unmute), **Quit**
+- **Mark all as seen**, **Hide bar** (with its shortcut), **Muted ▸** (click a topic or a row to unmute it), **Quit**
 
 It is the system's own menu, so it looks native on each (call). The settings are not in it: the gear on the bar opens them, and so does
 opening Chyron again.
 
 ## Settings window
 
-A normal window with the system's decoration. Changes apply at once, with no Save button (call).
+A normal window with a sidebar: General, Colours, Shortcuts, Connection and Advanced. On a Mac the sidebar reaches up behind the window's
+buttons; Windows keeps its title bar, with Chyron's icon. Changes apply at once, with no Save button (call).
 
 | Setting | Default |
 |---|---|
@@ -95,10 +96,15 @@ A normal window with the system's decoration. Changes apply at once, with no Sav
 | Height, text size | 32, 13.5 |
 | Show over full-screen apps | on for Mac, off for Windows, where they are mostly games (call) |
 | Shortcut to hide or show | ⌃⌥⇧T / Ctrl+Alt+Shift+T |
+| Shortcuts to open the settings, and to mark all as seen | none |
 | Start at login | off |
+| Colour of each level | Chyron's own |
 | Port | 7788 |
 | **Who can post** | only this computer / also other machines, with the token |
-| Token | shown only when the network is on: Copy, and Replace |
+| Token | shown only when the network is on, its end only: Copy, and Replace |
+
+It can also copy an example request, send a test topic, unmute topics and rows, and open the settings folder and the log. It looks for an
+update only when asked, and installs it the way `chyron update` does.
 
 Settings are a readable JSON file in the user's config folder (`chyron/settings.json`). A broken file is kept aside, and the
 defaults are used (call). `-addr` and the other command-line flags override it for one run.
@@ -126,6 +132,7 @@ defaults are used (call). `-addr` and the other command-line flags override it f
   a row is added, without the dismissed ones, or with every row when only its level gets worse. A single row can be
   dismissed from its right-click menu: it stays away until the source drops it and adds it again, and the last one takes the list with it.
   The headline is the source's, so it may count rows that were dismissed. A mute is by topic id, and new content does not lift it.
+  A row can be muted too, by its link or text: unlike a dismissed one, it also stays away when the source adds it again.
 - Topics, dismissals, mutes and what has been seen survive a restart. Time spent closed counts towards `ttl`.
 - **Limits** (call): 1 MB a request, 200 topics, 200 items each.
 

@@ -11,6 +11,7 @@ import (
 type saved struct {
 	Entries []*entry             `json:"entries"`
 	Mutes   map[string]time.Time `json:"mutes"`
+	Rows    []RowMute            `json:"row_mutes,omitempty"`
 }
 
 // Load returns the saved topics, or an empty store with an error if the file is broken.
@@ -24,6 +25,7 @@ func Load(path string, now func() time.Time) (*Store, error) {
 	if from.Mutes != nil {
 		s.mutes = from.Mutes
 	}
+	s.rowMutes = from.Rows
 	return s, nil
 }
 
@@ -31,7 +33,7 @@ func (s *Store) Save(path string) error {
 	s.saving.Lock() // so an older state can't overwrite a newer one
 	defer s.saving.Unlock()
 	s.mu.Lock() // not while writing: the bar would wait for the disk
-	data, err := files.JSON(saved{s.entries, s.mutes})
+	data, err := files.JSON(saved{s.entries, s.mutes, s.rowMutes})
 	s.mu.Unlock()
 	if err != nil {
 		return err

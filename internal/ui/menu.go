@@ -19,18 +19,23 @@ func (a *app) openMenu(window *application.WebviewWindow, id string, row *bar.Ro
 		if v.ID != id {
 			continue
 		}
-		label := "Dismiss"
+		both := func(what string, dismiss func(), mute func(until time.Time)) {
+			item(menu.Menu, "Dismiss"+what, dismiss)
+			sub := menu.AddSubmenu("Mute" + what)
+			item(sub, "For 1 hour", func() { mute(time.Now().Add(time.Hour)) })
+			item(sub, "Until tomorrow", func() { mute(bar.Tomorrow(time.Now())) })
+			item(sub, "Until I unmute", func() { mute(time.Time{}) })
+		}
+		what := ""
 		if v.Items != nil {
-			label = "Dismiss list"
+			what = " list"
 			if row != nil {
-				item(menu.Menu, "Dismiss", func() { a.run(func() { a.bar.DismissRow(*row) }) })
+				both("", func() { a.run(func() { a.bar.DismissRow(*row) }) },
+					func(until time.Time) { a.run(func() { a.bar.MuteRow(*row, until) }) })
+				menu.AddSeparator()
 			}
 		}
-		item(menu.Menu, label, func() { a.Store.Dismiss(id) })
-		mute := menu.AddSubmenu("Mute")
-		item(mute, "For 1 hour", func() { a.Store.Mute(id, time.Now().Add(time.Hour)) })
-		item(mute, "Until tomorrow", func() { a.Store.Mute(id, bar.Tomorrow(time.Now())) })
-		item(mute, "Until I unmute", func() { a.Store.Mute(id, time.Time{}) })
+		both(what, func() { a.Store.Dismiss(id) }, func(until time.Time) { a.Store.Mute(id, until) })
 		menu.AddSeparator()
 	}
 	item(menu.Menu, "Mark all as seen", a.Store.SeenAll)
@@ -39,8 +44,11 @@ func (a *app) openMenu(window *application.WebviewWindow, id string, row *bar.Ro
 	} else {
 		item(menu.Menu, "Hide bar (open Chyron again to show it)", a.toggle)
 	}
-	if muted := a.Store.Muted(); len(muted) > 0 {
-		sub := menu.AddSubmenu("Muted topics")
+	if muted, rows := a.Store.Muted(), a.Store.MutedRows(); len(muted)+len(rows) > 0 {
+		sub := menu.AddSubmenu("Muted")
+		for _, m := range rows {
+			item(sub, "Unmute “"+m.Text+"” in "+m.ID, func() { a.Store.UnmuteRow(m.ID, m.Row) })
+		}
 		for _, id := range muted {
 			item(sub, "Unmute "+id, func() { a.Store.Unmute(id) })
 		}
@@ -66,9 +74,9 @@ func (a *app) openSettings() {
 		return
 	}
 	w := a.wails.Window.NewWithOptions(application.WebviewWindowOptions{
-		Name: "settings", Title: "Chyron Settings", URL: "/settings.html", Width: 520, Height: 640,
-		DisableResize: true, DefaultContextMenuDisabled: true, BackgroundColour: application.NewRGB(0x17, 0x18, 0x1f),
-		Mac: application.MacWindow{Appearance: application.NSAppearanceNameDarkAqua},
+		Name: "settings", Title: "Chyron Settings", URL: "/settings.html", Width: 700, Height: 500,
+		DisableResize: true, DefaultContextMenuDisabled: true, BackgroundColour: application.NewRGB(0x1b, 0x1c, 0x24),
+		Mac: application.MacWindow{Appearance: application.NSAppearanceNameDarkAqua, TitleBar: application.MacTitleBarHidden},
 	})
 	a.settings.Store(w)
 	w.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) { a.settings.CompareAndSwap(w, nil) })

@@ -3,6 +3,7 @@ package settings
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"sync"
 	"sync/atomic"
 )
@@ -10,7 +11,7 @@ import (
 // System is what a changed setting has to reach. Show gets everything that only concerns the windows.
 type System struct {
 	Listen   func(port int, network bool) error
-	Shortcut func(old, new string) error
+	Shortcut func(a Action, old, new string) error
 	Login    func(on bool) error
 	Show     func(Settings)
 }
@@ -56,7 +57,7 @@ func (l *Live) Edit(f func(*Settings) error) error {
 		}
 		err := do()
 		if err != nil {
-			for _, f := range undo {
+			for _, f := range slices.Backward(undo) {
 				f()
 			}
 			return err
@@ -69,10 +70,15 @@ func (l *Live) Edit(f func(*Settings) error) error {
 		func() { l.sys.Listen(old.Port, old.Network) }); err != nil {
 		return err
 	}
-	if err := try(s.Shortcut != old.Shortcut,
-		func() error { return l.sys.Shortcut(old.Shortcut, s.Shortcut) },
-		func() { l.sys.Shortcut(s.Shortcut, old.Shortcut) }); err != nil {
-		return err
+	for _, clearing := range []bool{true, false} { // first those that go, because another action may want the keys
+		for _, a := range Actions {
+			was, is := *old.Keys(a), *s.Keys(a)
+			if err := try(is != was && (is == "") == clearing,
+				func() error { return l.sys.Shortcut(a, was, is) },
+				func() { l.sys.Shortcut(a, is, was) }); err != nil {
+				return err
+			}
+		}
 	}
 	if err := try(s.StartAtLogin != old.StartAtLogin,
 		func() error { return l.sys.Login(s.StartAtLogin) },
@@ -99,12 +105,12 @@ func merge(stored, old, new Settings) Settings {
 	return stored
 }
 
-// NoShortcut says that the system refused the shortcut at the start. The stored one is kept, for the next start.
-func (l *Live) NoShortcut() {
+// NoShortcut says that the system refused a shortcut at the start. The stored one is kept, for the next start.
+func (l *Live) NoShortcut(a Action) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	s := l.Get()
-	s.Shortcut = ""
+	*s.Keys(a) = ""
 	l.used.Store(&s)
 }
 

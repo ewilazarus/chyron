@@ -65,7 +65,7 @@ curl -fsSL https://raw.githubusercontent.com/ewilazarus/chyron/main/install.sh |
 irm https://raw.githubusercontent.com/ewilazarus/chyron/main/install.ps1 | iex
 ```
 
-To update, run `chyron update`. Version 0.1.0 doesn't have that yet: run the same line again instead.
+To update, run `chyron update`, or use Settings → Advanced. Version 0.1.0 doesn't have that yet: run the same line again instead.
 
 ---
 
@@ -91,9 +91,10 @@ Posting to the same name replaces what was there. `chyron list` shows what is on
 ## Using the bar
 
 - **Click** a topic to open it, or to open its list. What doesn't fit is behind **+N** at the right end.
-- **Right-click** to dismiss or mute a topic, dismiss a single row of a list, or hide the bar.
-- **The gear** at the right end opens the settings.
-- **⌃⌥⇧T** (Ctrl+Alt+Shift+T) hides and shows the bar.
+- **Right-click** to dismiss or mute a topic or a single row of a list, or to hide the bar.
+- **The gear** at the right end opens the settings, where you can also change the colours and unmute things. The icon at the left end opens
+  this page.
+- **⌃⌥⇧T** (Ctrl+Alt+Shift+T) hides and shows the bar. Settings → Shortcuts changes it, and has more.
 
 Opening Chyron again always brings up its settings.
 
@@ -151,7 +152,8 @@ and don't see them in the list of topics.
 <summary><i>Post from other machines</i></summary>
 <br/>
 
-By default only this computer can post. Settings → *Accept from* opens it to the network, and shows the token that others must send:
+By default only this computer can post. Settings → Connection → *Accept from other machines* opens it to the network, and gives you the token that
+others must send:
 
 ```sh
 curl -X PUT http://my-mac:7788/topics/lab -H "Authorization: Bearer $TOKEN" -d '{"text": "Lab says hi"}'

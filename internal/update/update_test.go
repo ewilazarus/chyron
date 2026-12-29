@@ -65,13 +65,18 @@ func TestInstallRunsTheScript(t *testing.T) {
 		script, failing = "& {\n  Write-Host \"$env:CHYRON_VERSION $env:CHYRON_UPDATER\"\n}\n", "& {\n  $ErrorActionPreference = 'Stop'\n  throw 'no'\n}\n"
 	}
 	var out bytes.Buffer
-	if err := install([]byte(script), "v1.2.3", &out, &out); err != nil {
+	if err := install([]byte(script), "v1.2.3", false, &out, &out); err != nil {
 		t.Fatal(err, out.String())
 	}
 	if want := fmt.Sprintf("v1.2.3 %d", os.Getpid()); strings.TrimSpace(out.String()) != want {
 		t.Errorf("got %q, want %q", out.String(), want)
 	}
-	if err := install([]byte(failing), "v1.2.3", &out, &out); err == nil {
+	t.Setenv("CHYRON_UPDATER", "1")
+	out.Reset()
+	if err := install([]byte(script), "v1.2.3", true, &out, &out); err != nil || strings.TrimSpace(out.String()) != "v1.2.3" {
+		t.Errorf("from the app: got %q, %v", out.String(), err)
+	}
+	if err := install([]byte(failing), "v1.2.3", false, &out, &out); err == nil {
 		t.Error("a failing installer must be an error")
 	}
 }

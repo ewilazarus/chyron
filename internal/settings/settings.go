@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"regexp"
 	"runtime"
+	"strings"
 
 	"github.com/ewilazarus/chyron/internal/files"
 )
@@ -18,10 +20,45 @@ type Settings struct {
 	Height         int     `json:"height"`
 	TextSize       float64 `json:"text_size"`
 	OverFullScreen bool    `json:"over_full_screen"`
-	Shortcut       string  `json:"shortcut"`
+	Shortcut       string  `json:"shortcut"` // hides or shows the bar
+	ShortcutOpen   string  `json:"shortcut_settings"`
+	ShortcutSeen   string  `json:"shortcut_seen"`
 	StartAtLogin   bool    `json:"start_at_login"`
 	Port           int     `json:"port"`
 	Network        bool    `json:"network"` // other machines may post, with the token
+	Colours        Colours `json:"colours"`
+}
+
+// Colours replace those of the levels, written as #rrggbb. Empty means Chyron's own.
+type Colours struct {
+	Info   string `json:"info"`
+	Good   string `json:"good"`
+	Warn   string `json:"warn"`
+	Urgent string `json:"urgent"`
+}
+
+var colour = regexp.MustCompile(`^(#[0-9a-fA-F]{6})?$`)
+
+// Action is something a shortcut can do, by the name of its setting.
+type Action string
+
+const (
+	HideOrShow   Action = "shortcut"
+	OpenSettings Action = "shortcut_settings"
+	MarkSeen     Action = "shortcut_seen"
+)
+
+var Actions = []Action{HideOrShow, OpenSettings, MarkSeen}
+
+// Keys is the shortcut of an action; empty if it has none.
+func (s *Settings) Keys(a Action) *string {
+	switch a {
+	case OpenSettings:
+		return &s.ShortcutOpen
+	case MarkSeen:
+		return &s.ShortcutSeen
+	}
+	return &s.Shortcut
 }
 
 func Default() Settings {
@@ -103,6 +140,18 @@ func (s *Settings) problem() (err error, reset func()) {
 		return fmt.Errorf("text size must be from 9 to %.0f at this height", float64(s.Height)*0.7), func() { s.TextSize = d.TextSize }
 	case s.Port < 1024 || s.Port > 65535:
 		return errors.New("port must be from 1024 to 65535"), func() { s.Port = d.Port }
+	}
+	for _, c := range []*string{&s.Colours.Info, &s.Colours.Good, &s.Colours.Warn, &s.Colours.Urgent} {
+		if !colour.MatchString(*c) {
+			return fmt.Errorf("%q is not a colour such as #6ea8fe", *c), func() { *c = "" }
+		}
+	}
+	for i, a := range Actions {
+		for _, b := range Actions[:i] {
+			if k := s.Keys(a); *k != "" && strings.EqualFold(*k, *s.Keys(b)) {
+				return errors.New("two actions can't have the same shortcut"), func() { *k = "" }
+			}
+		}
 	}
 	return nil, nil
 }

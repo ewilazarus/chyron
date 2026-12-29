@@ -6,6 +6,8 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(-
   font: 500 var(--size)/1.35 -apple-system, "Segoe UI Variable", "Segoe UI", sans-serif; user-select: none; -webkit-user-select: none; }
 .info { --c: var(--info); } .good { --c: var(--good); } .warn { --c: var(--warn); } .urgent { --c: var(--urgent); }
 /* A topic on the bar, or a row of a list: bright while it is new, grey once it was seen. */
+/* A Mac needs more than this: see cursor in native_darwin.go. */
+.item, #home, #gear { cursor: pointer; }
 .item { position: relative; display: flex; align-items: center; color: var(--seen); }
 .item.new { color: var(--text); }
 .item.urgent { color: color-mix(in srgb, var(--c) 72%, #fff); }
@@ -14,7 +16,7 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(-
 .item.warn:not(.new) > .icon { color: var(--c); }
 .item.urgent > .icon { color: inherit; }
 #logo { flex: none; fill: none; stroke: #c9cddb; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-#logo .line { stroke: var(--info); stroke-width: 2; }
+#logo .line { stroke: #6ea8fe; stroke-width: 2; }
 /* The dot says "new", and its colour says how bad it is. It keeps its place when a click makes the topic seen. */
 .dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--c); box-shadow: 0 0 6px color-mix(in srgb, var(--c) 60%, transparent); }
 .item:not(.new) > .dot { visibility: hidden; }

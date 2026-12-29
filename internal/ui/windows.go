@@ -3,6 +3,7 @@ package ui
 import (
 	"encoding/json"
 	"log"
+	"sync/atomic"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -13,6 +14,8 @@ import (
 type windows struct {
 	bar, list *application.WebviewWindow
 	run       func(id, command string)
+
+	barHand, listHand atomic.Bool // the pointer is on something to click
 }
 
 func call(w *application.WebviewWindow, f string, args ...any) {
@@ -41,10 +44,18 @@ func place(w *application.WebviewWindow, r bar.Rect) {
 func (w *windows) ShowBar(r bar.Rect)  { place(w.bar, r) }
 func (w *windows) HideBar()            { w.bar.Hide() }
 func (w *windows) DrawBar(f bar.Frame) { call(w.bar, "render", f) }
-func (w *windows) HideList()           { w.list.Hide() }
+func (w *windows) HideList()           { w.PointList(-1, -1); w.list.Hide() }
 func (w *windows) MarkOpen(id string)  { call(w.bar, "markOpen", id) }
-func (w *windows) PointBar(x, y int)   { call(w.bar, "pointer", x, y) }
-func (w *windows) PointList(x, y int)  { call(w.list, "pointer", x, y) }
+func (w *windows) PointBar(x, y int)   { call(w.bar, "pointer", x, y); w.keepHand(x) }
+func (w *windows) PointList(x, y int)  { call(w.list, "pointer", x, y); w.keepHand(x) }
+
+// keepHand sets the hand again as the pointer moves, because the app in front may have set its own cursor.
+func (w *windows) keepHand(x int) {
+	if x >= 0 && (w.barHand.Load() || w.listHand.Load()) {
+		cursor(true)
+	}
+}
+
 func (w *windows) ShowList(r bar.Rect, rows []bar.Row, opened bool) {
 	call(w.list, "render", rows, opened)
 	place(w.list, r)

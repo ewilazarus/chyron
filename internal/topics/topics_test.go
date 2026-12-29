@@ -2,6 +2,7 @@ package topics
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -440,4 +441,34 @@ func TestDismissingTheLastRowDismissesTheList(t *testing.T) {
 	want(t, "after a repeat", ids(s), "")
 	put(t, s, prs("", "a", "b", "c"))
 	want(t, "after a new row", shown(t, s), "c")
+}
+
+func TestMutingARow(t *testing.T) {
+	s, c := newStore()
+	put(t, s, prs("", "a", "b"))
+	s.MuteRow("prs", rows("a")[0], time.Time{})
+	s.MuteRow("prs", rows("b")[0], c.t.Add(time.Hour))
+	want(t, "with every row muted", ids(s), "")
+	put(t, s, prs("", "c"))
+	put(t, s, prs("", "a", "b", "c"))
+	want(t, "rows that went and came back", shown(t, s), "c")
+	s.SeenRow("prs", rows("c")[0])
+	want(t, "new, from muted rows only", view(t, s, "prs").New, false)
+	_, next := s.State()
+	want(t, "next change", next, c.t.Add(time.Hour))
+
+	path := filepath.Join(t.TempDir(), "topics.json")
+	if err := s.Save(path); err != nil {
+		t.Fatal(err)
+	}
+	c.forward(time.Hour)
+	s, err := Load(path, c.now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want(t, "an hour later, after a restart", shown(t, s), "b c")
+	muted := s.MutedRows()
+	want(t, "muted", len(muted), 1)
+	s.UnmuteRow(muted[0].ID, muted[0].Row)
+	want(t, "unmuted", shown(t, s), "a b c")
 }

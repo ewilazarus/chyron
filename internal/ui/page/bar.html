@@ -1,12 +1,15 @@
 <!doctype html><meta charset="utf-8"><title>Chyron</title><link rel="stylesheet" href="style.css">
 <style>
 body { display: flex; align-items: center; border-radius: var(--radius); box-shadow: inset 0 0 0 1px #ffffff17; }
-#logo { width: calc(var(--size) * 1.2); margin: 0 .3em 0 max(9px, var(--radius) - 2px); }
-#gear { position: relative; flex: none; display: grid; place-items: center; height: calc(100% - 6px); width: 2.2em; margin: 0 max(3px, var(--radius) - 9px) 0 3px;
-  border-radius: max(4px, var(--radius) - 3px); color: var(--seen); font: calc(var(--size) * 1.08)/1 Symbols; }
-#gear::before { content: ""; position: absolute; left: -3px; top: 25%; bottom: 25%; width: 1px; background: #ffffff1c; }
+/* The icon and the gear are a pair, one at each end. */
+#home, #gear { position: relative; flex: none; display: grid; place-items: center; width: 2.2em; height: calc(100% - 6px); border-radius: max(4px, var(--radius) - 3px);
+  color: var(--seen); font: calc(var(--size) * 1.08)/1 Symbols; }
+#home { margin: 0 3px 0 max(3px, var(--radius) - 9px); }
+#gear { margin: 0 max(3px, var(--radius) - 9px) 0 3px; }
+#home::after { content: ""; position: absolute; inset: -3px 0 -3px -20px; }
 #gear::after { content: ""; position: absolute; inset: -3px -20px -3px 0; }
-#gear.hot { color: var(--text); background: #ffffff14; }
+#gear::before { content: ""; position: absolute; left: -3px; top: 25%; bottom: 25%; width: 1px; background: #ffffff1c; }
+#logo { width: calc(var(--size) * 1.2); stroke: currentColor; }
 #bar { flex: 1; min-width: 0; }
 #bar, #ruler { display: flex; align-items: center; gap: 5px; height: 100%; padding: 0 5px; }
 #ruler { position: absolute; visibility: hidden; top: 0; left: 0; }
@@ -25,7 +28,7 @@ body { display: flex; align-items: center; border-radius: var(--radius); box-sha
 @keyframes arrive { from { background-color: color-mix(in srgb, var(--c) 40%, transparent); } }
 .arrived { animation: arrive 1s ease-out; }
 </style>
-<svg id="logo" viewBox="0 0 16 16"><path d="M5 .9 8 3.9 11 .9M4.3 4.2h7.4a2.6 2.6 0 0 1 2.6 2.6v4.8a2.6 2.6 0 0 1-2.6 2.6H4.3a2.6 2.6 0 0 1-2.6-2.6V6.8a2.6 2.6 0 0 1 2.6-2.6z"/><path class="line" d="M5 11h6"/></svg><div id="bar"></div><div id="gear"></div><div id="ruler"></div>
+<div id="home"><svg id="logo" viewBox="0 0 16 16"><path d="M5 .9 8 3.9 11 .9M4.3 4.2h7.4a2.6 2.6 0 0 1 2.6 2.6v4.8a2.6 2.6 0 0 1-2.6 2.6H4.3a2.6 2.6 0 0 1-2.6-2.6V6.8a2.6 2.6 0 0 1 2.6-2.6z"/><path class="line" d="M5 11h6"/></svg></div><div id="bar"></div><div id="gear"></div><div id="ruler"></div>
 <script type="module" src="/wails/runtime.js"></script>
 <script src="common.js"></script>
 <script>
@@ -66,6 +69,7 @@ function markOpen(id) {
 const topicAt = event => event.target.closest?.('#bar .item');
 addEventListener('click', async event => {
   if (event.target.closest?.('#gear')) return ask('settings/open');
+  if (event.target.closest?.('#home')) return ask('repository/open');
   const e = topicAt(event);
   if (!e) return;
   const isNew = await ask('click', { id: e.topic.id, url: e.topic.url ?? '', x: Math.round(e.getBoundingClientRect().left) });

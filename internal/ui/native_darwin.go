@@ -4,6 +4,7 @@ package ui
 #cgo LDFLAGS: -framework CoreGraphics -framework AppKit
 #cgo CFLAGS: -x objective-c
 #import <AppKit/AppKit.h>
+#import <dlfcn.h>
 #import <objc/runtime.h>
 
 static void pointerAt(double *x, double *y) {
@@ -19,6 +20,20 @@ static void patch(NSView *view) {
 	if ([view isKindOfClass:NSClassFromString(@"WKWebView")])
 		class_replaceMethod([view class], @selector(acceptsFirstMouse:), (IMP)yes, "c@:@");
 	for (NSView *child in view.subviews) patch(child);
+}
+
+// macOS ignores the cursor of an app that isn't in front, as this one never is, unless it sets a property that Apple
+// doesn't document. If that ever goes away, the arrow just stays.
+static void cursor(bool hand) {
+	dispatch_async(dispatch_get_main_queue(), ^{
+		static dispatch_once_t once;
+		dispatch_once(&once, ^{
+			int (*connection)(void) = dlsym(RTLD_DEFAULT, "CGSMainConnectionID");
+			int (*set)(int, int, CFStringRef, CFTypeRef) = dlsym(RTLD_DEFAULT, "CGSSetConnectionProperty");
+			if (connection && set) set(connection(), connection(), CFSTR("SetsCursorInBackground"), kCFBooleanTrue);
+		});
+		[(hand ? NSCursor.pointingHandCursor : NSCursor.arrowCursor) set];
+	});
 }
 
 static void prepare(void *window, bool overFullScreen, double radius) {
@@ -55,6 +70,9 @@ func pointer() (int, int) {
 	C.pointerAt(&x, &y)
 	return int(x), int(y)
 }
+
+// cursor shows a pointing hand, or the arrow again.
+func cursor(hand bool) { C.cursor(C.bool(hand)) }
 
 // radii says how round the bar and a list are.
 func radii(height int) (bar, list int) { return height / 2, 12 }

@@ -2,6 +2,8 @@
 package ui
 
 import (
+	"cmp"
+	_ "embed"
 	"log"
 	"runtime"
 	"strings"
@@ -23,7 +25,8 @@ const ShortcutTopic = "chyron/shortcut"
 // Config is what the app gets from main.
 type Config struct {
 	Store        *topics.Store
-	Path         string // of the settings file
+	Path         string // of the settings file; the log is beside it
+	Version      string // empty if this isn't a release
 	Stored, Used settings.Settings
 	Listen       func(port int, network bool) error
 	Listening    func() bool
@@ -32,6 +35,9 @@ type Config struct {
 	Show         <-chan struct{} // the app was started again
 	Stopped      func()          // called when the app is about to end
 }
+
+//go:embed icon.png
+var icon []byte // for the title bar on Windows
 
 type app struct {
 	Config
@@ -47,6 +53,7 @@ type app struct {
 	barReady  atomic.Bool // the pages can be drawn on
 	listReady atomic.Bool
 	running   atomic.Bool
+	updating  atomic.Bool
 	settings  atomic.Pointer[application.WebviewWindow]
 }
 
@@ -55,6 +62,7 @@ func Run(c Config) error {
 	a := &app{Config: c, before: front(), do: make(chan func()), wake: make(chan struct{}, 1)}
 	a.wails = application.New(application.Options{
 		Name:       "Chyron",
+		Icon:       icon,
 		OnShutdown: c.Stopped,
 		Assets:     application.AssetOptions{Handler: a.pages(), DisableLogging: true},
 		Mac:        application.MacOptions{ActivationPolicy: application.ActivationPolicyAccessory},
@@ -116,9 +124,16 @@ func (a *app) loop() {
 		a.win.giveBack(a.before) // on Windows, a new web view takes the keyboard
 	}
 	s := a.live.Get()
-	if err := a.shortcut("", s.Shortcut); err != nil {
-		a.live.NoShortcut()
-		a.Store.Put(topics.Topic{ID: ShortcutTopic, Level: "warn", TTL: topics.MaxTTL, Text: "Shortcut " + pretty(s.Shortcut) + " is taken or not possible. See Settings"})
+	refused := []string{}
+	for _, action := range settings.Actions {
+		if keys := *s.Keys(action); a.shortcut(action, "", keys) != nil {
+			a.live.NoShortcut(action)
+			refused = append(refused, pretty(keys))
+		}
+	}
+	if len(refused) > 0 {
+		a.Store.Put(topics.Topic{ID: ShortcutTopic, Level: "warn", TTL: topics.MaxTTL,
+			Text: "Shortcut " + strings.Join(refused, ", ") + " is taken or not possible. See Settings"})
 	}
 	a.running.Store(true)
 	a.show(s)
@@ -173,7 +188,7 @@ func (a *app) show(s settings.Settings) {
 	l := bar.Look{Top: s.Edge == "top", Height: s.Height, TextSize: s.TextSize}
 	barRadius, listRadius := radii(l.Height - bar.Gap)
 	style := func(radius int) any {
-		return map[string]any{"size": l.TextSize, "row": bar.RowHeight(l), "radius": radius}
+		return map[string]any{"size": l.TextSize, "row": bar.RowHeight(l), "radius": radius, "colours": s.Colours}
 	}
 	call(a.win.bar, "look", style(barRadius))
 	call(a.win.list, "look", style(listRadius))
@@ -191,9 +206,12 @@ func (a *app) reveal() {
 func (a *app) toggle() { a.run(a.bar.Toggle) }
 
 // shortcut puts the new one in place before it lets go of the old one.
-func (a *app) shortcut(old, new string) error {
+func (a *app) shortcut(action settings.Action, old, new string) error {
+	do := map[settings.Action]func(){
+		settings.HideOrShow: a.toggle, settings.OpenSettings: func() { go a.openSettings() }, settings.MarkSeen: a.Store.SeenAll,
+	}[action]
 	if new != "" {
-		if err := a.wails.GlobalShortcut.Register(new, a.toggle); err != nil {
+		if err := a.wails.GlobalShortcut.Register(new, do); err != nil {
 			log.Println("shortcut:", err)
 			return &shortcutError{new}
 		}
@@ -222,12 +240,24 @@ func (a *app) login(on bool) error {
 
 // pretty writes a shortcut the way the system does.
 func pretty(shortcut string) string {
+	if runtime.GOOS == "darwin" {
+		return strings.Join(keycaps(shortcut), "")
+	}
+	return strings.Join(keycaps(shortcut), "+")
+}
+
+// keycaps is what is written on the keys of a shortcut.
+func keycaps(shortcut string) []string {
 	keys := strings.Split(shortcut, "+")
 	last := len(keys) - 1
 	_, first := utf8.DecodeRuneInString(keys[last]) // 0 if there is no key, as in "Ctrl+"
 	keys[last] = strings.ToUpper(keys[last][:first]) + keys[last][first:]
-	if runtime.GOOS != "darwin" {
-		return strings.NewReplacer("OptionOrAlt", "Alt", "Super", "Win").Replace(strings.Join(keys, "+"))
+	names := map[string]string{"OptionOrAlt": "Alt", "Super": "Win"}
+	if runtime.GOOS == "darwin" {
+		names = map[string]string{"Ctrl": "⌃", "OptionOrAlt": "⌥", "Shift": "⇧", "Cmd": "⌘"}
 	}
-	return strings.NewReplacer("Ctrl", "⌃", "OptionOrAlt", "⌥", "Shift", "⇧", "Cmd", "⌘").Replace(strings.Join(keys[:last], "")) + keys[last]
+	for i, k := range keys[:last] {
+		keys[i] = cmp.Or(names[k], k)
+	}
+	return keys
 }

@@ -376,6 +376,16 @@ func (b *Bar) ClickRow(r Row) {
 // DismissRow takes one row off a list, which stays open for the next one.
 func (b *Bar) DismissRow(r Row) {
 	b.store.DismissRow(r.ID, topics.Item{Text: r.Text, URL: r.URL})
+	b.rowGone(r)
+}
+
+// MuteRow is DismissRow, but the row stays away until the given time; the zero time means until it is unmuted.
+func (b *Bar) MuteRow(r Row, until time.Time) {
+	b.store.MuteRow(r.ID, topics.Item{Text: r.Text, URL: r.URL}, until)
+	b.rowGone(r)
+}
+
+func (b *Bar) rowGone(r Row) {
 	if !b.visible || b.open != "" && b.open != r.ID {
 		return
 	}

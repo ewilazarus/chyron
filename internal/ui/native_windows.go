@@ -59,6 +59,9 @@ func raise(w *application.WebviewWindow) {
 	})
 }
 
+// cursor is for systems where the pages can't change the cursor themselves.
+func cursor(hand bool) {}
+
 // radii says how round the bar and a list are. Windows allows only this.
 func radii(int) (bar, list int) { return 8, 8 }
 

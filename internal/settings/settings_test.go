@@ -125,3 +125,12 @@ func TestOneBadValueDoesNotResetTheOthers(t *testing.T) {
 		})
 	}
 }
+
+func TestABadColourGetsItsDefault(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	os.WriteFile(path, []byte(`{"colours":{"info":"red;}","warn":"#FFaa00"}}`), 0o600)
+	s, err := Load(path)
+	if err == nil || s.Colours != (Colours{Warn: "#FFaa00"}) {
+		t.Errorf("got %+v, %v", s.Colours, err)
+	}
+}

@@ -18,12 +18,15 @@ function look(s) {
   document.documentElement.style.setProperty('--size', s.size + 'px');
   document.documentElement.style.setProperty('--row', s.row + 'px');
   document.documentElement.style.setProperty('--radius', s.radius + 'px');
+  for (const [name, value] of Object.entries(s.colours)) document.documentElement.style.setProperty('--' + name, value); // empty removes it
 }
 // Go sends the pointer, because hovering doesn't reach a window without focus. x is -1 when it left.
-let hot = null, px = -1, py = -1;
+let hot = null, hand = false, px = -1, py = -1;
 function pointer(x, y) {
   [px, py] = [x, y];
-  const hit = x >= 0 ? document.elementFromPoint(x, y)?.closest('.item, #gear') ?? null : null;
+  const at = x >= 0 ? document.elementFromPoint(x, y) : null, hit = at?.closest('.item') ?? null;
+  const click = !!at?.closest('.item, #gear, #home');
+  if (click !== hand) ask('hand', { page: document.getElementById('bar') ? 'bar' : 'list', on: (hand = click) ? 1 : '' });
   if (hit === hot) return;
   hot?.classList.remove('hot');
   hit?.classList.add('hot');

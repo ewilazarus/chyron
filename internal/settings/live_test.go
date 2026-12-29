@@ -10,7 +10,8 @@ import (
 type system struct {
 	port     int
 	network  bool
-	shortcut string
+	shortcut string // of HideOrShow
+	keys     map[string]Action
 	login    bool
 	shown    Settings
 	refuse   string
@@ -25,7 +26,7 @@ func (s *system) refused(what string) error {
 
 func live(t *testing.T, stored, used Settings) (*Live, *system, string) {
 	path := filepath.Join(t.TempDir(), "settings.json")
-	sys := &system{port: used.Port, shortcut: used.Shortcut}
+	sys := &system{port: used.Port, shortcut: used.Shortcut, keys: map[string]Action{used.Shortcut: HideOrShow}}
 	return NewLive(path, stored, used, System{
 		Listen: func(port int, network bool) error {
 			if err := sys.refused("port"); err != nil {
@@ -34,11 +35,20 @@ func live(t *testing.T, stored, used Settings) (*Live, *system, string) {
 			sys.port, sys.network = port, network
 			return nil
 		},
-		Shortcut: func(old, new string) error {
+		Shortcut: func(a Action, old, new string) error {
 			if err := sys.refused("shortcut"); err != nil {
 				return err
 			}
-			sys.shortcut = new
+			if _, taken := sys.keys[new]; taken && new != "" {
+				return errors.New("taken")
+			}
+			delete(sys.keys, old)
+			if new != "" {
+				sys.keys[new] = a
+			}
+			if a == HideOrShow {
+				sys.shortcut = new
+			}
 			return nil
 		},
 		Login: func(on bool) error {
@@ -143,7 +153,8 @@ func TestShowCanReadTheNewSettings(t *testing.T) {
 func TestARefusedShortcutCanBeTriedAgain(t *testing.T) {
 	l, sys, path := live(t, Default(), Default())
 	sys.shortcut = ""
-	l.NoShortcut()
+	l.NoShortcut(HideOrShow)
+	delete(sys.keys, Default().Shortcut)
 	if got := l.Get().Shortcut; got != "" {
 		t.Errorf("in use: %q", got)
 	}
@@ -188,5 +199,21 @@ func TestTheSamePortCanBeTriedAgain(t *testing.T) {
 	sys.refuse = "port"
 	if l.Retry() == nil {
 		t.Error("no error")
+	}
+}
+
+func TestShortcutsOfSeveralActions(t *testing.T) {
+	l, sys, _ := live(t, Default(), Default())
+	set := func(hide, open, seen string) error {
+		return l.Edit(func(s *Settings) error { s.Shortcut, s.ShortcutOpen, s.ShortcutSeen = hide, open, seen; return nil })
+	}
+	if err := set("Ctrl+a", "Ctrl+b", ""); err != nil || sys.keys["Ctrl+a"] != HideOrShow || sys.keys["Ctrl+b"] != OpenSettings {
+		t.Errorf("%v, %v", sys.keys, err)
+	}
+	if err := set("Ctrl+a", "Ctrl+b", "ctrl+A"); err == nil {
+		t.Error("two actions got the same shortcut")
+	}
+	if err := set("Ctrl+b", "", ""); err != nil || sys.keys["Ctrl+b"] != HideOrShow || len(sys.keys) != 1 {
+		t.Errorf("keys another action gave up: %v, %v", sys.keys, err)
 	}
 }

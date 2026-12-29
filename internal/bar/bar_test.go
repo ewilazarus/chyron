@@ -710,3 +710,13 @@ func TestAListThatClosedUnderTheMenuOpensAgain(t *testing.T) {
 	want(t, "open", w.win.open, "prs")
 	want(t, "rows", len(w.win.rows), 1)
 }
+
+func TestMutingARowKeepsTheListOpen(t *testing.T) {
+	w := start(t)
+	w.put(list)
+	w.pass(time.Second)
+	w.bar.Click("prs", "", 200)
+	w.bar.MuteRow(w.win.rows[0], time.Time{})
+	want(t, "open", w.win.open, "prs")
+	want(t, "rows", len(w.win.rows), 1)
+}

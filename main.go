@@ -124,7 +124,7 @@ func run(args []string) error {
 	})
 	defer server.Close()
 	return ui.Run(ui.Config{
-		Store: store, Path: settingsPath, Stored: stored, Used: used, Listen: listen, Listening: server.Listening, Show: show, Stopped: stop,
+		Store: store, Path: settingsPath, Version: version, Stored: stored, Used: used, Listen: listen, Listening: server.Listening, Show: show, Stopped: stop,
 		Token: func() string { return *token.Load() },
 		ReplaceToken: func() error {
 			secret, err := api.ReplaceToken(tokenPath)

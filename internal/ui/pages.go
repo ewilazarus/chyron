@@ -4,14 +4,19 @@ import (
 	"embed"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"net/http"
+	"os"
+	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
 
 	"github.com/ewilazarus/chyron/internal/bar"
 	"github.com/ewilazarus/chyron/internal/settings"
+	"github.com/ewilazarus/chyron/internal/topics"
+	"github.com/ewilazarus/chyron/internal/update"
 )
 
 //go:embed page
@@ -80,6 +85,16 @@ func (a *app) pages() http.Handler {
 		return nil
 	})
 
+	on("hand", func(get func(string) string) any {
+		hand := &a.win.barHand
+		if get("page") == "list" {
+			hand = &a.win.listHand
+		}
+		hand.Store(get("on") != "")
+		cursor(a.win.barHand.Load() || a.win.listHand.Load())
+		return nil
+	})
+	on("repository/open", func(get func(string) string) any { a.win.OpenLink("https://github.com/ewilazarus/chyron"); return nil })
 	on("settings/open", func(get func(string) string) any { go a.openSettings(); return nil })
 	on("settings", func(get func(string) string) any { return a.state(nil) })
 	on("settings/change", func(get func(string) string) any {
@@ -98,23 +113,89 @@ func (a *app) pages() http.Handler {
 		return a.state(nil)
 	})
 	on("token/replace", func(get func(string) string) any { return a.state(a.ReplaceToken()) })
+	on("example/copy", func(get func(string) string) any {
+		if !a.wails.Clipboard.SetText(a.example(a.Token())) {
+			return a.state(errors.New("the example couldn't be copied"))
+		}
+		return a.state(nil)
+	})
+	on("topic/test", func(get func(string) string) any {
+		const id = "chyron/test"
+		a.Store.Unmute(id)
+		a.Store.Delete(id) // or it would be no news the second time
+		return a.state(a.Store.Put(topics.Topic{ID: id, Text: "Hello from Chyron", Icon: "f0e7", Level: "good", TTL: 600}))
+	})
+	on("unmute", func(get func(string) string) any {
+		if row := get("row"); row != "" {
+			a.Store.UnmuteRow(get("id"), row)
+		} else {
+			a.Store.Unmute(get("id"))
+		}
+		return a.state(nil)
+	})
+	on("files/open", func(get func(string) string) any {
+		path := filepath.Dir(a.Path)
+		if get("what") == "log" {
+			path = filepath.Join(path, "chyron.log")
+		}
+		return a.state(openURL(path))
+	})
+	on("update/check", func(get func(string) string) any {
+		latest, newer, err := update.Check(a.Version)
+		answer := map[string]any{"latest": latest, "newer": newer}
+		if err != nil {
+			answer["error"] = err.Error()
+		}
+		return answer
+	})
+	on("update/run", func(get func(string) string) any {
+		if !a.updating.CompareAndSwap(false, true) {
+			return a.state(nil)
+		}
+		defer a.updating.Store(false)
+		return a.state(update.FromApp(a.Version, filepath.Join(filepath.Dir(a.Path), "update.log")))
+	})
 	return mux
 }
 
+// example is a request that puts a topic on the bar.
+func (a *app) example(token string) string {
+	s, host, header := a.live.Get(), "127.0.0.1", ""
+	if s.Network {
+		if name, err := os.Hostname(); err == nil {
+			host = name
+		}
+		header = ` -H "Authorization: Bearer ` + token + `"`
+	}
+	return fmt.Sprintf(`curl -X PUT http://%s:%d/topics/hello%s -d '{"text": "Hello"}'`, host, s.Port, header)
+}
+
 type state struct {
-	Settings settings.Settings `json:"settings"`
-	Shortcut string            `json:"shortcut"` // as the system writes it
-	Screens  []string          `json:"screens"`
-	Token    string            `json:"token"`
-	Mac      bool              `json:"mac"`
-	Open     bool              `json:"open"` // the port is
-	Error    string            `json:"error"`
+	Settings settings.Settings            `json:"settings"`
+	Keys     map[settings.Action][]string `json:"keys"` // what is written on them
+	Defaults map[settings.Action]string   `json:"defaults"`
+	Version  string                       `json:"version"`
+	Muted    []topics.RowMute             `json:"muted"` // whole topics have no row
+	Example  string                       `json:"example"`
+	Screens  []string                     `json:"screens"`
+	Token    string                       `json:"token"`
+	Mac      bool                         `json:"mac"`
+	Open     bool                         `json:"open"` // the port is
+	Error    string                       `json:"error"`
 }
 
 func (a *app) state(err error) state {
-	s := state{Settings: a.live.Get(), Token: a.Token(), Mac: runtime.GOOS == "darwin", Open: a.Listening()}
-	if s.Settings.Shortcut != "" {
-		s.Shortcut = pretty(s.Settings.Shortcut)
+	s := state{Settings: a.live.Get(), Token: a.Token(), Mac: runtime.GOOS == "darwin", Open: a.Listening(),
+		Keys: map[settings.Action][]string{}, Defaults: map[settings.Action]string{}, Version: a.Version, Muted: a.Store.MutedRows(), Example: a.example("…")}
+	for _, id := range a.Store.Muted() {
+		s.Muted = append(s.Muted, topics.RowMute{ID: id})
+	}
+	defaults := settings.Default()
+	for _, action := range settings.Actions {
+		s.Defaults[action] = *defaults.Keys(action)
+		if keys := *s.Settings.Keys(action); keys != "" {
+			s.Keys[action] = keycaps(keys)
+		}
 	}
 	for _, screen := range a.allScreens() {
 		s.Screens = append(s.Screens, screen.Name)

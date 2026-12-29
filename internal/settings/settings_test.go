@@ -9,7 +9,7 @@ import (
 
 func TestDefaults(t *testing.T) {
 	got, err := Load(filepath.Join(t.TempDir(), "none.json"))
-	want := Settings{Edge: "bottom", Height: 40, Margin: 14, TextSize: 13.5, OverFullScreen: runtime.GOOS == "darwin",
+	want := Settings{Edge: "bottom", Height: 40, Margin: 14, TextSize: 13.5, ShowUrgent: true, GlowRepeat: true, GlowEvery: 30, OverFullScreen: runtime.GOOS == "darwin",
 		Shortcut: "Ctrl+OptionOrAlt+Shift+T", Port: 7788, Theme: "dark", Side: "left"}
 	if err != nil || got != want {
 		t.Errorf("got %+v, %v", got, err)
@@ -31,7 +31,7 @@ func TestSaveAndLoad(t *testing.T) {
 func TestMissingFieldsKeepTheirDefaults(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 	os.WriteFile(path, []byte(`{"edge":"top"}`), 0o600)
-	if got, err := Load(path); err != nil || got.Edge != "top" || got.Height != 40 || got.Margin != 14 {
+	if got, err := Load(path); err != nil || got.Edge != "top" || got.Height != 40 || got.Margin != 14 || !got.ShowUrgent || !got.GlowRepeat || got.GlowEvery != 30 {
 		t.Errorf("got %+v, %v", got, err)
 	}
 }
@@ -71,6 +71,8 @@ func TestValuesThatMakeNoSense(t *testing.T) {
 		"wide margin":    func(s *Settings) { s.Margin = 41 },
 		"tiny text":      func(s *Settings) { s.TextSize = 1 },
 		"text too tall":  func(s *Settings) { s.TextSize = 31 },
+		"glow too often": func(s *Settings) { s.GlowEvery = 4 },
+		"glow too rare":  func(s *Settings) { s.GlowEvery = 3601 },
 		"port 0":         func(s *Settings) { s.Port = 0 },
 		"reserved port":  func(s *Settings) { s.Port = 80 },
 		"port too large": func(s *Settings) { s.Port = 70000 },

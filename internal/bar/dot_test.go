@@ -305,3 +305,23 @@ func TestTheHoverWaitsAfterFolding(t *testing.T) {
 	w.pass(time.Second)
 	want(t, "it came back", w.tips(), []string{"fire", "prs"})
 }
+
+func TestUrgentTopicsCanStayInTheDot(t *testing.T) {
+	w := start(t)
+	look := folded
+	look.HideUrgent = true
+	w.bar.SetLook(look)
+	w.put(topics.Topic{ID: "fire", Text: "Fire", Level: "urgent"})
+	w.pass(time.Second)
+	want(t, "not by itself", w.tips(), []string(nil))
+	want(t, "but it ripples", w.win.ripples, []string{"urgent"})
+	w.x, w.y = 2960, 1665
+	w.pass(time.Second)
+	want(t, "with the pointer there", w.tips(), []string{"fire"})
+	w.point(100, 100)
+	w.pass(time.Second)
+	want(t, "gone again", w.tips(), []string(nil))
+	w.bar.SetLook(folded)
+	w.pass(time.Second)
+	want(t, "turned on", w.tips(), []string{"fire"})
+}

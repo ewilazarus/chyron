@@ -111,3 +111,33 @@ func TestMarkedAsUnseenGlowsLater(t *testing.T) {
 		want(t, what+", after 30 seconds", w.win.glows, before+1)
 	}
 }
+
+func TestHowOftenItGlows(t *testing.T) {
+	look := Look{Height: 32, Margin: 4, TextSize: 13.5}
+	w := start(t)
+	look.Every = 2 * time.Minute
+	w.bar.SetLook(look)
+	w.put(link)
+	w.pass(119 * time.Second)
+	want(t, "not yet", w.win.glows, 0)
+	w.pass(3 * time.Second)
+	want(t, "after the time that was set", w.win.glows, 1)
+	look.Every = 5 * time.Second
+	w.bar.SetLook(look)
+	w.pass(6 * time.Second)
+	want(t, "a shorter time counts at once", w.win.glows, 2)
+	look.Once = true
+	w.bar.SetLook(look)
+	w.pass(time.Hour)
+	want(t, "only once", w.win.glows, 2)
+	w.bar.Mark("log", false)
+	w.bar.Mark("log", true)
+	w.pass(time.Hour)
+	want(t, "also when marked as unseen", w.win.glows, 2)
+
+	look.Folded = true
+	w.bar.SetLook(look)
+	w.put(list)
+	w.pass(time.Hour)
+	want(t, "the dot ripples when something arrives", len(w.win.ripples), 1)
+}

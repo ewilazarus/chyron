@@ -5,10 +5,9 @@ import (
 	"time"
 )
 
-// What is new asks for attention when it arrives, and again and again until it is seen: on the bar it glows, and the
+// What is new asks for attention when it arrives, and again and again until it is seen, if the user wants that: on the bar it glows, and the
 // dot sends out a ripple.
 const (
-	again      = 30 * time.Second
 	rippleTime = 1600 * time.Millisecond // as in the pages
 	Reach      = 2.4                     // how much bigger than the dot a ripple gets
 )
@@ -46,21 +45,28 @@ func (b *Bar) grew() (ids []string) {
 	return ids
 }
 
+func (b *Bar) every() time.Duration {
+	if b.look.Every == 0 {
+		return 30 * time.Second
+	}
+	return b.look.Every
+}
+
 // remind repeats it for what is still new, and returns how long until the next time. It doesn't while the user is there.
 func (b *Bar) remind(now time.Time) time.Duration {
 	level := worst(b.cells, func(c Cell) bool { return c.New })
-	if !b.visible || level == "" {
+	if !b.visible || level == "" || b.look.Once {
 		b.again = time.Time{}
 		return time.Minute
 	}
 	if b.again.IsZero() {
-		b.again = now.Add(again)
+		b.again = now.Add(b.every())
 	}
 	if busy := b.inBar || b.inTip || b.open != "" || b.pressed; busy && b.again.Before(now.Add(settle)) {
 		b.again = now.Add(settle)
 	}
 	if !now.Before(b.again) {
-		b.again = now.Add(again)
+		b.again = now.Add(b.every())
 		if b.look.Folded {
 			b.rippleFor(level, now)
 		} else {

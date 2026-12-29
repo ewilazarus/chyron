@@ -62,24 +62,50 @@ pre { overflow-x: auto; padding: 18px 20px; border-radius: 10px; background: #0e
 .small { font-size: 16px; margin-top: 16px; color: #f0e2e0; max-width: 44em; }
 footer { padding: 90px 0 30px; display: flex; flex-wrap: wrap; gap: 8px 26px; font-size: 16px; } footer span { margin-right: auto; }
 
-/* The bar */
-#chyron { position: fixed; z-index: 5; left: 14px; right: 14px; bottom: 14px; height: 50px; font-size: 15px; font-weight: 500; line-height: 1.35; user-select: none; -webkit-user-select: none; }
+/* The bar, and its settings: they have a theme of their own. */
+.skin { --ink: 255 255 255; --icon: #c9cddb; --tone: #fff; --card: #22242d; --side: #15161c; --page: #1b1c24; --control: #30333f; --off: #4a4d5b; --well: #13141a; --picked: #3a3e4c; }
+.skin.light { --bar: #f7f7f9; --text: #1b1d25; --seen: #666b7d; --info: #2873d8; --good: #1f9254; --warn: #c27a00; --urgent: #d12f42; --edge: rgb(0 0 0 / 12%); color-scheme: light;
+  --ink: 0 0 0; --icon: #3f4350; --tone: #000; --card: #fff; --side: #e9e9ee; --page: #f4f4f7; --control: #ececf1; --off: #c6c8d2; --well: #e6e6ec; --picked: #fff; }
+#chyron { position: fixed; z-index: 5; --h: 50px; --m: 14px; --t: 15px; left: var(--m); right: var(--m); bottom: var(--m); height: var(--h); font-size: var(--t); font-weight: 500; line-height: 1.35; user-select: none; -webkit-user-select: none; }
 #bar { position: absolute; inset: 0; display: flex; align-items: center; border-radius: 25px; background: var(--bar); color: var(--seen); box-shadow: inset 0 0 0 1px var(--edge); filter: drop-shadow(0 8px 24px rgb(0 0 0 / 35%)); overflow: hidden; }
-#fold, #open { width: 50px; height: 50px; flex: none; display: grid; place-items: center; color: #c9cddb; }
+#fold, #open { width: var(--h); height: var(--h); flex: none; display: grid; place-items: center; color: var(--icon); } #chyron .tv { width: calc(var(--h) * .44); height: calc(var(--h) * .44); }
 #topics { flex: 1; min-width: 0; display: flex; align-items: center; gap: 5px; height: 100%; padding-right: 14px; }
-.topic { position: relative; flex: none; display: flex; align-items: center; gap: 9px; height: 42px; padding: 0 12px; border-radius: 7px; white-space: nowrap; max-width: 80vw; } .topic span { overflow: hidden; text-overflow: ellipsis; }
-.topic:hover, .topic[aria-expanded=true] { background: rgb(255 255 255 / 8%); }
-.topic.new { color: var(--text); } .topic.urgent { color: #ff9aa3; }
+.topic { position: relative; flex: none; display: flex; align-items: center; gap: 9px; height: calc(100% - 8px); padding: 0 12px; border-radius: 7px; white-space: nowrap; max-width: 80vw; } .topic span { overflow: hidden; text-overflow: ellipsis; }
+.topic:hover, .topic[aria-expanded=true] { background: rgb(var(--ink) / 8%); }
+.topic.new { color: var(--text); } .topic.urgent { color: color-mix(in srgb, var(--c) 72%, var(--tone)); }
 .dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--c); } .topic:not(.new) > .dot, .row:not(.new) > .dot { visibility: hidden; }
-.rows { position: absolute; left: 12px; right: 12px; bottom: 0; height: 2px; display: flex; gap: 2px; } .rows i { flex: 1; background: rgb(255 255 255 / 15%); } .rows .on { background: var(--c); }
+.rows { position: absolute; left: 12px; right: 12px; bottom: 0; height: 2px; display: flex; gap: 2px; } .rows i { flex: 1; background: rgb(var(--ink) / 15%); } .rows .on { background: var(--c); }
 #more { margin-left: auto; }
-#list { position: absolute; bottom: 58px; width: min(400px, 100%); padding: 5px; border-radius: 12px; background: var(--bar); box-shadow: inset 0 0 0 1px var(--edge), 0 18px 50px rgb(0 0 0 / 45%); }
-.row { display: flex; align-items: center; gap: 11px; width: 100%; padding: 9px 12px; border-radius: 8px; text-align: left; color: var(--seen); } .row.new { color: var(--text); } .row:hover { background: rgb(255 255 255 / 8%); }
-#open { position: absolute; z-index: 1; left: 0; top: 0; border-radius: 50%; background: var(--bar); } #ring { position: absolute; inset: 0; fill: none; stroke-width: 2.2; stroke-linecap: round; } #ring circle { stroke: rgb(255 255 255 / 20%); } #ring .on { stroke: var(--c); }
-#ripple { position: absolute; left: 0; top: 0; width: 50px; height: 50px; border-radius: 50%; pointer-events: none; opacity: 0; background: color-mix(in srgb, var(--c) 22%, transparent); box-shadow: inset 0 0 0 1px var(--c); }
+#list { position: absolute; bottom: calc(var(--h) + 8px); width: min(400px, 100%); padding: 5px; border-radius: 12px; background: var(--bar); box-shadow: inset 0 0 0 1px var(--edge), 0 18px 50px rgb(0 0 0 / 45%); }
+.row { display: flex; align-items: center; gap: 11px; width: 100%; padding: 9px 12px; border-radius: 8px; text-align: left; color: var(--seen); } .row.new { color: var(--text); } .row:hover { background: rgb(var(--ink) / 8%); }
+#open { position: absolute; z-index: 1; left: 0; top: 0; border-radius: 50%; background: var(--bar); } #ring { position: absolute; inset: 0; fill: none; stroke-width: 2.2; stroke-linecap: round; } #ring circle { stroke: rgb(var(--ink) / 20%); } #ring .on { stroke: var(--c); }
+#ripple { position: absolute; left: 0; top: 0; width: var(--h); height: var(--h); border-radius: 50%; pointer-events: none; opacity: 0; background: color-mix(in srgb, var(--c) 22%, transparent); box-shadow: inset 0 0 0 1px var(--c); }
 /* What is left of the bar when it is folded: the dot lies on it, and its topics are where they are on the bar. */
-#tip { position: absolute; left: 0; top: 0; height: 50px; padding: 0 9px 0 50px; border-radius: 25px; background: var(--bar); box-shadow: inset 0 0 0 1px var(--edge); display: flex; align-items: center; gap: 5px; }
-#tip .topic { max-width: min(80vw, 100vw - 150px); } #tip .topic + .topic::before { content: ""; position: absolute; left: -3px; top: 25%; bottom: 25%; width: 1px; background: rgb(255 255 255 / 11%); }
+#tip { position: absolute; left: 0; top: 0; height: var(--h); padding: 0 9px 0 var(--h); border-radius: 25px; background: var(--bar); box-shadow: inset 0 0 0 1px var(--edge); display: flex; align-items: center; gap: 5px; }
+#tip .topic { max-width: min(80vw, 100vw - 150px); } #tip .topic + .topic::before { content: ""; position: absolute; left: -3px; top: 25%; bottom: 25%; width: 1px; background: rgb(var(--ink) / 11%); }
+#gear { position: relative; flex: none; width: 46px; height: 100%; display: grid; place-items: center; color: var(--seen); } #gear:hover, #gear[aria-expanded=true] { color: var(--text); }
+#gear::before { content: ""; position: absolute; left: 0; top: 28%; bottom: 28%; width: 1px; background: rgb(var(--ink) / 11%); } .right #gear::before { left: auto; right: 0; }
+#gear svg { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
+/* A small copy of the settings window: internal/ui/page/settings.html */
+#prefs { position: fixed; z-index: 6; left: 50%; top: calc(50% - 20px); translate: -50% -50%; width: min(580px, 100vw - 28px); height: min(500px, 100vh - 150px); display: flex; overflow: hidden; border-radius: 12px; background: var(--page); color: var(--text);
+  font-size: 13.5px; font-weight: 500; line-height: 1.35; box-shadow: 0 0 0 1px var(--edge), 0 30px 90px rgb(0 0 0 / 55%); user-select: none; -webkit-user-select: none; }
+#prefs nav { flex: none; width: 140px; margin: 0; padding: 14px 9px; display: flex; flex-direction: column; gap: 3px; background: var(--side); }
+#prefs nav b { padding: 0 9px 10px; font-weight: 650; } #prefs nav button { padding: 6px 9px; border-radius: 7px; text-align: left; color: var(--seen); } #prefs nav [aria-pressed=true] { background: rgb(var(--ink) / 8%); color: var(--text); }
+#prefs .pages { flex: 1; min-width: 0; padding: 14px 16px 16px; overflow-y: auto; } #prefs h3 { margin: 14px 2px 6px; font-size: 12px; font-weight: 600; letter-spacing: 0; color: var(--seen); } #prefs section { padding: 0; } #prefs section > h3:first-child { margin-top: 2px; }
+#shut { position: absolute; right: 9px; top: 8px; width: 26px; height: 26px; border-radius: 7px; font-size: 17px; line-height: 1; color: var(--seen); } #shut:hover { background: rgb(var(--ink) / 10%); color: var(--text); }
+#prefs .card { border-radius: 9px; background: var(--card); box-shadow: 0 0 0 1px rgb(var(--ink) / 5%); }
+#prefs .card > * { display: flex; align-items: center; gap: 9px; min-height: 42px; padding: 6px 12px; } #prefs .card > * + * { border-top: 1px solid rgb(var(--ink) / 6%); } #prefs .card > * > :first-child { flex: 1; min-width: 0; }
+#prefs small { display: block; font-size: 11.5px; font-weight: 450; color: var(--seen); }
+#prefs [type=checkbox] { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 34px; height: 20px; margin: 0; border-radius: 10px; background: var(--off); cursor: pointer; }
+#prefs [type=checkbox]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .15s; } #prefs [type=checkbox]:checked { background: #3a78e0; } #prefs [type=checkbox]:checked::after { left: 16px; }
+#prefs .pick { display: flex; flex: none; padding: 2px; border-radius: 7px; background: var(--well); } #prefs .pick button { padding: 3px 11px; border-radius: 5px; color: var(--seen); } #prefs .pick [aria-pressed=true] { background: var(--picked); color: var(--text); }
+#prefs [type=number] { flex: none; width: 72px; padding: 5px 8px; border: 0; border-radius: 6px; background: var(--control); color: inherit; font: inherit; text-align: right; }
+#prefs [type=color] { flex: none; width: 36px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; } #prefs [type=color]::-webkit-color-swatch-wrapper { padding: 0; } #prefs [type=color]::-webkit-color-swatch { border: 0; border-radius: 6px; }
+#own { margin: 10px 2px 0; padding: 5px 11px; border-radius: 6px; background: var(--control); } #own:disabled { opacity: .5; cursor: default; }
+#corners { position: relative; flex: none; width: 128px; height: 72px; border-radius: 6px; background: linear-gradient(120deg, #6d7fd6, #b678b8); } #corners button { position: absolute; width: 36px; height: 32px; } #corners .r { right: 0; } #corners .b { bottom: 0; }
+#corners button::before { content: ""; position: absolute; left: 6px; top: 6px; width: 13px; height: 13px; border-radius: 50%; border: 1.5px dashed #ffffffa0; } #corners .r::before { left: auto; right: 6px; } #corners .b::before { top: auto; bottom: 6px; } #corners button:hover::before { border-style: solid; }
+#corners [aria-pressed=true]::before { border: 3.5px solid var(--bar); background: var(--info); }
+@media (max-width: 560px) { #prefs { flex-direction: column; } #prefs nav { width: auto; flex-direction: row; padding: 8px 40px 8px 9px; } #prefs nav b { display: none; } }
 #menu { position: fixed; z-index: 9; min-width: 190px; max-width: 320px; padding: 5px; border-radius: 11px; background: #22232c; color: var(--text); font-size: 14px; font-weight: 500; line-height: 1.35; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 14%), 0 18px 50px rgb(0 0 0 / 50%); user-select: none; -webkit-user-select: none; }
 #menu b { display: block; padding: 5px 10px 4px; font-size: 12px; color: var(--seen); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #menu button { display: flex; justify-content: space-between; gap: 20px; width: 100%; padding: 5px 10px; border-radius: 6px; text-align: left; } #menu button:hover, #menu button:focus { background: #3a78e0; color: #fff; outline: 0; }
@@ -87,8 +113,8 @@ footer { padding: 90px 0 30px; display: flex; flex-wrap: wrap; gap: 8px 26px; fo
 /* The other corners. Only what can be seen takes clicks: the box around it is as wide as the page. */
 #chyron { pointer-events: none; } #chyron > :not(#ripple) { pointer-events: auto; }
 #bar { touch-action: none; } #open { touch-action: none; cursor: grab; } #open.dragged { cursor: grabbing; }
-#chyron.top { top: 14px; bottom: auto; } .top #list { bottom: auto; top: 58px; }
-.right #open, .right #ripple { left: auto; right: 0; } .right #tip { left: auto; right: 0; flex-direction: row-reverse; padding: 0 50px 0 9px; } .right #tip .topic + .topic::before { left: auto; right: -3px; }
+#chyron.top { top: var(--m); bottom: auto; } .top #list { bottom: auto; top: calc(var(--h) + 8px); }
+.right #open, .right #ripple { left: auto; right: 0; } .right #tip { left: auto; right: 0; flex-direction: row-reverse; padding: 0 var(--h) 0 9px; } .right #tip .topic + .topic::before { left: auto; right: -3px; }
 .right #bar { flex-direction: row-reverse; } .right #topics { flex-direction: row-reverse; padding: 0 0 0 14px; } .right #more { margin: 0 auto 0 0; }
 @media (max-width: 760px) { .versus, .recipe, .facts { grid-template-columns: minmax(0, 1fr); } .recipe { gap: 18px; padding: 20px; } header nav { gap: 18px; } .prompt { flex-wrap: wrap; } .prompt .go { width: 100%; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .note { transition: none; } }
@@ -141,10 +167,11 @@ curl -fsSL -o ~/.claude/skills/chyron/SKILL.md \
 
 <section id="quiet">
   <h2>Out of your way, until there’s news.</h2>
-  <p class="lead">Fold the bar into a dot, and drag it to any corner of your screen. The bar moves too: drag it to the top or the bottom. Each topic is a piece of its ring. When something new comes in, it sends out a ripple.</p>
+  <p class="lead">Fold the bar into a dot, and drag it to any corner of your screen. The bar moves too: drag it to the top or the bottom. Each topic is a piece of its ring. When something new comes in, it sends out a ripple, and what’s urgent stays beside it until you’ve seen it.</p>
+  <p class="lead">Point at the dot to see everything new, and click a topic right there.</p>
   <button class="again" id="show_dot">Fold it, and send some news</button>
   <div class="facts">
-    <div><h3>Only real news lights up</h3><p>Seen topics turn grey. A list lights up for a new row, not because one went away.</p></div>
+    <div><h3>Only real news lights up</h3><p>Seen topics turn grey. A list lights up for a new row, not because one went away. New topics glow once, or until you’ve seen them: the gear on the bar has the settings, and here they work too.</p></div>
     <div><h3>You decide what stays</h3><p>Right-click a topic, or a single row, to dismiss it, mute it or mark it as unseen. Dismissed ones come back only when they have something new to say.</p></div>
     <div><h3>It stays on your computer</h3><p>No account and no cloud. Only your own machine can post, unless you open it to your network.</p></div>
   </div>
@@ -160,13 +187,28 @@ curl -fsSL -o ~/.claude/skills/chyron/SKILL.md \
 <footer><span>Free and open source, under the MIT license.</span><a href="https://github.com/ewilazarus/chyron#readme">Documentation</a><a href="https://github.com/ewilazarus/chyron/releases/latest">Latest release</a><a href="https://github.com/ewilazarus/chyron">Source code</a></footer>
 </div>
 
-<aside id="chyron" aria-label="A copy of Chyron, running in this page">
+<aside id="chyron" class="skin" aria-label="A copy of Chyron, running in this page">
   <div id="ripple"></div>
-  <div id="bar"><button id="fold" aria-label="Fold the bar into a dot"><svg class="tv" width="22" height="22" viewBox="0 0 16 16"><path d="M5 .9 8 3.9 11 .9M4.3 4.2h7.4a2.6 2.6 0 0 1 2.6 2.6v4.8a2.6 2.6 0 0 1-2.6 2.6H4.3a2.6 2.6 0 0 1-2.6-2.6V6.8a2.6 2.6 0 0 1 2.6-2.6z"/><path class="line" d="M5 11h6"/></svg></button><div id="topics"></div></div>
+  <div id="bar"><button id="fold" aria-label="Fold the bar into a dot"><svg class="tv" width="22" height="22" viewBox="0 0 16 16"><path d="M5 .9 8 3.9 11 .9M4.3 4.2h7.4a2.6 2.6 0 0 1 2.6 2.6v4.8a2.6 2.6 0 0 1-2.6 2.6H4.3a2.6 2.6 0 0 1-2.6-2.6V6.8a2.6 2.6 0 0 1 2.6-2.6z"/><path class="line" d="M5 11h6"/></svg></button><div id="topics"></div><button id="gear" aria-label="Settings" aria-expanded="false"><svg width="17" height="17" viewBox="0 0 16 16"><path d="M6.8 1h2.4l.4 1.9 1.2.5 1.6-1.1 1.7 1.7L13 5.6l.5 1.2 1.9.4v2.4l-1.9.4-.5 1.2 1.1 1.6-1.7 1.7-1.6-1.1-1.2.5L9.2 15.8H6.8l-.4-1.9-1.2-.5-1.6 1.1-1.7-1.7L3 11.2 2.5 10 .6 9.6V7.2l1.9-.4.5-1.2L1.9 4l1.7-1.7 1.6 1.1 1.2-.5z"/><circle cx="8" cy="8.4" r="2.3"/></svg></button></div>
   <button id="open" aria-label="Open the bar" hidden><svg id="ring" viewBox="0 0 44 44"></svg><svg class="tv" width="22" height="22" viewBox="0 0 16 16"><path d="M5 .9 8 3.9 11 .9M4.3 4.2h7.4a2.6 2.6 0 0 1 2.6 2.6v4.8a2.6 2.6 0 0 1-2.6 2.6H4.3a2.6 2.6 0 0 1-2.6-2.6V6.8a2.6 2.6 0 0 1 2.6-2.6z"/><path class="line" d="M5 11h6"/></svg></button>
   <div id="tip" hidden></div>
   <div id="list" hidden></div>
 </aside>
+<div id="prefs" class="skin" role="dialog" aria-label="Chyron settings" hidden>
+  <nav><b>Chyron</b><button data-page="general" aria-pressed="true">General</button><button data-page="appearance" aria-pressed="false">Appearance</button></nav>
+  <button id="shut" aria-label="Close the settings">×</button>
+  <div class="pages">
+    <section id="general"><h3>Position</h3><div class="card">
+      <div><span>Show as</span><span class="pick" id="shape"><button>Bar</button><button>Dot</button></span></div>
+      <div><span>Corner<small>Where the TV is. You can also drag it there</small></span><span id="corners"></span></div></div>
+      <h3>Behavior</h3><div class="card"><label><span>Show urgent topics beside the dot<small id="urgent_about"></small></span><input type="checkbox" id="show_urgent" checked></label></div>
+      <h3>Glow</h3><div class="card"><div><span>New topics glow<small id="glow_about"></small></span><span class="pick" id="repeat"><button>Once</button><button>Until seen</button></span></div>
+      <label id="glow_time"><span>Seconds between glows</span><input type="number" id="every" min="5" max="3600" step="5" value="30"></label></div></section>
+    <section id="appearance" hidden><h3>Theme</h3><div class="card"><div><span>Colors of the bar</span><span class="pick" id="themes"><button>Light</button><button>Dark</button><button>System</button></span></div></div>
+      <h3>Size</h3><div class="card"><label><span>Height</span><input type="number" id="height" min="20" max="80" value="50"></label><label><span>Text size</span><input type="number" id="text_size" min="9" max="35" step="0.5" value="15"></label><label><span>Margin</span><input type="number" id="margin" min="0" max="40" value="14"></label></div>
+      <h3>Colors</h3><div class="card" id="colors"></div><button id="own">Restore defaults</button></section>
+  </div>
+</div>
 <div id="menu" role="menu" hidden></div>
 
 <script>
@@ -194,7 +236,7 @@ function put(t) {
   }
   if (old) every[every.indexOf(old)] = t; else every.push(t);
   draw();
-  if (t.news && topics.includes(t)) { due = Date.now() + again; announce([t]); }
+  if (t.news && topics.includes(t)) { due = Date.now() + prefs.every; announce([t]); }
 }
 function announce(ts) {
   if (!folded) {
@@ -206,13 +248,13 @@ function announce(ts) {
   if (calm.matches) $('ripple').animate({ opacity: [0, 1, 0], transform: ['scale(1.4)', 'scale(1.4)'] }, 1600);
   else { $('ripple').animate({ transform: ['none', 'scale(2.4)'] }, { duration: 1600, easing: 'cubic-bezier(.2,.6,.4,1)' }); $('ripple').animate({ opacity: [1, 1, 0], offset: [0, .45, 1] }, 1600); }
 }
-// What is new asks for attention again after 30 seconds, but not while the pointer is there.
-const again = 30000; let due = 0;
+// What is new asks for attention again after a while, if that is wanted, but not while the pointer is there.
+const prefs = { urgent: true, repeat: true, every: 30000, theme: 'dark', height: 50, text: 15, margin: 14, colors: {} }, size = () => prefs.height; let due = 0;
 setInterval(() => {
   const ts = topics.filter(t => t.new), now = Date.now();
-  if (!ts.length) due = now + again;
+  if (!ts.length || !prefs.repeat) due = now + prefs.every;
   else if (opened || !$('menu').hidden || $('chyron').matches(':hover')) due = Math.max(due, now + 2000);
-  else if (now >= due) { due = now + again; announce(ts.map(t => ({ ...t, news: false }))); }
+  else if (now >= due) { due = now + prefs.every; announce(ts.map(t => ({ ...t, news: false }))); }
 }, 500);
 function button(t) {
   const e = el('button', `topic ${t.level} ${t.new ? 'new' : ''}`, ...(t.rows || !t.new ? [] : [el('i', 'dot')]), el('span', '', t.text));
@@ -252,11 +294,12 @@ function draw() {
 }
 // The strip holds what is urgent until it was seen, and the rest of what is new while the pointer is there. The answer is
 // how much of the bar is left with it.
-let there = false, justFolded = false, kept = [], tucked = [];
+let shrinking = null, there = false, justFolded = false, kept = [], tucked = [];
 function strip() {
-  const all = there || folded && opened, tip = $('tip'), cells = topics.filter(t => t.new && (all || t.level === 'urgent') || all && kept.includes(t.id)).sort((a, b) => (b.level === 'urgent') - (a.level === 'urgent')).map(button);
+  shrinking?.cancel(); shrinking = null;
+  const all = there || folded && opened, tip = $('tip'), cells = topics.filter(t => t.new && (all || prefs.urgent && t.level === 'urgent') || all && kept.includes(t.id)).sort((a, b) => (b.level === 'urgent') - (a.level === 'urgent')).map(button);
   kept = all ? cells.map(c => c.dataset.id) : []; tucked = []; // what was clicked keeps its place meanwhile
-  if (!cells.length) { tip.hidden = true; return 50; }
+  if (!cells.length) { tip.hidden = true; return size(); }
   tip.replaceChildren(...cells); tip.hidden = false;
   while (tip.offsetWidth > $('chyron').clientWidth && cells.length > 1) { // the oldest go first, as on the bar
     const [gone] = cells.splice(Math.max(cells.findLastIndex(c => c.of[0].level !== 'urgent'), 0), 1);
@@ -266,22 +309,31 @@ function strip() {
   return w;
 }
 const at = () => ['open', 'tip', 'list'].some(id => $(id).matches(':hover'));
+// The pointer went away: what is not urgent is covered, and then it goes.
+function conceal() {
+  const tip = $('tip'), old = [...tip.children], was = tip.hidden ? 0 : tip.offsetWidth; there = false; opened = ''; draw();
+  const now = tip.hidden ? size() : tip.offsetWidth;
+  if (was <= now || calm.matches) return;
+  tip.replaceChildren(...old); tip.hidden = false;
+  const more = was - now, a = shrinking = tip.animate({ clipPath: ['inset(0 0 0 0 round 99px)', `inset(0 ${right() ? 0 : more}px 0 ${right() ? more : 0}px round 99px)`] }, { duration: 300, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'forwards' });
+  a.onfinish = () => { if (shrinking === a) draw(); };
+}
 function reveal() {
   if (there || justFolded || !folded || from) return;
-  const tip = $('tip'), was = tip.hidden ? 50 : tip.offsetWidth; there = true; draw();
+  const tip = $('tip'), was = tip.hidden ? size() : tip.offsetWidth; there = true; draw();
   const more = tip.offsetWidth - was;
-  if (more > 0 && !calm.matches) tip.animate({ clipPath: [`inset(0 ${right() ? 0 : more}px 0 ${right() ? more : 0}px round 25px)`, 'inset(0 0 0 0 round 25px)'] }, { duration: 380, easing: 'cubic-bezier(.2,.8,.3,1)' });
+  if (more > 0 && !calm.matches) tip.animate({ clipPath: [`inset(0 ${right() ? 0 : more}px 0 ${right() ? more : 0}px round 99px)`, 'inset(0 0 0 0 round 99px)'] }, { duration: 380, easing: 'cubic-bezier(.2,.8,.3,1)' });
 }
 for (const id of ['open', 'tip', 'list']) {
   $(id).addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') setTimeout(() => at() && reveal(), 350); });
-  $(id).addEventListener('pointerleave', () => setTimeout(() => { if (!at()) justFolded = false; if (folded && !at() && $('menu').hidden) { there = false; opened = ''; draw(); } }, 300));
+  $(id).addEventListener('pointerleave', () => setTimeout(() => { if (!at()) justFolded = false; if (folded && (there || opened) && !at() && $('menu').hidden) conceal(); }, 300));
 }
 async function fold(on) {
   if (on === folded) return;
-  const w = $('bar').clientWidth || $('chyron').clientWidth, cut = Math.max(0, w - strip()) + 'px', clip = [`inset(0 ${right() ? 0 : cut} 0 ${right() ? cut : 0} round 25px)`, 'inset(0 0 0 0 round 25px)'];
+  const w = $('bar').clientWidth || $('chyron').clientWidth, cut = Math.max(0, w - strip()) + 'px', clip = [`inset(0 ${right() ? 0 : cut} 0 ${right() ? cut : 0} round 99px)`, 'inset(0 0 0 0 round 99px)'];
   opened = ''; there = false; if (!on) { folded = false; draw(); }
   if (!calm.matches) await $('bar').animate({ clipPath: on ? clip.reverse() : clip }, { duration: on ? 440 : 600, easing: 'cubic-bezier(.35,.6,.2,1)' }).finished;
-  folded = on; justFolded = on && $('chyron').matches(':hover'); draw(); // the pointer is still where the TV was clicked
+  folded = on; justFolded = on && $('chyron').matches(':hover'); draw(); show(); // the pointer is still where the TV was clicked
 }
 const right = () => $('chyron').classList.contains('right');
 $('fold').onclick = () => fold(true);
@@ -299,7 +351,7 @@ const drop = () => {
   draw();
   const dot = $('open'), a = dot.getBoundingClientRect();
   dot.classList.remove('dragged'); dot.style.transform = '';
-  $('chyron').classList.toggle('top', a.y + 25 < innerHeight / 2); $('chyron').classList.toggle('right', a.x + 25 >= innerWidth / 2);
+  $('chyron').classList.toggle('top', a.y + a.height / 2 < innerHeight / 2); $('chyron').classList.toggle('right', a.x + a.width / 2 >= innerWidth / 2); show();
   const b = dot.getBoundingClientRect();
   if (!calm.matches) dot.animate({ transform: [`translate(${a.x - b.x}px, ${a.y - b.y}px)`, 'none'] }, { duration: 260, easing: 'cubic-bezier(.2,.9,.3,1)' });
 };
@@ -318,7 +370,7 @@ const settle = e => {
   if (!hold || e.pointerId !== hold.pointerId) return;
   hold = null; if (!dragged) return;
   const b = $('bar'), y = b.getBoundingClientRect().y;
-  b.style.transform = ''; $('chyron').classList.toggle('top', e.clientY < innerHeight / 2);
+  b.style.transform = ''; $('chyron').classList.toggle('top', e.clientY < innerHeight / 2); show();
   if (!calm.matches) b.animate({ transform: [`translateY(${y - b.getBoundingClientRect().y}px)`, 'none'] }, { duration: 260, easing: 'cubic-bezier(.2,.9,.3,1)' });
 };
 addEventListener('pointerup', settle); addEventListener('pointercancel', settle);
@@ -341,17 +393,55 @@ function menu(x, y, title, items) {
   m.querySelector('button').focus({ preventScroll: true });
 }
 const general = () => [['Mark all as seen', () => every.forEach(t => { t.new = false; t.all?.forEach(r => r.new = false); })], folded ? ['Open the bar', () => fold(false)] : ['Fold into a dot', () => fold(true)],
-  ...(muted.size ? [['Unmute everything', () => muted.clear()]] : [])]; // there are no settings here to do it in
+  ...(muted.size ? [['Unmute everything', () => muted.clear()]] : []), ['Settings…', () => settings(true)]];
 $('chyron').addEventListener('contextmenu', e => {
   e.preventDefault(); hold = from = null;
   const at = e.target.closest('.topic, .row'), box = e.target.getBoundingClientRect(), x = e.clientX || box.x + 10, y = e.clientY || box.y + 10;
   if (!at?.of) return menu(x, y, '', general());
   const [t, r] = at.of, it = r ?? t, rows = r ? [r] : t.all ? t.rows : [t], mute = () => { muted.add(r ? rowKey(t, r) : t.id); };
-  menu(x, y, it.text, [[it.new ? 'Mark as seen' : 'Mark as unseen', () => { const on = !it.new; rows.forEach(r => r.new = on); if (on) due = Date.now() + again; }], ['Dismiss', () => rows.forEach(r => { r.gone = true; r.new = false; })],
+  menu(x, y, it.text, [[it.new ? 'Mark as seen' : 'Mark as unseen', () => { const on = !it.new; rows.forEach(r => r.new = on); if (on) due = Date.now() + prefs.every; }], ['Dismiss', () => rows.forEach(r => { r.gone = true; r.new = false; })],
     ['Mute', null, [['For 1 hour', () => { mute(); setTimeout(() => { muted.delete(r ? rowKey(t, r) : t.id); draw(); }, 36e5); }], ['Until tomorrow', mute], ['Until I unmute', mute]]], null, ['Chyron', null, general()]]);
 });
 addEventListener('pointerdown', e => { if (!$('menu').contains(e.target)) $('menu').hidden = true; }, true);
 addEventListener('scroll', () => $('menu').hidden = true, { passive: true });
+// The settings that make sense in a page. show writes down how things are, and choose changes them.
+const settings = on => { $('prefs').hidden = !on; $('gear').setAttribute('aria-expanded', on); show(); };
+const pressed = (id, n) => [...$(id).children].forEach((b, i) => b.setAttribute('aria-pressed', i === n)), names = { urgent: 'Urgent', warn: 'Warning', info: 'Info', good: 'Good' }, schemes = ['light', 'dark', 'system'];
+const bright = matchMedia('(prefers-color-scheme: light)');
+function show() {
+  $('urgent_about').textContent = prefs.urgent ? 'Until you’ve seen them' : 'Only while you point at the dot';
+  $('glow_about').textContent = prefs.repeat ? 'And again until you’ve seen them' : 'Only when they arrive';
+  $('glow_time').hidden = !prefs.repeat; $('show_urgent').checked = prefs.urgent; $('every').value = prefs.every / 1000;
+  $('height').value = prefs.height; $('text_size').value = prefs.text; $('margin').value = prefs.margin; $('text_size').max = Math.floor(prefs.height * 1.4) / 2;
+  pressed('repeat', +prefs.repeat); pressed('shape', +folded); pressed('themes', schemes.indexOf(prefs.theme));
+  pressed('corners', ($('chyron').classList.contains('top') ? 0 : 2) + right());
+  for (const l of ranks) $('color_' + l).value = getComputedStyle($('prefs')).getPropertyValue('--' + l).trim();
+  $('own').disabled = !Object.values(prefs.colors).some(Boolean);
+}
+function choose(values) {
+  if ('every' in values || 'repeat' in values) due = Date.now() + (values.every ?? prefs.every);
+  Object.assign(prefs, values); prefs.text = Math.min(prefs.text, Math.floor(prefs.height * 1.4) / 2);
+  for (const e of [$('chyron'), $('prefs')]) {
+    e.classList.toggle('light', prefs.theme === 'light' || prefs.theme === 'system' && bright.matches);
+    for (const l of ranks) e.style.setProperty('--' + l, prefs.colors[l] ?? '');
+  }
+  for (const [k, v] of [['h', prefs.height], ['t', prefs.text], ['m', prefs.margin]]) $('chyron').style.setProperty('--' + k, v + 'px');
+  draw(); show();
+}
+bright.addEventListener('change', () => choose({}));
+$('gear').onclick = () => { opened = ''; draw(); settings($('prefs').hidden); };
+$('shut').onclick = () => settings(false);
+document.querySelectorAll('[data-page]').forEach(b => b.onclick = () => { for (const o of document.querySelectorAll('[data-page]')) { o.setAttribute('aria-pressed', o === b); $(o.dataset.page).hidden = o !== b; } });
+const picks = (id, does) => [...$(id).children].forEach((b, i) => b.onclick = () => does(i));
+$('corners').append(...['Top left', 'Top right', 'Bottom left', 'Bottom right'].map((name, i) => { const b = el('button', (i % 2 ? 'r ' : '') + (i > 1 ? 'b' : '')); b.setAttribute('aria-label', name); return b; }));
+picks('shape', i => fold(!!i)); picks('repeat', i => choose({ repeat: !!i })); picks('themes', i => choose({ theme: schemes[i] }));
+picks('corners', i => { $('chyron').classList.toggle('top', i < 2); $('chyron').classList.toggle('right', i % 2 === 1); choose({}); });
+$('show_urgent').onchange = e => choose({ urgent: e.target.checked });
+for (const [id, key, times] of [['every', 'every', 1000], ['height', 'height', 1], ['text_size', 'text', 1], ['margin', 'margin', 1]])
+  $(id).onchange = ({ target: t }) => Number.isFinite(t.valueAsNumber) ? choose({ [key]: Math.min(t.max, Math.max(t.min, t.valueAsNumber)) * times }) : show();
+$('colors').append(...ranks.map(l => { const c = el('input', ''); c.type = 'color'; c.id = 'color_' + l; c.oninput = () => choose({ colors: { ...prefs.colors, [l]: c.value } }); return el('label', '', el('span', '', names[l]), c); }));
+$('own').onclick = () => choose({ colors: {} });
+addEventListener('keydown', e => { if (e.key === 'Escape' && $('menu').hidden) settings(false); }, true);
 $('menu').oncontextmenu = e => e.preventDefault();
 addEventListener('keydown', e => {
   if ($('menu').hidden) return;
@@ -413,5 +503,6 @@ $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('l
 
 put({ id: 'deployed', text: 'Deployed', level: 'good', quiet: true });
 setTimeout(() => put({ id: 'hello', text: 'Click me, I’m new', level: 'info' }), 900);
+choose({});
 </script>
 </html>

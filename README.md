@@ -58,7 +58,7 @@ things change. What's new is bright, what you've seen turns grey, and a click ta
 
 **👀 Notice what matters**
 
-- **New topics glow** when they arrive, and again every 30 seconds until you've seen them
+- **New topics glow** when they arrive, and again every 30 seconds until you've seen them. You can change how often, or have them glow only once
 - **Only real news counts:** a list lights up for a new row, not because one went away
 - **Dismiss, mute or mark as unseen** any topic, or a single row of a list. Mute for an hour, until tomorrow or for good
 - **A dismissed topic stays away** until it has something new to say

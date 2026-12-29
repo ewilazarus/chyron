@@ -126,7 +126,7 @@ function side(s) {
 }
 // It rolls up until only the dot is left, and what is urgent beside it: from there on that is the label's.
 function clip(on, wide) {
-  const urgent = frame?.topics.filter(t => t.new && t.level === 'urgent') ?? [];
+  const urgent = end.urgent && frame?.topics.filter(t => t.new && t.level === 'urgent') || [];
   if (on) wide ||= urgent.length ? strip(document.getElementById('rest'), urgent, innerWidth) : end.dot;
   const rest = on ? `${innerWidth - wide}px` : '0px';
   return `inset(0px ${end.right ? '0px' : rest} 0px ${end.right ? rest : '0px'} round ${on ? innerHeight / 2 + 'px' : 'var(--radius)'})`;

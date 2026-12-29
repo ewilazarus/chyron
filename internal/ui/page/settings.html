@@ -130,8 +130,14 @@ main .link:hover { background: none; text-decoration: underline; }
     </div>
     <h2>Behavior</h2>
     <div class="card">
+      <label class="row"><span>Show urgent topics beside the dot<small id="urgent_about"></small></span><input id="show_urgent" type="checkbox"></label>
       <label class="row"><span>Show over full-screen apps</span><input id="over_full_screen" type="checkbox"></label>
       <label class="row"><span>Start at login</span><input id="start_at_login" type="checkbox"></label>
+    </div>
+    <h2>Glow</h2>
+    <div class="card">
+      <div class="row"><span>New topics glow<small id="glow_about"></small></span><div class="choice"><label><input type="radio" name="glow_repeat" value="">Once</label><label><input type="radio" name="glow_repeat" value="1">Until seen</label></div></div>
+      <label class="row" id="glow_time"><span>Seconds between glows<small>From 5 to 3600, which is an hour</small></span><input id="glow_every" type="number" min="5" max="3600" step="5" data-steps></label>
     </div>
     <h2>Files</h2>
     <div class="card"><div class="row"><span>Settings, topics and log</span><button id="folder">Open folder</button><button id="log">Open log</button></div></div>
@@ -191,7 +197,7 @@ main .link:hover { background: none; text-decoration: underline; }
 <script src="common.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const numbers = ['height', 'margin', 'text_size', 'port'], checks = ['over_full_screen', 'start_at_login', 'network'];
+const numbers = ['height', 'margin', 'text_size', 'glow_every', 'port'], checks = ['show_urgent', 'over_full_screen', 'start_at_login', 'network'];
 const actions = { shortcut: 'Hide or show the bar', shortcut_fold: 'Fold the bar into a dot, or open it', shortcut_settings: 'Open the settings', shortcut_seen: 'Mark all as seen' };
 let mac = true, last = null, recording = '', drawing = false;
 
@@ -327,6 +333,10 @@ function fill(s) {
   document.querySelector(`[name=corner][value="${v.edge} ${v.side}"]`).checked = true;
   document.querySelector(`[name=folded][value="${v.folded ? 1 : ''}"]`).checked = true;
   $('corners').className = `desk ${v.edge} ${v.side} ${v.folded ? 'dot' : ''}`;
+  document.querySelector(`[name=glow_repeat][value="${v.glow_repeat ? 1 : ''}"]`).checked = true;
+  $('glow_time').hidden = !v.glow_repeat;
+  $('glow_about').textContent = v.glow_repeat ? 'When they arrive, and again until you have seen them' : 'Only when they arrive';
+  $('urgent_about').textContent = v.show_urgent ? 'Until you have seen them' : 'Only while you point at the dot';
   $('shape').textContent = v.folded ? 'Click the dot to open the bar' : 'Click the TV on the bar to fold it';
   $('where').textContent = v.folded ? 'You can also drag the dot there' : 'Where the TV is. You can also drag the bar up or down';
   for (const id of numbers) $(id).value = v[id];
@@ -374,6 +384,7 @@ for (const edge of ['top', 'bottom']) for (const side of ['left', 'right']) {
   $('corners').append(el('label', `${edge[0]} ${side[0]}`, radio));
 }
 for (const r of document.querySelectorAll('[name=folded]')) r.onchange = () => change({ folded: !!r.value });
+for (const r of document.querySelectorAll('[name=glow_repeat]')) r.onchange = () => change({ glow_repeat: !!r.value });
 for (const id of numbers) $(id).onchange = e => change({ [id]: e.target.valueAsNumber });
 for (const id of checks) $(id).onchange = e => change({ [id]: e.target.checked });
 

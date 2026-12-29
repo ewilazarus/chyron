@@ -35,6 +35,10 @@ type Look struct {
 	Height   int
 	Margin   int // between the bar or the dot and the edges of the screen
 	TextSize float64
+
+	HideUrgent bool          // not beside the dot, unless the pointer is there
+	Once       bool          // what is new glows only when it arrives
+	Every      time.Duration // or else again after this, until it was seen; zero is 30 seconds
 }
 
 // Cell is a topic on the bar. Arrived is true once, when it becomes new, and Grew when a list that was here gets a new row.
@@ -187,6 +191,9 @@ func (b *Bar) SetLook(l Look) {
 	if l.TextSize != b.look.TextSize { // it has to be measured again
 		b.hideTip(false)
 	}
+	if l.Once != b.look.Once || l.Every != b.look.Every {
+		b.again = time.Time{}
+	}
 	b.look, b.force = l, true
 }
 
@@ -299,7 +306,7 @@ func (b *Bar) draw(now time.Time) {
 		}
 	}
 	if news != "" {
-		b.again = now.Add(again)
+		b.again = now.Add(b.every())
 		b.rippleFor(news, now)
 	}
 	if b.open != "" && b.open != More {
@@ -481,7 +488,7 @@ func (b *Bar) MuteRow(r Row, until time.Time) {
 // Mark makes a topic seen, or new again. It shows at once, though the pointer is still on the bar.
 func (b *Bar) Mark(id string, isNew bool) {
 	if isNew {
-		b.unseen, b.again = id, b.now().Add(again) // it doesn't glow before that
+		b.unseen, b.again = id, b.now().Add(b.every()) // it doesn't glow before that
 		b.store.Unseen(id)
 	} else {
 		b.store.Seen(id)
@@ -493,7 +500,7 @@ func (b *Bar) Mark(id string, isNew bool) {
 func (b *Bar) MarkRow(r Row, isNew bool) {
 	it := topics.Item{Text: r.Text, URL: r.URL}
 	if isNew {
-		b.unseen, b.again = r.ID, b.now().Add(again)
+		b.unseen, b.again = r.ID, b.now().Add(b.every())
 		b.store.UnseenRow(r.ID, it)
 	} else {
 		b.store.SeenRow(r.ID, it)

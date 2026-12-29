@@ -2,6 +2,8 @@
   <img src=".github/banner.png" width="800" alt="A bar along the bottom of a screen, with a list of pull requests open above it" />
 </p>
 
+<p align="center"><img src=".github/icon.svg" width="72" alt="The Chyron icon: a small TV with a blue line at the bottom of its screen" /></p>
+
 <h3 align="center"><code>chyron</code></h3>
 <h6 align="center">A thin bar for whatever your scripts have to say.</h6>
 

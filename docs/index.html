@@ -69,7 +69,7 @@ footer { padding: 90px 0 30px; display: flex; flex-wrap: wrap; gap: 8px 26px; fo
 #chyron { position: fixed; z-index: 5; --h: 50px; --m: 14px; --t: 15px; left: var(--m); right: var(--m); bottom: var(--m); height: var(--h); font-size: var(--t); font-weight: 500; line-height: 1.35; user-select: none; -webkit-user-select: none; }
 #bar { position: absolute; inset: 0; display: flex; align-items: center; border-radius: 25px; background: var(--bar); color: var(--seen); box-shadow: inset 0 0 0 1px var(--edge); filter: drop-shadow(0 8px 24px rgb(0 0 0 / 35%)); overflow: hidden; }
 #fold, #open { width: var(--h); height: var(--h); flex: none; display: grid; place-items: center; color: var(--icon); } #chyron .tv { width: calc(var(--h) * .44); height: calc(var(--h) * .44); }
-#topics { flex: 1; min-width: 0; display: flex; align-items: center; gap: 5px; height: 100%; padding-right: 14px; }
+#topics { flex: 1; min-width: 0; display: flex; align-items: center; gap: 5px; height: 100%; padding: 0 14px 0 5px; }
 .topic { position: relative; flex: none; display: flex; align-items: center; gap: 9px; height: calc(100% - 8px); padding: 0 12px; border-radius: 7px; white-space: nowrap; max-width: 80vw; } .topic span { overflow: hidden; text-overflow: ellipsis; }
 .topic:hover, .topic[aria-expanded=true] { background: rgb(var(--ink) / 8%); }
 .topic.new { color: var(--text); } .topic.urgent { color: color-mix(in srgb, var(--c) 72%, var(--tone)); }
@@ -81,7 +81,7 @@ footer { padding: 90px 0 30px; display: flex; flex-wrap: wrap; gap: 8px 26px; fo
 #open { position: absolute; z-index: 1; left: 0; top: 0; border-radius: 50%; background: var(--bar); } #ring { position: absolute; inset: 0; fill: none; stroke-width: 2.2; stroke-linecap: round; } #ring circle { stroke: rgb(var(--ink) / 20%); } #ring .on { stroke: var(--c); }
 #ripple { position: absolute; left: 0; top: 0; width: var(--h); height: var(--h); border-radius: 50%; pointer-events: none; opacity: 0; background: color-mix(in srgb, var(--c) 22%, transparent); box-shadow: inset 0 0 0 1px var(--c); }
 /* What is left of the bar when it is folded: the dot lies on it, and its topics are where they are on the bar. */
-#tip { position: absolute; left: 0; top: 0; height: var(--h); padding: 0 9px 0 var(--h); border-radius: 25px; background: var(--bar); box-shadow: inset 0 0 0 1px var(--edge); display: flex; align-items: center; gap: 5px; }
+#tip { position: absolute; left: 0; top: 0; height: var(--h); padding: 0 9px 0 calc(var(--h) + 5px); border-radius: 25px; background: var(--bar); box-shadow: inset 0 0 0 1px var(--edge); display: flex; align-items: center; gap: 5px; }
 #tip .topic { max-width: min(80vw, 100vw - 150px); } #tip .topic + .topic::before { content: ""; position: absolute; left: -3px; top: 25%; bottom: 25%; width: 1px; background: rgb(var(--ink) / 11%); }
 #gear { position: relative; flex: none; width: 46px; height: 100%; display: grid; place-items: center; color: var(--seen); } #gear:hover, #gear[aria-expanded=true] { color: var(--text); }
 #gear::before { content: ""; position: absolute; left: 0; top: 28%; bottom: 28%; width: 1px; background: rgb(var(--ink) / 11%); } .right #gear::before { left: auto; right: 0; }
@@ -114,8 +114,8 @@ footer { padding: 90px 0 30px; display: flex; flex-wrap: wrap; gap: 8px 26px; fo
 #chyron { pointer-events: none; } #chyron > :not(#ripple) { pointer-events: auto; }
 #bar { touch-action: none; } #open { touch-action: none; cursor: grab; } #open.dragged { cursor: grabbing; }
 #chyron.top { top: var(--m); bottom: auto; } .top #list { bottom: auto; top: calc(var(--h) + 8px); }
-.right #open, .right #ripple { left: auto; right: 0; } .right #tip { left: auto; right: 0; flex-direction: row-reverse; padding: 0 var(--h) 0 9px; } .right #tip .topic + .topic::before { left: auto; right: -3px; }
-.right #bar { flex-direction: row-reverse; } .right #topics { flex-direction: row-reverse; padding: 0 0 0 14px; } .right #more { margin: 0 auto 0 0; }
+.right #open, .right #ripple { left: auto; right: 0; } .right #tip { left: auto; right: 0; flex-direction: row-reverse; padding: 0 calc(var(--h) + 5px) 0 9px; } .right #tip .topic + .topic::before { left: auto; right: -3px; }
+.right #bar { flex-direction: row-reverse; } .right #topics { flex-direction: row-reverse; padding: 0 5px 0 14px; } .right #more { margin: 0 auto 0 0; }
 @media (max-width: 760px) { .versus, .recipe, .facts { grid-template-columns: minmax(0, 1fr); } .recipe { gap: 18px; padding: 20px; } header nav { gap: 18px; } .prompt { flex-wrap: wrap; } .prompt .go { width: 100%; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .note { transition: none; } }
 </style>

@@ -61,6 +61,8 @@ func (a *app) drag(isBar bool) {
 			moved = true
 			if isBar {
 				a.barPressed()
+			} else {
+				a.dotDragged()
 			}
 		}
 		if moved {
@@ -99,3 +101,10 @@ func glide(w *application.WebviewWindow, to bar.Rect, seconds float64) {
 		time.Sleep(time.Duration(seconds / steps * float64(time.Second)))
 	}
 }
+
+func setFrame(w *application.WebviewWindow, r bar.Rect) {
+	w.SetSize(r.W, r.H)
+	w.SetPosition(r.X, r.Y)
+}
+
+func crop(w *application.WebviewWindow, r, _ bar.Rect) { setFrame(w, r) }

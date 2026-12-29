@@ -75,9 +75,11 @@ footer { padding: 90px 0 30px; display: flex; flex-wrap: wrap; gap: 8px 26px; fo
 #more { margin-left: auto; }
 #list { position: absolute; bottom: 58px; width: min(400px, 100%); padding: 5px; border-radius: 12px; background: var(--bar); box-shadow: inset 0 0 0 1px var(--edge), 0 18px 50px rgb(0 0 0 / 45%); }
 .row { display: flex; align-items: center; gap: 11px; width: 100%; padding: 9px 12px; border-radius: 8px; text-align: left; color: var(--seen); } .row.new { color: var(--text); } .row:hover { background: rgb(255 255 255 / 8%); }
-#open { position: absolute; left: 0; top: 0; border-radius: 50%; background: var(--bar); } #ring { position: absolute; inset: 0; fill: none; stroke-width: 2.2; stroke-linecap: round; } #ring circle { stroke: rgb(255 255 255 / 20%); } #ring .on { stroke: var(--c); }
+#open { position: absolute; z-index: 1; left: 0; top: 0; border-radius: 50%; background: var(--bar); } #ring { position: absolute; inset: 0; fill: none; stroke-width: 2.2; stroke-linecap: round; } #ring circle { stroke: rgb(255 255 255 / 20%); } #ring .on { stroke: var(--c); }
 #ripple { position: absolute; left: 0; top: 0; width: 50px; height: 50px; border-radius: 50%; pointer-events: none; opacity: 0; background: color-mix(in srgb, var(--c) 22%, transparent); box-shadow: inset 0 0 0 1px var(--c); }
-#tip { position: absolute; left: 58px; top: 5px; height: 40px; padding: 0 15px; border-radius: 12px; background: var(--bar); color: #ff9aa3; display: flex; align-items: center; gap: 9px; box-shadow: inset 0 0 0 1px var(--edge); white-space: nowrap; }
+/* What is left of the bar when it is folded: the dot lies on it, and its topics are where they are on the bar. */
+#tip { position: absolute; left: 0; top: 0; height: 50px; padding: 0 9px 0 50px; border-radius: 25px; background: var(--bar); box-shadow: inset 0 0 0 1px var(--edge); display: flex; align-items: center; gap: 5px; }
+#tip .topic { max-width: min(80vw, 100vw - 150px); } #tip .topic + .topic::before { content: ""; position: absolute; left: -3px; top: 25%; bottom: 25%; width: 1px; background: rgb(255 255 255 / 11%); }
 #menu { position: fixed; z-index: 9; min-width: 190px; max-width: 320px; padding: 5px; border-radius: 11px; background: #22232c; color: var(--text); font-size: 14px; font-weight: 500; line-height: 1.35; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 14%), 0 18px 50px rgb(0 0 0 / 50%); user-select: none; -webkit-user-select: none; }
 #menu b { display: block; padding: 5px 10px 4px; font-size: 12px; color: var(--seen); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #menu button { display: flex; justify-content: space-between; gap: 20px; width: 100%; padding: 5px 10px; border-radius: 6px; text-align: left; } #menu button:hover, #menu button:focus { background: #3a78e0; color: #fff; outline: 0; }
@@ -86,8 +88,8 @@ footer { padding: 90px 0 30px; display: flex; flex-wrap: wrap; gap: 8px 26px; fo
 #chyron { pointer-events: none; } #chyron > :not(#ripple) { pointer-events: auto; }
 #bar { touch-action: none; } #open { touch-action: none; cursor: grab; } #open.dragged { cursor: grabbing; }
 #chyron.top { top: 14px; bottom: auto; } .top #list { bottom: auto; top: 58px; }
-.right #open, .right #ripple { left: auto; right: 0; } .right #tip { left: auto; right: 58px; }
-.right #bar { flex-direction: row-reverse; } .right #topics { justify-content: flex-end; padding: 0 0 0 14px; } .right #more { order: -1; margin: 0 auto 0 0; }
+.right #open, .right #ripple { left: auto; right: 0; } .right #tip { left: auto; right: 0; flex-direction: row-reverse; padding: 0 50px 0 9px; } .right #tip .topic + .topic::before { left: auto; right: -3px; }
+.right #bar { flex-direction: row-reverse; } .right #topics { flex-direction: row-reverse; padding: 0 0 0 14px; } .right #more { margin: 0 auto 0 0; }
 @media (max-width: 760px) { .versus, .recipe, .facts { grid-template-columns: minmax(0, 1fr); } .recipe { gap: 18px; padding: 20px; } header nav { gap: 18px; } .prompt { flex-wrap: wrap; } .prompt .go { width: 100%; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .note { transition: none; } }
 </style>
@@ -160,9 +162,9 @@ curl -fsSL -o ~/.claude/skills/chyron/SKILL.md \
 
 <aside id="chyron" aria-label="A copy of Chyron, running in this page">
   <div id="ripple"></div>
-  <div id="bar"><button id="fold" aria-label="Fold the bar into a dot"><svg class="tv" width="20" height="20" viewBox="0 0 16 16"><path d="M5 .9 8 3.9 11 .9M4.3 4.2h7.4a2.6 2.6 0 0 1 2.6 2.6v4.8a2.6 2.6 0 0 1-2.6 2.6H4.3a2.6 2.6 0 0 1-2.6-2.6V6.8a2.6 2.6 0 0 1 2.6-2.6z"/><path class="line" d="M5 11h6"/></svg></button><div id="topics"></div></div>
+  <div id="bar"><button id="fold" aria-label="Fold the bar into a dot"><svg class="tv" width="22" height="22" viewBox="0 0 16 16"><path d="M5 .9 8 3.9 11 .9M4.3 4.2h7.4a2.6 2.6 0 0 1 2.6 2.6v4.8a2.6 2.6 0 0 1-2.6 2.6H4.3a2.6 2.6 0 0 1-2.6-2.6V6.8a2.6 2.6 0 0 1 2.6-2.6z"/><path class="line" d="M5 11h6"/></svg></button><div id="topics"></div></div>
   <button id="open" aria-label="Open the bar" hidden><svg id="ring" viewBox="0 0 44 44"></svg><svg class="tv" width="22" height="22" viewBox="0 0 16 16"><path d="M5 .9 8 3.9 11 .9M4.3 4.2h7.4a2.6 2.6 0 0 1 2.6 2.6v4.8a2.6 2.6 0 0 1-2.6 2.6H4.3a2.6 2.6 0 0 1-2.6-2.6V6.8a2.6 2.6 0 0 1 2.6-2.6z"/><path class="line" d="M5 11h6"/></svg></button>
-  <div id="tip" hidden><i class="dot urgent"></i><span></span></div>
+  <div id="tip" hidden></div>
   <div id="list" hidden></div>
 </aside>
 <div id="menu" role="menu" hidden></div>
@@ -172,7 +174,7 @@ const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); e.className = cls; e.append(...kids); return e; };
 
 // A small copy of the app's rules: what is new, what glows, and what doesn't fit.
-let every = [], topics = [], folded = false, opened = '', tipTimer = 0;
+let every = [], topics = [], folded = false, opened = '';
 const ranks = ['urgent', 'warn', 'info', 'good'], worst = ts => ranks.find(l => ts.some(t => t.new && t.level === l));
 // every has all topics, and topics those that show: not the ones that were dismissed or muted.
 const muted = new Set(), rowKey = (t, r) => t.id + '\n' + r.text;
@@ -203,8 +205,6 @@ function announce(ts) {
   $('ripple').className = worst(ts) ?? 'info';
   if (calm.matches) $('ripple').animate({ opacity: [0, 1, 0], transform: ['scale(1.4)', 'scale(1.4)'] }, 1600);
   else { $('ripple').animate({ transform: ['none', 'scale(2.4)'] }, { duration: 1600, easing: 'cubic-bezier(.2,.6,.4,1)' }); $('ripple').animate({ opacity: [1, 1, 0], offset: [0, .45, 1] }, 1600); }
-  const urgent = ts.find(t => t.news && t.level === 'urgent');
-  if (urgent) { $('tip').lastChild.textContent = urgent.text; $('tip').hidden = false; clearTimeout(tipTimer); tipTimer = setTimeout(() => $('tip').hidden = true, 4000); }
 }
 // What is new asks for attention again after 30 seconds, but not while the pointer is there.
 const again = 30000; let due = 0;
@@ -221,35 +221,67 @@ function button(t) {
   e.onclick = () => { if (t.rows) opened = opened === t.id ? '' : t.id; else { t.new = false; opened = ''; } draw(); };
   return e;
 }
+function rest(ts) {
+  const m = el('button', 'topic info ' + (ts.some(t => t.new) ? 'new' : ''), el('span', '', '+' + ts.length)); m.id = 'more';
+  m.onclick = () => { opened = opened === '+' ? '' : '+'; draw(); };
+  return m;
+}
 function draw() {
   sift();
   const box = $('topics'), all = [...topics].sort((a, b) => (b.level === 'urgent') - (a.level === 'urgent')), hidden = [];
   const fill = () => {
     box.replaceChildren(...all.map(button));
-    if (hidden.length) { const m = el('button', 'topic info ' + (hidden.some(t => t.new) ? 'new' : ''), el('span', '', '+' + hidden.length)); m.id = 'more'; m.onclick = () => { opened = opened === '+' ? '' : '+'; draw(); }; box.append(m); }
+    if (hidden.length) { box.append(rest(hidden)); }
   };
   if (!folded) for (fill(); all.length > 1 && box.scrollWidth > box.clientWidth; fill()) {
     const i = Math.max(all.findIndex(t => !t.new && t.level !== 'urgent'), 0); // seen ones go first
     hidden.push(...all.splice(all[i].new && all[i].level === 'urgent' ? all.length - 1 : i, 1));
   }
-  const t = topics.find(t => t.id === opened), rows = opened === '+' ? hidden : t?.rows;
-  $('list').hidden = folded || !rows?.length;
+  $('bar').hidden = folded; $('open').hidden = !folded;
+  strip();
+  const t = topics.find(t => t.id === opened), rows = opened === '+' ? (folded ? tucked : hidden) : t?.rows;
+  $('list').hidden = !rows?.length;
   if (!$('list').hidden) {
     $('list').replaceChildren(...rows.map(r => { const e = el('button', `row ${r.level ?? 'info'} ${r.new ? 'new' : ''}`, el('i', 'dot'), r.text); e.of = t ? [t, r] : [r]; e.onclick = () => { r.new = false; r.rows?.forEach(x => x.new = false); if (t) t.new = t.rows.some(x => x.new); draw(); }; return e; }));
-    const from = opened === '+' ? $('more') : [...box.children].find(e => e.dataset.id === opened), w = $('chyron').clientWidth;
-    $('list').style.left = Math.max(0, Math.min(from ? from.offsetLeft : 50, w - Math.min(400, w))) + 'px';
+    const line = folded ? $('tip') : box, from = [...line.children].find(e => opened === '+' ? e.id === 'more' : e.dataset.id === opened), w = $('chyron').clientWidth;
+    $('list').style.left = Math.max(0, Math.min(from ? from.offsetLeft + (folded ? line.offsetLeft : 0) : 50, w - Math.min(400, w))) + 'px';
   } else opened = '';
-  $('bar').hidden = folded; $('open').hidden = !folded; if (!folded) $('tip').hidden = true;
   const n = topics.length, L = 2 * Math.PI * 18.8, gap = n > 1 ? 5 : 0;
   $('ring').replaceChildren(...topics.map((t, i) => { const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
     for (const [k, v] of Object.entries({ cx: 22, cy: 22, r: 18.8, class: t.new ? 'on ' + t.level : '', 'stroke-dasharray': `${L / n - gap} ${L - L / n + gap}`, transform: `rotate(${-90 + 360 * i / n + gap / 2 / L * 360} 22 22)` })) c.setAttribute(k, v); return c; }));
 }
+// The strip holds what is urgent until it was seen, and the rest of what is new while the pointer is there. The answer is
+// how much of the bar is left with it.
+let there = false, justFolded = false, kept = [], tucked = [];
+function strip() {
+  const all = there || folded && opened, tip = $('tip'), cells = topics.filter(t => t.new && (all || t.level === 'urgent') || all && kept.includes(t.id)).sort((a, b) => (b.level === 'urgent') - (a.level === 'urgent')).map(button);
+  kept = all ? cells.map(c => c.dataset.id) : []; tucked = []; // what was clicked keeps its place meanwhile
+  if (!cells.length) { tip.hidden = true; return 50; }
+  tip.replaceChildren(...cells); tip.hidden = false;
+  while (tip.offsetWidth > $('chyron').clientWidth && cells.length > 1) { // the oldest go first, as on the bar
+    const [gone] = cells.splice(Math.max(cells.findLastIndex(c => c.of[0].level !== 'urgent'), 0), 1);
+    tucked.push(gone.of[0]); tip.replaceChildren(...cells, rest(tucked));
+  }
+  const w = tip.offsetWidth; tip.hidden = !folded || !!from && moved;
+  return w;
+}
+const at = () => ['open', 'tip', 'list'].some(id => $(id).matches(':hover'));
+function reveal() {
+  if (there || justFolded || !folded || from) return;
+  const tip = $('tip'), was = tip.hidden ? 50 : tip.offsetWidth; there = true; draw();
+  const more = tip.offsetWidth - was;
+  if (more > 0 && !calm.matches) tip.animate({ clipPath: [`inset(0 ${right() ? 0 : more}px 0 ${right() ? more : 0}px round 25px)`, 'inset(0 0 0 0 round 25px)'] }, { duration: 380, easing: 'cubic-bezier(.2,.8,.3,1)' });
+}
+for (const id of ['open', 'tip', 'list']) {
+  $(id).addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') setTimeout(() => at() && reveal(), 350); });
+  $(id).addEventListener('pointerleave', () => setTimeout(() => { if (!at()) justFolded = false; if (folded && !at() && $('menu').hidden) { there = false; opened = ''; draw(); } }, 300));
+}
 async function fold(on) {
   if (on === folded) return;
-  const w = $('bar').clientWidth || $('chyron').clientWidth, rest = w - 50 + 'px', clip = [`inset(0 ${right() ? 0 : rest} 0 ${right() ? rest : 0} round 25px)`, 'inset(0 0 0 0 round 25px)'];
-  opened = ''; if (!on) { folded = false; draw(); }
+  const w = $('bar').clientWidth || $('chyron').clientWidth, cut = Math.max(0, w - strip()) + 'px', clip = [`inset(0 ${right() ? 0 : cut} 0 ${right() ? cut : 0} round 25px)`, 'inset(0 0 0 0 round 25px)'];
+  opened = ''; there = false; if (!on) { folded = false; draw(); }
   if (!calm.matches) await $('bar').animate({ clipPath: on ? clip.reverse() : clip }, { duration: on ? 440 : 600, easing: 'cubic-bezier(.35,.6,.2,1)' }).finished;
-  folded = on; draw();
+  folded = on; justFolded = on && $('chyron').matches(':hover'); draw(); // the pointer is still where the TV was clicked
 }
 const right = () => $('chyron').classList.contains('right');
 $('fold').onclick = () => fold(true);
@@ -264,6 +296,7 @@ $('open').onpointermove = e => {
 };
 const drop = () => {
   from = null; if (!moved) return;
+  draw();
   const dot = $('open'), a = dot.getBoundingClientRect();
   dot.classList.remove('dragged'); dot.style.transform = '';
   $('chyron').classList.toggle('top', a.y + 25 < innerHeight / 2); $('chyron').classList.toggle('right', a.x + 25 >= innerWidth / 2);

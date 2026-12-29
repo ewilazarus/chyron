@@ -16,6 +16,7 @@ type screen struct {
 	bar, list Rect // zero when hidden
 	dot       Rect
 	full      Rect
+	from      int
 	tip       *Tip
 	tipAt     Rect
 	frames    []Frame
@@ -30,16 +31,17 @@ type screen struct {
 	runs      []string
 	onBar     [2]int
 	onList    [2]int
+	onTip     [2]int
 }
 
-func (s *screen) ShowBar(r Rect)              { s.bar, s.dot = r, Rect{} }
+func (s *screen) ShowBar(r Rect, strip int)   { s.bar, s.dot, s.from = r, Rect{}, strip }
 func (s *screen) ShowDot(r, full Rect)        { s.bar, s.dot, s.full = Rect{}, r, full }
 func (s *screen) HideBar()                    { s.bar, s.dot = Rect{}, Rect{} }
 func (s *screen) Glow()                       { s.glows++ }
 func (s *screen) Ripple(level string, r Rect) { s.ripples, s.rippleAt = append(s.ripples, level), r }
 func (s *screen) DrawTip(t Tip)               { s.tip = &t }
-func (s *screen) PlaceTip(r Rect)             { s.tipAt = r }
-func (s *screen) HideTip()                    { s.tip, s.tipAt = nil, Rect{} }
+func (s *screen) PlaceTip(r, _ Rect)          { s.tipAt = r }
+func (s *screen) HideTip(bool)                { s.tip, s.tipAt = nil, Rect{} }
 func (s *screen) DrawBar(f Frame)             { s.frames = append(s.frames, f) }
 func (s *screen) ShowList(r Rect, rows []Row, opened bool) {
 	s.list, s.rows, s.opened = r, rows, opened
@@ -50,6 +52,7 @@ func (s *screen) MarkRows(id, rows string, isNew bool) {
 	s.marked = append(s.marked, fmt.Sprint(id, " ", rows, " ", isNew))
 }
 func (s *screen) PointBar(x, y int)      { s.onBar = [2]int{x, y} }
+func (s *screen) PointTip(x, y int)      { s.onTip = [2]int{x, y} }
 func (s *screen) PointList(x, y int)     { s.onList = [2]int{x, y} }
 func (s *screen) OpenLink(link string)   { s.links = append(s.links, link) }
 func (s *screen) Run(id, command string) { s.runs = append(s.runs, id+": "+command) }
@@ -814,5 +817,5 @@ func TestMarkingShowsAtOnceAndQuietly(t *testing.T) {
 	w.bar.Mark("fire", true)
 	w.pass(time.Second)
 	want(t, "new", cell("fire").New, true)
-	want(t, "doesn't peek out", w.tips(), []string(nil))
+	want(t, "beside the dot", w.tips(), []string{"fire"})
 }

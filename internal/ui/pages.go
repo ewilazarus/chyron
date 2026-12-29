@@ -60,7 +60,11 @@ func (a *app) pages() http.Handler {
 	})
 	on("click", func(get func(string) string) any {
 		var isNew bool
-		a.run(func() { a.bar.Click(get("id"), get("url"), number(get("x"))); isNew = a.bar.IsNew(get("id")) })
+		click := a.bar.Click
+		if get("page") == "tip" {
+			click = a.bar.ClickTip
+		}
+		a.run(func() { click(get("id"), get("url"), number(get("x"))); isNew = a.bar.IsNew(get("id")) })
 		return isNew
 	})
 	on("row", func(get func(string) string) any {
@@ -72,23 +76,26 @@ func (a *app) pages() http.Handler {
 	})
 	on("scroll", func(get func(string) string) any { a.run(a.bar.Scrolled); return nil })
 	on("menu", func(get func(string) string) any {
-		window := a.win.bar
+		window, x := a.win.bar, number(get("x"))
 		switch get("from") {
 		case "list":
 			window = a.win.list
 		case "dot":
 			window = a.win.dot
+		case "tip": // the strip can go while its menu is open
+			window = a.win.dot
+			a.run(func() { x = a.bar.TipAt(x) })
 		}
 		var row *bar.Row
 		if r := (bar.Row{}); json.Unmarshal([]byte(get("row")), &r) == nil && !r.Topic {
 			row = &r
 		}
-		go a.openMenu(window, get("id"), row, number(get("x")), number(get("y")))
+		go a.openMenu(window, get("id"), row, x, number(get("y")))
 		return nil
 	})
 
 	on("hand", func(get func(string) string) any {
-		if hand := map[string]*atomic.Bool{"bar": &a.win.barHand, "list": &a.win.listHand, "dot": &a.win.dotHand}[get("page")]; hand != nil {
+		if hand := map[string]*atomic.Bool{"bar": &a.win.barHand, "list": &a.win.listHand, "dot": &a.win.dotHand, "tip": &a.win.tipHand}[get("page")]; hand != nil {
 			hand.Store(get("on") != "")
 		}
 		cursor(a.win.hand())
@@ -97,7 +104,9 @@ func (a *app) pages() http.Handler {
 	on("fold", func(get func(string) string) any { go a.fold(true); return nil })
 	on("drag", func(get func(string) string) any { go a.drag(get("page") == "bar"); return nil })
 	on("tip", func(get func(string) string) any {
-		a.run(func() { a.bar.TipSize(number(get("serial")), number(get("w")), number(get("h"))) })
+		a.run(func() {
+			a.bar.TipSize(number(get("serial")), number(get("w")), number(get("h")), get("over") != "", strings.Split(get("hidden"), "\n"))
+		})
 		return nil
 	})
 	on("repository/open", func(get func(string) string) any { a.win.OpenLink("https://github.com/ewilazarus/chyron"); return nil })

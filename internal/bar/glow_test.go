@@ -66,7 +66,7 @@ func TestTheDotRipples(t *testing.T) {
 	w.put(topics.Topic{ID: "a", Text: "A", Level: "good"})
 	w.pass(300 * time.Millisecond)
 	want(t, "arrives", w.win.ripples, []string{"good"})
-	want(t, "around the dot", w.win.rippleAt, Rect{2925, 1625, 86, 86})
+	want(t, "around the dot", w.win.rippleAt, Rect{2925, 1629, 86, 86})
 	w.put(topics.Topic{ID: "b", Text: "B", Level: "good"})
 	w.pass(300 * time.Millisecond)
 	want(t, "still going", w.win.ripples, []string{"good"})

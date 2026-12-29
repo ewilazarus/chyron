@@ -3,6 +3,8 @@ package ui
 /*
 #cgo LDFLAGS: -framework QuartzCore
 void dotPrepare(void *dot, void *bar, void *tip, void *ripple);
+void setFrame(void *window, double x, double y, double w, double h);
+void crop(void *window, double x, double y, double w, double h, double roomX, double roomY, double roomW, double roomH);
 void dotGlide(void *window, double x, double y, double seconds);
 */
 import "C"
@@ -31,6 +33,9 @@ func dotClicked() { go dragged.dotClicked() }
 //export dotDropped
 func dotDropped(x, y C.double) { go dragged.dotDropped(int(x), int(y)) }
 
+//export dotDragged
+func dotDragged() { go dragged.dotDragged() }
+
 //export barPressed
 func barPressed() { go dragged.barPressed() }
 
@@ -49,4 +54,16 @@ func (a *app) drag(bool) {}
 func glide(w *application.WebviewWindow, to bar.Rect, seconds float64) {
 	C.dotGlide(w.NativeWindow(), C.double(to.X), C.double(to.Y), C.double(seconds))
 	time.Sleep(time.Duration(seconds * float64(time.Second)))
+}
+
+func setFrame(w *application.WebviewWindow, r bar.Rect) {
+	if p := w.NativeWindow(); p != nil {
+		C.setFrame(p, C.double(r.X), C.double(r.Y), C.double(r.W), C.double(r.H))
+	}
+}
+
+func crop(w *application.WebviewWindow, r, room bar.Rect) {
+	if p := w.NativeWindow(); p != nil {
+		C.crop(p, C.double(r.X), C.double(r.Y), C.double(r.W), C.double(r.H), C.double(room.X), C.double(room.Y), C.double(room.W), C.double(room.H))
+	}
 }

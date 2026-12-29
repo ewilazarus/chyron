@@ -84,14 +84,14 @@ type Layout struct {
 // Windows is what the bar needs from the screen. A pointer position of -1, -1 means it left.
 type Windows interface {
 	// ShowBar opens the bar from the dot, if that is what was there.
-	ShowBar(r Rect)
+	ShowBar(r Rect, strip int)
 	// ShowDot folds the bar, if that is what was there. full is where it will open again.
 	ShowDot(r, full Rect)
 	HideBar() // or the dot
 	// DrawTip prepares the label beside the dot. TipSize answers with where to put it.
 	DrawTip(Tip)
-	PlaceTip(Rect)
-	HideTip()
+	PlaceTip(r, room Rect) // room is as wide as the bar
+	HideTip(slowly bool)
 	DrawBar(Frame)               // what arrived glows
 	Glow()                       // so does everything that is new
 	Ripple(level string, r Rect) // from the dot, which is in the middle of r
@@ -102,6 +102,7 @@ type Windows interface {
 	// MarkRows changes the line under a list, without waiting for the next DrawBar. No topic moves.
 	MarkRows(id, rows string, isNew bool)
 	PointBar(x, y int) // or the dot
+	PointTip(x, y int)
 	PointList(x, y int)
 	OpenLink(link string)
 	// Run starts a shell command and reports back through Finished.
@@ -153,8 +154,12 @@ type Bar struct {
 	over    time.Time // when the pointer came
 	pressed bool      // the dot is, or the bar is being dragged
 	tip     *Tip      // the label there is
-	peeks   []string  // urgent topics that just came
-	peekEnd time.Time
+	dragged bool      // the dot is
+	folded  bool      // the bar has just been folded, and the pointer may still be where the TV was clicked
+	tipRect Rect
+	inTip   bool
+	shown   []string // the topics on the strip while the pointer is there
+	tucked  []string // those that didn't fit on it
 
 	lit     map[string][]string // the new rows of each list, when last drawn
 	again   time.Time           // when what is new asks for attention again; zero if nothing is
@@ -179,6 +184,9 @@ func (b *Bar) Changed() {
 // SetLook always draws everything again, also for a page that had to reload.
 func (b *Bar) SetLook(l Look) {
 	b.closeList()
+	if l.TextSize != b.look.TextSize { // it has to be measured again
+		b.hideTip(false)
+	}
 	b.look, b.force = l, true
 }
 
@@ -221,7 +229,7 @@ func (b *Bar) Tick(pointer func() (x, y int)) time.Duration {
 
 // held is true while the pointer moves over the bar: a click must hit what the user saw.
 func (b *Bar) held(now time.Time) bool {
-	return !b.look.Folded && (b.inBar || b.inList) && now.Sub(b.moved) < settle
+	return (b.inBar && !b.look.Folded || b.inTip || b.inList) && now.Sub(b.moved) < settle
 }
 
 // Scrolled is as good as a moved pointer: somebody is reading.
@@ -267,7 +275,6 @@ func (b *Bar) draw(now time.Time) {
 			cells[i].Arrived = cells[i].New && !wasNew[cells[i].ID] && !cells[i].Quiet
 		}
 		news = worst(cells, func(c Cell) bool { return c.Arrived || c.Grew })
-		b.arrived(cells, now)
 		b.serial++
 		b.frame = b.serial
 		b.win.DrawBar(Frame{b.serial, cells})
@@ -278,17 +285,17 @@ func (b *Bar) draw(now time.Time) {
 		rect = DotRect(b.screen, b.look)
 	}
 	if !b.visible || rect != b.rect || at != b.at {
+		strip := b.strip().W
+		b.folded = b.look.Folded && b.visible && b.rect == b.at
 		b.visible, b.rect, b.at = true, rect, at
 		b.closeList()
-		if b.tip != nil {
-			b.tip = nil
-			b.win.HideTip()
-		}
 		b.inBar = false // the pointer is somewhere else on it now
 		if b.look.Folded {
+			b.hideTip(false)
 			b.win.ShowDot(rect, at)
 		} else {
-			b.win.ShowBar(rect)
+			b.win.ShowBar(rect, strip)
+			b.hideTip(false) // the bar has come up below the strip
 		}
 	}
 	if news != "" {
@@ -537,9 +544,9 @@ func (b *Bar) showList(id string, x int) {
 	if b.open == id && slices.Equal(rows, b.rows) {
 		return
 	}
-	r := Rect{W: min(int(34*b.look.TextSize), b.rect.W), Y: b.rect.Y + b.rect.H + Gap}
+	r := Rect{W: min(int(34*b.look.TextSize), b.at.W), Y: b.rect.Y + b.rect.H + Gap}
 	r.H = min(min(len(rows), maxRows)*RowHeight(b.look)+10, b.screen.H-b.look.Margin-b.rect.H-2*Gap)
-	r.X = max(b.rect.X, min(b.rect.X+x, b.rect.X+b.rect.W-r.W))
+	r.X = max(b.at.X, min(b.at.X+x, b.at.X+b.at.W-r.W))
 	if !b.look.Top {
 		r.Y = b.rect.Y - Gap - r.H
 	}
@@ -557,7 +564,11 @@ func (b *Bar) rowsOf(id string) []Row {
 	views := b.store.Views()
 	rows := []Row{}
 	if id == More {
-		for _, id := range b.behind {
+		behind := b.behind
+		if b.look.Folded {
+			behind = b.tucked
+		}
+		for _, id := range behind {
 			if v, ok := find(views, id); ok {
 				rows = append(rows, Row{ID: id, Text: v.Text, URL: v.URL, Icon: v.Icon, Level: v.Level, New: v.New,
 					Topic: true, List: v.Items != nil})
@@ -591,6 +602,12 @@ func (b *Bar) point(pointer func() (x, y int), now time.Time) {
 		b.x, b.y, b.moved = x, y, now
 	}
 	inBar, inList := b.rect.has(x, y), b.open != "" && b.listRect.has(x, y)
+	inTip := !inBar && b.strip().has(x, y)
+	if inTip && (moved || !b.inTip) {
+		b.win.PointTip(x-b.tipRect.X, y-b.tipRect.Y)
+	} else if !inTip && b.inTip {
+		b.win.PointTip(-1, -1)
+	}
 	if inBar && (moved || !b.inBar) {
 		b.win.PointBar(x-b.rect.X, y-b.rect.Y)
 	} else if !inBar && b.inBar {
@@ -601,12 +618,13 @@ func (b *Bar) point(pointer func() (x, y int), now time.Time) {
 	} else if !inList && b.inList {
 		b.win.PointList(-1, -1)
 	}
-	if inBar && !b.inBar {
+	if (inBar || inTip) && !b.inBar && !b.inTip {
 		b.over = now
 	}
-	b.inBar, b.inList = inBar, inList
+	b.folded = b.folded && (inBar || inTip)
+	b.inBar, b.inTip, b.inList = inBar, inTip, inList
 	switch {
-	case b.open == "" || inBar || inList:
+	case b.open == "" || inBar || inTip || inList:
 		b.left = time.Time{}
 	case b.left.IsZero():
 		b.left = now
@@ -618,7 +636,11 @@ func (b *Bar) point(pointer func() (x, y int), now time.Time) {
 // pointerWait reads the pointer often only where it matters.
 func (b *Bar) pointerWait(now time.Time) time.Duration {
 	still := now.Sub(b.moved)
-	isNear := b.x >= b.rect.X-near && b.x < b.rect.X+b.rect.W+near && b.y >= b.rect.Y-near && b.y < b.rect.Y+b.rect.H+near
+	r := b.rect
+	if s := b.strip(); s.W > 0 {
+		r = s
+	}
+	isNear := b.x >= r.X-near && b.x < r.X+r.W+near && b.y >= r.Y-near && b.y < r.Y+r.H+near
 	switch {
 	case (b.open != "" || isNear) && still < settle:
 		return 33 * time.Millisecond

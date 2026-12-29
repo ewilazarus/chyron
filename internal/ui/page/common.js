@@ -13,6 +13,34 @@ function icon(value) {
 const level = l => ['good', 'warn', 'urgent'].includes(l) ? l : 'info';
 const ask = async (path, args = {}) => (await fetch(`/ui/${path}?` + new URLSearchParams(args))).json();
 
+// A topic as it is on the bar.
+const line = rows => el('span', 'rows', ...[...rows].map(r => el('i', r === '1' ? 'on' : '')));
+function cell(t) {
+  const e = el('div', `item ${level(t.level)}`, ...(t.new && !t.rows ? [el('span', 'dot')] : []), icon(t.running ? 'f252' : t.icon), el('span', 'text', t.text));
+  if (t.rows) e.append(line(t.rows));
+  for (const name of ['new', 'stale']) e.classList.toggle(name, !!t[name]);
+  e.topic = t;
+  return e;
+}
+// The strip beside the dot is what is left of the bar when it is folded. The answer is its width. When there is no
+// room for all, the urgent ones stay the longest and the oldest go first, as on the bar.
+function strip(e, topics, space) {
+  const cells = topics.map(cell), more = cell({ id: '+', text: '', new: true, level: 'urgent' });
+  more.firstChild.remove();
+  e.tucked = [];
+  e.classList.add('tail');
+  e.replaceChildren(...cells);
+  for (let n = 1; e.offsetWidth > space && cells.length > 1; n++) {
+    const i = cells.findLastIndex(c => c.topic.level !== 'urgent');
+    const [gone] = cells.splice(Math.max(i, 0), 1);
+    gone.remove();
+    e.tucked.push(gone.topic.id);
+    more.lastChild.textContent = `+${n}`;
+    e.append(more);
+  }
+  return e.offsetWidth;
+}
+
 // The theme is light, dark or system.
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
 let wanted = 'dark';
@@ -27,6 +55,11 @@ function look(s) {
   document.documentElement.classList.toggle('see-through', s.rolls);
   document.documentElement.style.setProperty('--size', s.size + 'px');
   document.documentElement.style.setProperty('--row', s.row + 'px');
+  // Even numbers, or the TV would be rounded to another pixel in the dot than on the bar.
+  const even = n => 2 * Math.round(n / 2) + 'px';
+  document.documentElement.style.setProperty('--dot', s.dot + 'px');
+  document.documentElement.style.setProperty('--logo', even(Math.min(s.size * 1.2, s.dot / 2)));
+  document.documentElement.style.setProperty('--home', even(s.size * 2.376));
   document.documentElement.style.setProperty('--radius', s.radius + 'px');
   for (const [name, value] of Object.entries(s.colors)) document.documentElement.style.setProperty('--' + name, value); // empty removes it
 }

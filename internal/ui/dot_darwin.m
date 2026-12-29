@@ -1,3 +1,4 @@
+#include <stdbool.h>
 #import <AppKit/AppKit.h>
 #import <QuartzCore/QuartzCore.h>
 #include "_cgo_export.h"
@@ -36,6 +37,7 @@ static void follow(NSWindow *dot, NSWindow *bar) {
 				if (!moved && hypot(at.x - from.x, at.y - from.y) >= 5) {
 					moved = YES;
 					if (w == bar) barPressed();
+					else dotDragged();
 				}
 				// The bar only goes up and down, unless it is taken to another screen.
 				CGFloat x = w == bar && NSPointInRect(at, home) ? 0 : at.x - from.x;
@@ -60,8 +62,11 @@ void dotPrepare(void *dot, void *bar, void *tip, void *ripple) {
 	NSWindow *d = (NSWindow *)dot, *b = (NSWindow *)bar, *t = (NSWindow *)tip, *r = (NSWindow *)ripple;
 	dispatch_async(dispatch_get_main_queue(), ^{
 		for (NSWindow *w in @[d, b, t, r]) seeThrough(w.contentView);
-		d.level = t.level = NSFloatingWindowLevel + 1; // the bar unrolls from under it
-		t.ignoresMouseEvents = r.ignoresMouseEvents = YES;
+		t.level = NSFloatingWindowLevel + 1; // the bar unrolls from under it
+		d.level = NSFloatingWindowLevel + 2; // and the strip starts below the dot
+		r.ignoresMouseEvents = YES;
+		// The system would make them grow and shrink a little as they come and go, with what is in them.
+		for (NSWindow *w in @[d, b, t]) w.animationBehavior = NSWindowAnimationBehaviorNone;
 		follow(d, b);
 	});
 }
@@ -77,4 +82,27 @@ void dotGlide(void *window, double x, double y, double seconds) {
 			[w.animator setFrame:to display:YES];
 		}];
 	});
+}
+
+// setFrame is for one step: Wails would animate the size, and then change the position.
+void setFrame(void *window, double x, double y, double w, double h) {
+	void (^set)(void) = ^{ [(NSWindow *)window setFrame:NSMakeRect(x, height() - y - h, w, h) display:YES animate:NO]; };
+	if (NSThread.isMainThread) set();
+	else dispatch_sync(dispatch_get_main_queue(), set);
+}
+
+// crop shows a part of a page. The page keeps its size and its place on the screen, so nothing in it moves or is drawn
+// again when the part changes. Both are in points from the top left; the room is what the page takes.
+void crop(void *window, double x, double y, double w, double h, double roomX, double roomY, double roomW, double roomH) {
+	void (^set)(void) = ^{
+		NSWindow *part = (NSWindow *)window;
+		[CATransaction begin];
+		[CATransaction setDisableActions:YES];
+		for (NSView *view in part.contentView.subviews) view.autoresizingMask = NSViewNotSizable;
+		[part setFrame:NSMakeRect(x, height() - y - h, w, h) display:NO animate:NO];
+		for (NSView *view in part.contentView.subviews) view.frame = NSMakeRect(roomX - x, y + h - roomY - roomH, roomW, roomH);
+		[CATransaction commit];
+	};
+	if (NSThread.isMainThread) set();
+	else dispatch_sync(dispatch_get_main_queue(), set);
 }

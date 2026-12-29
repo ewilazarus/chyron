@@ -48,6 +48,9 @@ static void prepare(void *window, bool overFullScreen, double radius) {
 	dispatch_async(dispatch_get_main_queue(), ^{
 		// Without this the first click on an unfocused window only selects the window.
 		patch(w.contentView);
+		// Wails makes the page a pixel larger than its window, so its middle and its right end would be off.
+		for (NSView *view in w.contentView.subviews)
+			if (view.autoresizingMask != NSViewNotSizable) view.frame = w.contentView.bounds; // else see crop
 		// Round, like the pages' own border.
 		w.opaque = NO;
 		w.backgroundColor = NSColor.clearColor;

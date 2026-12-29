@@ -1,31 +1,105 @@
 <!doctype html><meta charset="utf-8"><title>Chyron</title><link rel="stylesheet" href="style.css">
 <style>
-#tip { position: absolute; width: max-content; max-width: 340px; padding: 7px 14px 7px 12px; background: var(--bg); border: 1px solid rgb(var(--ink) / 9%);
+#tip { position: absolute; left: 0; top: 0; }
+.right #tip { left: auto; right: 0; }
+.see-through #tip:not(.tail) { left: calc(var(--dot) + 8px); top: calc(var(--dot) / 2); transform: translateY(-50%); }
+.see-through .right #tip:not(.tail) { left: auto; right: calc(var(--dot) + 8px); }
+#tip:not(.tail) { width: max-content; height: calc(var(--dot) - 2px); display: flex; align-items: center; padding: 0 14px; background: var(--bg); border: 1px solid rgb(var(--ink) / 9%);
   border-radius: var(--radius); }
-.item { gap: 9px; height: calc(var(--size) * 1.9); cursor: default; }
-.item > .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.item > .icon:empty { display: none; }
 </style>
 <div id="tip"></div>
 <script type="module" src="/wails/runtime.js"></script>
 <script src="common.js"></script>
 <script>
 const tip = document.getElementById('tip');
-let right = false;
+let right = false, dot = 36, open = '';
+let up = false, moving = [];
+const through = () => document.documentElement.classList.contains('see-through'), isStrip = () => tip.classList.contains('tail');
 // Called from Go. The answer is the size, and then the window shows.
 function render(t) {
-  const plain = text => el('div', 'item', el('span', 'text', text));
-  tip.replaceChildren(...t.topics.map(t => el('div', `item new ${level(t.level)}`, el('span', 'dot'), icon(t.icon), el('span', 'text', t.text))),
-    ...(t.more ? [plain(`and ${t.more} more`)] : []), ...(t.topics.length ? [] : [plain('Nothing new')]));
+  settle();
+  const old = [...tip.children], was = isStrip() && up ? tip.offsetWidth : 0, at = new Map(old.map(e => [e.topic.id, e.offsetLeft - (right ? tip.offsetWidth : 0)]));
+  if (t.topics.length) strip(tip, t.topics, t.space - (through() ? 0 : dot + 8));
+  else {
+    tip.classList.remove('tail');
+    tip.replaceChildren('Nothing new');
+    tip.tucked = [];
+  }
+  markOpen(open);
   const r = tip.getBoundingClientRect();
-  ask('tip', { serial: t.serial, w: Math.ceil(r.width), h: Math.ceil(r.height) });
+  ask('tip', { serial: t.serial, w: Math.ceil(r.width), h: Math.ceil(r.height), over: isStrip() && through() ? 1 : '', hidden: tip.tucked.join('\n') });
+  if (was && isStrip() && through()) change(old, was, at);
+  hot = null;
+  pointer(px, py);
 }
-function side(s) { right = s.right; }
-// It slides out from the dot.
-function appear() {
-  const a = tip.animate({ opacity: [0, 1], transform: [`translateX(${right ? 18 : -18}px)`, 'none'] }, { duration: 220, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' });
+const ease = { duration: 300, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'backwards' };
+// The strip up to a width, from the dot on.
+const upTo = w => { const rest = `${Math.max(0, tip.offsetWidth - w)}px`; return `inset(0 ${right ? 0 : rest} 0 ${right ? rest : 0} round ${dot / 2}px)`; };
+function settle() {
+  for (const a of moving.splice(0)) a.finish();
+}
+// From the strip that was there to the one that is.
+function change(old, was, at) {
+  const cells = [...tip.children], wide = tip.offsetWidth;
+  if (wide > was) moving.push(tip.animate({ clipPath: [upTo(was), upTo(wide)] }, ease));
+  else if (wide < was && cells.every((e, i) => e.topic.id === old[i]?.topic.id)) { // the last ones go: they are covered, and then removed
+    tip.replaceChildren(...old);
+    const a = tip.animate({ clipPath: [upTo(was), upTo(wide)] }, ease);
+    a.onfinish = () => { if (tip.firstChild === old[0]) tip.replaceChildren(...cells); };
+    moving.push({ finish() { a.cancel(); if (tip.firstChild === old[0]) tip.replaceChildren(...cells); } });
+    return;
+  } else if (wide < was) moving.push(tip.animate({ minWidth: [was + 'px', wide + 'px'] }, ease));
+  for (const e of cells) {
+    const from = at.get(e.topic.id) - (e.offsetLeft - (right ? wide : 0));
+    if (from) moving.push(e.animate({ transform: [`translateX(${from}px)`, 'none'] }, ease));
+  }
+}
+function point(x, y) { pointer(x < 0 ? x : x + tip.getBoundingClientRect().left, y); }
+function markOpen(id) {
+  open = id;
+  for (const e of tip.children) e.classList.toggle('open', !!id && e.topic.id === id);
+}
+function markRows(id, rows, isNew) {
+  const e = [...tip.children].find(e => e.topic.id === id);
+  e?.classList.toggle('new', isNew);
+  e?.querySelector('.rows')?.replaceWith(line(rows));
+}
+const topicAt = event => event.target.closest?.('.tail > .item');
+addEventListener('click', async event => {
+  const e = topicAt(event);
+  if (!e) return;
+  const isNew = await ask('click', { page: 'tip', id: e.topic.id, url: e.topic.url ?? '', x: Math.round(e.getBoundingClientRect().left - tip.getBoundingClientRect().left) });
+  if (e.topic.id !== '+') e.classList.toggle('new', e.topic.new &&= isNew);
+});
+addEventListener('contextmenu', event => {
+  event.preventDefault();
+  const id = topicAt(event)?.topic.id ?? '';
+  ask('menu', { from: 'tip', id: id === '+' ? '' : id, x: Math.round(event.clientX - tip.getBoundingClientRect().left), y: event.clientY });
+});
+function side(s) {
+  [right, dot] = [s.right, s.dot];
+  document.body.classList.toggle('right', right);
+}
+// The strip grows out of the dot, unless the bar has just turned into it.
+function appear(grow) {
+  up = true;
+  settle();
+  tip.style.visibility = '';
+  if (!grow) return;
+  const a = tip.animate(isStrip() && through() ? { clipPath: [upTo(dot), upTo(tip.offsetWidth)] } : { opacity: [0, 1] }, ease);
+  moving.push(a);
   a.pause();
-  requestAnimationFrame(() => requestAnimationFrame(() => a.play())); // the window has just come up
+  requestAnimationFrame(() => requestAnimationFrame(() => a.playState === 'paused' && a.play())); // the window has just come up
+}
+async function leave(slowly) {
+  up = false;
+  settle();
+  if (slowly && through()) {
+    const a = tip.animate(isStrip() ? { clipPath: [upTo(tip.offsetWidth), upTo(dot)] } : { opacity: [1, 0] }, { ...ease, duration: 240, fill: 'both' });
+    try { await a.finished; } catch { return; }
+    a.cancel();
+  }
+  if (!up) tip.style.visibility = 'hidden';
 }
 start('tip');
 </script>

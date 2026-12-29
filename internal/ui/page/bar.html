@@ -2,14 +2,13 @@
 <style>
 #all { display: flex; align-items: center; height: 100%; background: var(--bg); border-radius: var(--radius); box-shadow: inset 0 0 0 1px rgb(var(--ink) / 9%); }
 /* The icon and the gear are a pair, one at each end. */
-#home, #gear { position: relative; flex: none; display: grid; place-items: center; width: 2.2em; height: calc(100% - 6px); border-radius: max(4px, var(--radius) - 3px);
+#home, #gear { position: relative; flex: none; display: grid; place-items: center; width: var(--home); height: calc(100% - 6px); border-radius: max(4px, var(--radius) - 3px);
   color: var(--seen); font: calc(var(--size) * 1.08)/1 Symbols; }
 #home { margin: 0 3px 0 max(3px, var(--radius) - 9px); }
 #gear { margin: 0 max(3px, var(--radius) - 9px) 0 3px; }
 #home::after { content: ""; position: absolute; inset: -3px 0 -3px -20px; }
 #gear::after { content: ""; position: absolute; inset: -3px -20px -3px 0; }
 #gear::before { content: ""; position: absolute; left: -3px; top: 25%; bottom: 25%; width: 1px; background: rgb(var(--ink) / 11%); }
-#logo { width: calc(var(--size) * 1.2); stroke: currentColor; }
 #bar { flex: 1; min-width: 0; }
 #bar, #ruler { display: flex; align-items: center; gap: 5px; height: 100%; padding: 0 5px; }
 #ruler { position: absolute; visibility: hidden; top: 0; left: 0; }
@@ -25,31 +24,26 @@
 .item.stale { opacity: .45; }
 .item.hot, .item.open { background: rgb(var(--ink) / 8%); }
 /* The icon sits where it is in the dot. */
-#home { margin: 0 3px 0 calc(var(--dot) / 2 - 1.1em * 1.08); }
+#home { margin: 0 3px 0 calc((var(--dot) - var(--home)) / 2); }
 .right #all { flex-direction: row-reverse; }
-.right #home { margin: 0 calc(var(--dot) / 2 - 1.1em * 1.08) 0 3px; }
+.right #home { margin: 0 calc((var(--dot) - var(--home)) / 2) 0 3px; }
 .right #gear { margin: 0 3px 0 max(3px, var(--radius) - 9px); }
 .right #gear::before { left: auto; right: -3px; }
 .right #home::after { inset: -3px -20px -3px 0; }
 .right #gear::after { inset: -3px 0 -3px -20px; }
-.right #bar { justify-content: flex-end; }
-.right #bar > #more { order: -1; margin: 0 auto 0 0; }
+/* What is urgent is next to the TV on this side too. */
+.right #bar { flex-direction: row-reverse; }
+.right #bar > #more { margin: 0 auto 0 0; }
+.right .item + .item:not(#more)::after { left: auto; right: -3px; }
+#rest { position: absolute; visibility: hidden; }
 </style>
-<div id="all"><div id="home"><svg id="logo" viewBox="0 0 16 16"><path d="M5 .9 8 3.9 11 .9M4.3 4.2h7.4a2.6 2.6 0 0 1 2.6 2.6v4.8a2.6 2.6 0 0 1-2.6 2.6H4.3a2.6 2.6 0 0 1-2.6-2.6V6.8a2.6 2.6 0 0 1 2.6-2.6z"/><path class="line" d="M5 11h6"/></svg></div><div id="bar"></div><div id="gear"></div><div id="ruler"></div>
+<div id="all"><div id="home"><svg id="logo" viewBox="0 0 16 16"><path d="M5 .9 8 3.9 11 .9M4.3 4.2h7.4a2.6 2.6 0 0 1 2.6 2.6v4.8a2.6 2.6 0 0 1-2.6 2.6H4.3a2.6 2.6 0 0 1-2.6-2.6V6.8a2.6 2.6 0 0 1 2.6-2.6z"/><path class="line" d="M5 11h6"/></svg></div><div id="bar"></div><div id="gear"></div><div id="ruler"></div><div id="rest"></div>
 <script type="module" src="/wails/runtime.js"></script>
 <script src="common.js"></script>
 <script>
 const bar = document.getElementById('bar'), ruler = document.getElementById('ruler');
 let frame = null, open = '', asked = 0;
 
-const line = rows => el('span', 'rows', ...[...rows].map(r => el('i', r === '1' ? 'on' : '')));
-function cell(t) {
-  const e = el('div', `item ${level(t.level)}`, ...(t.new && !t.rows ? [el('span', 'dot')] : []), icon(t.running ? 'f252' : t.icon), el('span', 'text', t.text));
-  if (t.rows) e.append(line(t.rows));
-  for (const name of ['new', 'stale']) e.classList.toggle(name, !!t[name]);
-  e.topic = t;
-  return e;
-}
 const more = (n, isNew) => {
   const e = cell({ id: '+', text: '+' + n, list: true, new: isNew });
   e.id = 'more';
@@ -59,7 +53,6 @@ const more = (n, isNew) => {
 // the system redraw all the time. When the topics are drawn again meanwhile, it goes on where it was.
 const glows = new Map(), glowTime = 1600;
 function shine(items) {
-  if (end.right) items.reverse();
   items.forEach((e, i) => glows.set(e.topic.id, performance.now() + i * 140));
   for (const e of bar.children) {
     const wait = glows.get(e.topic.id) - performance.now();
@@ -129,22 +122,24 @@ let end = { dot: 36, right: false }, rolling = null;
 function side(s) {
   end = s;
   document.body.classList.toggle('right', s.right);
-  document.documentElement.style.setProperty('--dot', s.dot + 'px');
   if (all.style.clipPath) rolled(true);
 }
-function clip(on) {
-  const rest = on ? `${innerWidth - end.dot}px` : '0px';
+// It rolls up until only the dot is left, and what is urgent beside it: from there on that is the label's.
+function clip(on, wide) {
+  const urgent = frame?.topics.filter(t => t.new && t.level === 'urgent') ?? [];
+  if (on) wide ||= urgent.length ? strip(document.getElementById('rest'), urgent, innerWidth) : end.dot;
+  const rest = on ? `${innerWidth - wide}px` : '0px';
   return `inset(0px ${end.right ? '0px' : rest} 0px ${end.right ? rest : '0px'} round ${on ? innerHeight / 2 + 'px' : 'var(--radius)'})`;
 }
-function rolled(on) {
+function rolled(on, wide) {
   rolling?.cancel();
   rolling = null;
-  all.style.clipPath = on ? clip(true) : '';
+  all.style.clipPath = on ? clip(true, wide) : '';
 }
-async function roll(open) {
+async function roll(open, wide) {
   if (open) await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); // the window has just come up
   rolling?.cancel();
-  rolling = all.animate({ clipPath: [clip(open), clip(!open)] },
+  rolling = all.animate({ clipPath: [clip(open, wide), clip(!open)] },
     { duration: open ? 600 : 440, easing: open ? 'cubic-bezier(.35,.6,.2,1)' : 'cubic-bezier(.5,0,.2,1)', fill: 'both' });
   try { await rolling.finished; } catch { return; } // something else came first
   rolled(!open);

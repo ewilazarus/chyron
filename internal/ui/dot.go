@@ -28,8 +28,10 @@ func (a *app) toggleFold() { a.edit(func(s *settings.Settings) { s.Folded = !s.F
 
 func (a *app) dotPressed() { a.run(func() { a.bar.PressDot(); a.win.stopRipple() }) }
 
+func (a *app) dotDragged() { a.run(a.bar.DragDot) }
+
 func (a *app) dotClicked() {
-	a.run(a.bar.Release)
+	defer a.run(a.bar.Release) // after it, or the label would show for a moment
 	a.fold(false)
 }
 

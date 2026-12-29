@@ -210,7 +210,7 @@ func (a *app) show(s settings.Settings) {
 		barRadius = 0
 	}
 	style := func(radius int) any {
-		return map[string]any{"size": l.TextSize, "row": bar.RowHeight(l), "radius": radius, "theme": s.Theme, "colors": s.Colors,
+		return map[string]any{"size": l.TextSize, "row": bar.RowHeight(l), "dot": dot, "radius": radius, "theme": s.Theme, "colors": s.Colors,
 			"rolls": rolls}
 	}
 	for w, radius := range map[*application.WebviewWindow]int{a.win.bar: barRadius, a.win.list: listRadius, a.win.dot: dot / 2, a.win.tip: listRadius} {

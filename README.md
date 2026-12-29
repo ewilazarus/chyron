@@ -178,7 +178,7 @@ curl -X PUT http://my-mac:7788/topics/backup \
 | **The line under a list** | Has a piece for each row. Lit ones are new |
 | **Right-click a topic or a row** | Mark it as unseen, dismiss it or mute it |
 | **The TV** | Folds the bar into a dot. Click the dot to open it again |
-| **The dot** | Its ring has a piece for each topic. Point at it to read what's new, or drag it to another corner. Urgent topics slide out for a moment |
+| **The dot** | Its ring has a piece for each topic. Point at it to see what's new, and click a topic as you would on the bar. Urgent topics stay beside it until you've seen them. Drag it to any corner |
 | **Right-click the TV** | Mark everything as seen, fold or hide the bar, or quit |
 | **Drag the bar** | Moves it to the top or the bottom, also of another screen |
 | **+N** | Holds the topics that didn't fit |

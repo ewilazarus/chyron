@@ -7,18 +7,16 @@ import (
 )
 
 const (
-	minDot   = 36 // a smaller ring can't be read
-	maxTip   = 6
+	minDot   = 36                     // a smaller ring can't be read
 	tipAfter = 350 * time.Millisecond // the pointer may only be passing by
-	peekFor  = 4 * time.Second
 )
 
-// Tip is the label beside the dot: what is new, or for a moment what just became urgent.
+// Tip is what shows beside the dot: a strip of topics, which can be clicked as on the bar. What is urgent is there by
+// itself until it was seen, and the rest of what is new while the pointer is there. Without topics it says so.
 type Tip struct {
 	Serial int    `json:"serial"`
 	Topics []Cell `json:"topics"`
-	More   int    `json:"more"` // that many didn't fit
-	Peek   bool   `json:"peek"` // it came by itself
+	Space  int    `json:"space"` // the width there is for the strip and the dot. The page sees how many fit
 }
 
 // BarRect is where the bar is when it is not folded. The dot is at its end.
@@ -31,15 +29,16 @@ func BarRect(screen Rect, l Look) Rect {
 	return r
 }
 
-// DotRect is where the dot rests.
+// DotRect is where the dot rests: its middle is that of the TV on the bar, also when the bar is lower than the dot.
 func DotRect(screen Rect, l Look) Rect {
 	d := max(minDot, l.Height-Gap)
-	r := Rect{screen.X + l.Margin, screen.Y + l.Margin, d, d}
+	out := min((d-l.Height+Gap)/2, l.Margin)
+	r := Rect{screen.X + l.Margin, screen.Y + l.Margin - out, d, d}
 	if l.Right {
 		r.X = screen.X + screen.W - l.Margin - d
 	}
 	if !l.Top {
-		r.Y = screen.Y + screen.H - l.Margin - d
+		r.Y = screen.Y + screen.H - l.Margin - d + out
 	}
 	return r
 }
@@ -57,60 +56,50 @@ func Nearest(screens []Screen, x, y int) (s Screen, top, right bool) {
 	return s, y < s.Rect.Y+s.Rect.H/2, x >= s.Rect.X+s.Rect.W/2
 }
 
-// PressDot is the start of a click on the dot, or of dragging it. No label shows until Release.
-func (b *Bar) PressDot() { b.pressed, b.peeks = true, nil; b.label(b.now()) }
-func (b *Bar) Release()  { b.pressed, b.over = false, b.now() }
+// PressDot is the start of a click on the dot, or of dragging it. The strip stays until DragDot: a click opens the
+// bar, which grows out of it.
+func (b *Bar) PressDot() { b.pressed = true; b.label(b.now()) }
+func (b *Bar) DragDot()  { b.dragged = true; b.label(b.now()) }
+func (b *Bar) Release()  { b.pressed, b.dragged, b.over = false, false, b.now() }
 
 // PressBar is the start of dragging the bar, until Release.
 func (b *Bar) PressBar() { b.pressed = true; b.closeList() }
 
-// arrived notes urgent topics that came while there is only the dot.
-func (b *Bar) arrived(cells []Cell, now time.Time) {
-	for _, c := range cells {
-		if b.look.Folded && c.Arrived && c.Level == "urgent" {
-			b.peeks, b.peekEnd = append(b.peeks, c.ID), now.Add(peekFor)
-		}
-	}
-}
-
-// label shows, changes or hides the label, and returns how long that stays right.
+// label shows, changes or hides what is beside the dot, and returns how long that stays right.
 func (b *Bar) label(now time.Time) time.Duration {
 	wait := time.Minute
 	var want *Tip
-	if b.visible && b.look.Folded && !b.pressed {
-		keep := func(Cell) bool { return true }
-		if len(b.peeks) > 0 && now.Before(b.peekEnd) {
-			want, wait = &Tip{Peek: true}, b.peekEnd.Sub(now)
-			keep = func(c Cell) bool { return slices.Contains(b.peeks, c.ID) }
-		} else {
-			b.peeks = nil
-		}
-		if due := b.over.Add(tipAfter).Sub(now); b.inBar && due <= 0 {
-			want, keep = &Tip{}, func(Cell) bool { return true }
-		} else if b.inBar {
-			wait = min(wait, due)
-		}
-		if want != nil {
-			want.Topics = []Cell{}
-			for _, c := range b.cells {
-				if !c.New || !keep(c) {
-					continue
-				}
-				if len(want.Topics) < maxTip {
-					want.Topics = append(want.Topics, c)
-				} else {
-					want.More++
-				}
+	if b.visible && b.look.Folded && !b.dragged {
+		all := b.open != "" // or only what is urgent
+		if there := (b.inBar || b.inTip) && !b.folded; there && !all {
+			due := b.over.Add(tipAfter).Sub(now)
+			if all = due <= 0; !all {
+				wait = due
 			}
-			if want.Peek && len(want.Topics) == 0 { // it was seen or is gone
-				want = nil
+		}
+		if !all {
+			b.shown = nil
+		}
+		cells := []Cell{}
+		for _, c := range b.cells { // what was clicked keeps its place while the pointer is there
+			if c.New && (all || c.Level == "urgent") || slices.Contains(b.shown, c.ID) {
+				cells = append(cells, c)
 			}
+		}
+		if all {
+			b.shown = nil
+			for _, c := range cells {
+				b.shown = append(b.shown, c.ID)
+			}
+		}
+		if len(cells) > 0 || all && !b.pressed {
+			want = &Tip{Topics: cells, Space: b.at.W}
 		}
 	}
 	switch {
-	case want == nil && b.tip != nil:
-		b.win.HideTip()
-	case want != nil:
+	case want == nil:
+		b.hideTip(b.visible && !b.dragged)
+	default:
 		if b.tip != nil {
 			want.Serial = b.tip.Serial
 			if reflect.DeepEqual(want, b.tip) {
@@ -120,13 +109,25 @@ func (b *Bar) label(now time.Time) time.Duration {
 		b.serial++
 		want.Serial = b.serial
 		b.win.DrawTip(*want)
+		b.tip = want
 	}
-	b.tip = want
 	return wait
 }
 
-// TipSize answers the page, which measured the label.
-func (b *Bar) TipSize(serial, w, h int) {
+func (b *Bar) hideTip(slowly bool) {
+	if b.tip == nil {
+		return
+	}
+	if b.inTip {
+		b.win.PointTip(-1, -1)
+	}
+	b.tip, b.tipRect, b.inTip, b.tucked = nil, Rect{}, false, nil
+	b.win.HideTip(slowly)
+}
+
+// TipSize answers the page, which measured it. over is for a strip that starts below the dot, and not beside it.
+// hidden are the topics that didn't fit.
+func (b *Bar) TipSize(serial, w, h int, over bool, hidden []string) {
 	if b.tip == nil || b.tip.Serial != serial {
 		return
 	}
@@ -134,10 +135,36 @@ func (b *Bar) TipSize(serial, w, h int) {
 	if b.look.Right {
 		r.X = b.rect.X - 2*Gap - w
 	}
+	if over {
+		r.X = b.rect.X
+		if b.look.Right {
+			r.X += b.rect.W - w
+		}
+	}
 	if h < b.rect.H {
 		r.Y += (b.rect.H - h) / 2
 	} else if !b.look.Top {
 		r.Y += b.rect.H - h
 	}
-	b.win.PlaceTip(r)
+	b.tipRect, b.tucked = r, hidden
+	b.win.PlaceTip(r, Rect{b.at.X, b.rect.Y, b.at.W, b.rect.H})
+	if b.inTip { // it is somewhere else on it now
+		b.win.PointTip(b.x-r.X, b.y-r.Y)
+	}
+}
+
+// ClickTip is Click on the strip. x is on the strip too.
+func (b *Bar) ClickTip(id, url string, x int) { b.Click(id, url, x+b.tipRect.X-b.at.X) }
+
+// TipAt is where x on the strip is on the dot, which is the window that stays.
+func (b *Bar) TipAt(x int) int { return x + b.tipRect.X - b.rect.X }
+
+// strip is where the pointer counts as being on the strip. There may be a gap between it and the dot.
+func (b *Bar) strip() Rect {
+	if b.tip == nil || len(b.tip.Topics) == 0 || b.tipRect.W == 0 {
+		return Rect{}
+	}
+	r, d := b.tipRect, b.rect
+	x := min(r.X, d.X)
+	return Rect{x, r.Y, max(r.X+r.W, d.X+d.W) - x, r.H}
 }

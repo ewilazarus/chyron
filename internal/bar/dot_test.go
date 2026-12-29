@@ -1,6 +1,7 @@
 package bar
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -27,7 +28,7 @@ func TestFoldingAndOpening(t *testing.T) {
 	want(t, "no dot", w.win.dot, Rect{})
 	w.bar.SetLook(folded)
 	w.pass(time.Second)
-	want(t, "dot", w.win.dot, Rect{2950, 1650, 36, 36})
+	want(t, "dot", w.win.dot, Rect{2950, 1654, 36, 36})
 	want(t, "opens at", w.win.full, Rect{14, 1658, 2972, 28})
 	want(t, "no bar", w.win.bar, Rect{})
 	w.bar.SetLook(Look{Height: 32, Margin: 14, TextSize: 13.5, Right: true})
@@ -44,7 +45,7 @@ func TestTheDotHidesWhenThereIsNothing(t *testing.T) {
 	w.bar.SetLook(folded)
 	w.put(topics.Topic{ID: "a", Text: "A", TTL: 60})
 	w.pass(time.Second)
-	want(t, "dot", w.win.dot, Rect{2950, 1650, 36, 36})
+	want(t, "dot", w.win.dot, Rect{2950, 1654, 36, 36})
 	w.pass(time.Minute)
 	want(t, "after expiry", w.win.dot, Rect{})
 }
@@ -83,18 +84,21 @@ func TestTheLabelOfTheDot(t *testing.T) {
 	want(t, "not in passing", w.tips(), []string(nil))
 	w.pass(time.Second)
 	want(t, "what is new", w.tips(), []string{"prs", "log"})
-	w.bar.TipSize(w.win.tip.Serial-1, 200, 60)
+	w.bar.TipSize(w.win.tip.Serial-1, 200, 60, false, nil)
 	want(t, "an old size", w.win.tipAt, Rect{})
-	w.bar.TipSize(w.win.tip.Serial, 200, 60)
-	want(t, "beside it", w.win.tipAt, Rect{2742, 1626, 200, 60})
-	w.bar.TipSize(w.win.tip.Serial, 200, 30)
-	want(t, "a low one", w.win.tipAt, Rect{2742, 1653, 200, 30})
+	w.bar.TipSize(w.win.tip.Serial, 200, 60, false, nil)
+	want(t, "beside it", w.win.tipAt, Rect{2742, 1630, 200, 60})
+	w.bar.TipSize(w.win.tip.Serial, 200, 30, false, nil)
+	want(t, "a low one", w.win.tipAt, Rect{2742, 1657, 200, 30})
 
-	w.store.Opened("log") // the dot does not hold still
+	w.store.Opened("log")
 	w.pass(300 * time.Millisecond)
-	want(t, "one was seen", w.tips(), []string{"prs"})
+	want(t, "one was seen, but keeps its place", w.tips(), []string{"prs", "log"})
 	w.store.SeenAll()
-	w.pass(300 * time.Millisecond)
+	w.point(100, 100)
+	want(t, "all were seen", w.tips(), []string(nil))
+	w.x, w.y = 2960, 1660
+	w.pass(time.Second)
 	want(t, "nothing new", w.tips(), []string{})
 	w.point(100, 100)
 	want(t, "left", w.tips(), []string(nil))
@@ -121,37 +125,65 @@ func TestALongLabel(t *testing.T) {
 	}
 	w.point(2960, 1660)
 	w.pass(time.Second)
-	want(t, "shown", len(w.win.tip.Topics), 6)
-	want(t, "more", w.win.tip.More, 2)
+	want(t, "all of them: the page sees what fits", len(w.win.tip.Topics), 8)
 }
 
-func TestUrgentTopicsPeekOut(t *testing.T) {
+func TestUrgentTopicsStayBesideTheDot(t *testing.T) {
 	w := start(t)
 	w.bar.SetLook(folded)
 	w.put(link)
 	w.pass(time.Second)
-	fire := topics.Topic{ID: "fire", Text: "Fire", Level: "urgent"}
-	w.put(fire)
+	want(t, "nothing urgent", w.tips(), []string(nil))
+	w.put(topics.Topic{ID: "fire", Text: "Fire", Level: "urgent"})
 	w.pass(time.Second)
-	want(t, "peeks", w.tips(), []string{"fire"})
-	want(t, "by itself", w.win.tip.Peek, true)
-	w.pass(4 * time.Second)
-	want(t, "goes again", w.tips(), []string(nil))
-	w.put(fire)
-	w.pass(time.Second)
-	want(t, "not for the same", w.tips(), []string(nil))
-
+	want(t, "there", w.tips(), []string{"fire"})
+	w.pass(time.Hour)
+	want(t, "still there", w.tips(), []string{"fire"})
 	w.put(topics.Topic{ID: "flood", Text: "Flood", Level: "urgent"})
 	w.pass(time.Second)
-	want(t, "the next one", w.tips(), []string{"flood"})
-	w.store.Delete("flood")
+	want(t, "both", len(w.tips()), 2)
+	w.store.Opened("fire")
 	w.pass(time.Second)
-	want(t, "gone", w.tips(), []string(nil))
+	want(t, "one was seen", w.tips(), []string{"flood"})
+
+	w.x, w.y = 2960, 1660
+	w.pass(time.Second)
+	want(t, "all that is new", w.tips(), []string{"flood", "log"})
+	w.point(100, 100)
+	w.pass(time.Second)
+	want(t, "only the urgent one again", w.tips(), []string{"flood"})
+
+	w.bar.PressDot()
+	want(t, "a click may follow", w.tips(), []string{"flood"})
+	w.bar.DragDot()
+	want(t, "not while dragging", w.tips(), []string(nil))
+	w.bar.Release()
+	w.pass(time.Second)
+	want(t, "let go", w.tips(), []string{"flood"})
+	serial, big := w.win.tip.Serial, folded
+	big.TextSize++
+	w.bar.SetLook(big)
+	w.pass(time.Second)
+	want(t, "measured again", w.win.tip.Serial > serial, true)
 
 	w.bar.SetLook(Look{Height: 32, Margin: 4, TextSize: 13.5})
-	w.put(topics.Topic{ID: "storm", Text: "Storm", Level: "urgent"})
 	w.pass(time.Second)
 	want(t, "not beside the bar", w.tips(), []string(nil))
+	w.bar.SetLook(folded)
+	w.pass(time.Second)
+	want(t, "folded again", w.tips(), []string{"flood"})
+	for i := range 9 {
+		w.put(topics.Topic{ID: fmt.Sprint("u", i), Text: "U", Level: "urgent"})
+	}
+	w.pass(time.Second)
+	want(t, "all of them", len(w.tips()), 10)
+	want(t, "as wide as the bar", w.win.tip.Space, 3000-2*folded.Margin)
+	dot := DotRect(Rect{0, 0, 3000, 1700}, folded)
+	w.bar.TipSize(w.win.tip.Serial, 500, dot.H, true, nil)
+	want(t, "it starts below the dot", w.win.tipAt, Rect{dot.X + dot.W - 500, dot.Y, 500, dot.H})
+	w.store.SeenAll()
+	w.pass(time.Second)
+	want(t, "seen", w.tips(), []string(nil))
 }
 
 func TestMargin(t *testing.T) {
@@ -202,4 +234,74 @@ func TestDraggingTheBar(t *testing.T) {
 	w.pass(3 * time.Second)
 	want(t, "at the top", w.win.bar, BarRect(Rect{0, 0, 3000, 1700}, top))
 	want(t, "and it glows again", w.win.glows, 1)
+}
+
+func TestClickingOnTheStrip(t *testing.T) {
+	w := start(t)
+	w.bar.SetLook(folded)
+	w.put(list)
+	w.put(link)
+	w.put(topics.Topic{ID: "fire", Text: "Fire", Level: "urgent"})
+	w.pass(time.Second)
+	dot := w.win.dot
+	size := func(width int, hidden ...string) { w.bar.TipSize(w.win.tip.Serial, width, dot.H, true, hidden) }
+	size(200)
+	want(t, "what is urgent", w.tips(), []string{"fire"})
+	w.x, w.y = dot.X-50, dot.Y+5 // on the strip, not on the dot
+	w.pass(time.Second)
+	want(t, "all that is new", w.tips(), []string{"fire", "prs", "log"})
+	size(500)
+	w.pass(time.Second)
+	want(t, "the page knows the pointer", w.win.onTip, [2]int{w.x - w.win.tipAt.X, 5})
+
+	w.bar.ClickTip("log", link.URL, 10)
+	want(t, "the link opens", w.win.links, []string{link.URL})
+	w.pass(3 * time.Second)
+	want(t, "what was clicked keeps its place", w.tips(), []string{"fire", "prs", "log"})
+	w.bar.ClickTip("prs", "", 100)
+	want(t, "the list opens above it", w.win.list.X+w.win.list.W, w.win.tipAt.X+w.win.tipAt.W)
+	want(t, "and not on it", w.win.list.Y+w.win.list.H <= dot.Y, true)
+	w.x, w.y = w.win.list.X+5, w.win.list.Y+5
+	w.pass(3 * time.Second)
+	want(t, "the strip stays with its list", len(w.tips()), 3)
+	w.point(100, 100)
+	w.pass(3 * time.Second)
+	want(t, "the list closes", w.win.list, Rect{})
+	want(t, "and the rest goes", w.tips(), []string{"fire"})
+
+	size(200, "prs")
+	w.bar.ClickTip(More, "", 100)
+	want(t, "behind +N", []int{len(w.win.rows)}, []int{1})
+	w.bar.SetLook(Look{Height: 32, Margin: 4, TextSize: 13.5})
+	w.pass(time.Second)
+	want(t, "the bar grows out of the strip", w.win.from, 200)
+	want(t, "no strip", w.win.tip, (*Tip)(nil))
+}
+
+func TestTheTVStaysWhereItIs(t *testing.T) {
+	for _, h := range []int{28, 32, 40, 72} {
+		for _, top := range []bool{false, true} {
+			l := Look{Height: h, Margin: 14, Top: top}
+			b, d := BarRect(Rect{0, 0, 3000, 1700}, l), DotRect(Rect{0, 0, 3000, 1700}, l)
+			want(t, fmt.Sprint(h, top), 2*d.Y+d.H, 2*b.Y+b.H)
+		}
+	}
+}
+
+func TestTheHoverWaitsAfterFolding(t *testing.T) {
+	w := start(t)
+	w.put(list)
+	w.put(topics.Topic{ID: "fire", Text: "Fire", Level: "urgent"})
+	w.x, w.y = 2960, 1665 // on the TV
+	w.pass(time.Second)
+	w.bar.SetLook(folded)
+	w.pass(5 * time.Second)
+	want(t, "only what is urgent", w.tips(), []string{"fire"})
+	w.x++
+	w.pass(5 * time.Second)
+	want(t, "also when it moves on the dot", w.tips(), []string{"fire"})
+	w.point(100, 100)
+	w.x, w.y = 2960, 1665
+	w.pass(time.Second)
+	want(t, "it came back", w.tips(), []string{"fire", "prs"})
 }

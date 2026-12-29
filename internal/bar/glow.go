@@ -56,7 +56,7 @@ func (b *Bar) remind(now time.Time) time.Duration {
 	if b.again.IsZero() {
 		b.again = now.Add(again)
 	}
-	if busy := b.inBar || b.open != "" || b.pressed; busy && b.again.Before(now.Add(settle)) {
+	if busy := b.inBar || b.inTip || b.open != "" || b.pressed; busy && b.again.Before(now.Add(settle)) {
 		b.again = now.Add(settle)
 	}
 	if !now.Before(b.again) {

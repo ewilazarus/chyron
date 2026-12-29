@@ -17,11 +17,15 @@ type windows struct {
 	ripple              *application.WebviewWindow // nil where windows can't be transparent
 	run                 func(id, command string)
 
-	barHand, listHand, dotHand atomic.Bool // the pointer is on something to click
+	barHand, listHand, dotHand, tipHand atomic.Bool // the pointer is on something to click
 
 	// what is on the screen; only used on the goroutine of loop
 	barUp, dotUp, tipUp bool
 	rippleEnd           *time.Timer
+	barEnd              *time.Timer // hides the bar once the strip is there
+	rolledUp            time.Time
+	tipEnd              *time.Timer // hides or crops the strip once that can't be seen
+	tipWide             int
 }
 
 func call(w *application.WebviewWindow, f string, args ...any) {
@@ -41,24 +45,31 @@ func call(w *application.WebviewWindow, f string, args ...any) {
 }
 
 func place(w *application.WebviewWindow, r bar.Rect) {
-	w.SetSize(r.W, r.H)
-	w.SetPosition(r.X, r.Y)
+	setFrame(w, r)
 	w.Show()
 	raise(w)
 }
 
 // ShowBar and ShowDot hold up the loop while one turns into the other, for less than a second.
-func (w *windows) ShowBar(r bar.Rect) {
+// strip is how wide the strip is that the bar grows out of, or 0 if there is only the dot.
+func (w *windows) ShowBar(r bar.Rect, strip int) {
 	turn := w.dotUp && rolls
-	call(w.bar, "rolled", turn)
+	if w.barEnd != nil {
+		w.barEnd.Stop()
+	}
+	call(w.bar, "rolled", turn, strip)
 	if turn {
 		time.Sleep(60 * time.Millisecond) // for its page to draw
 	}
 	place(w.bar, r)
 	if turn {
 		call(w.dot, "small", true)
-		call(w.bar, "roll", true)
+		call(w.bar, "roll", true, strip)
 		time.Sleep(230 * time.Millisecond)
+		if w.tipUp { // it has no TV, so it has to go while the dot is still there
+			w.HideTip(false)
+			time.Sleep(90 * time.Millisecond)
+		}
 	}
 	w.hideDot()
 	w.barUp = true
@@ -66,13 +77,15 @@ func (w *windows) ShowBar(r bar.Rect) {
 
 func (w *windows) ShowDot(r, full bar.Rect) {
 	turn := w.barUp && rolls
-	call(w.dot, "small", turn)
+	call(w.dot, "small", turn, true)
 	if turn {
 		call(w.bar, "roll", false)
 		time.Sleep(470 * time.Millisecond)
 		place(w.dot, r)
 		time.Sleep(60 * time.Millisecond) // for its page to draw
-		w.hideBar()
+		call(w.bar, "pointer", -1, -1)
+		w.barUp, w.rolledUp = false, time.Now()
+		w.barEnd = time.AfterFunc(250*time.Millisecond, func() { w.bar.Hide() }) // what is left of it looks like the strip
 		call(w.dot, "small", false)
 	} else {
 		w.hideBar()
@@ -80,8 +93,7 @@ func (w *windows) ShowDot(r, full bar.Rect) {
 	}
 	w.dotUp = true
 	// So that the topics are where they belong when it opens.
-	w.bar.SetSize(full.W, full.H)
-	w.bar.SetPosition(full.X, full.Y)
+	setFrame(w.bar, full)
 }
 
 func (w *windows) HideBar() { w.hideBar(); w.hideDot() }
@@ -125,19 +137,45 @@ func (w *windows) DrawBar(f bar.Frame) {
 }
 
 func (w *windows) DrawTip(t bar.Tip) { call(w.tip, "render", t) }
-func (w *windows) HideTip()          { w.tip.Hide(); w.tipUp = false }
-func (w *windows) PlaceTip(r bar.Rect) {
-	if !w.tipUp {
-		call(w.tip, "appear")
+
+// HideTip lets the page go blank first, or the window would come back with what it showed the last time.
+func (w *windows) HideTip(slowly bool) {
+	wait := 60 * time.Millisecond
+	if slowly && rolls {
+		wait += 240 * time.Millisecond
 	}
-	w.tipUp = true
-	place(w.tip, r)
+	if w.tipEnd != nil {
+		w.tipEnd.Stop()
+	}
+	call(w.tip, "leave", slowly)
+	w.tipUp = false
+	w.tipEnd = time.AfterFunc(wait, func() { w.tip.Hide() })
+}
+
+// PlaceTip shows the strip. Where windows can be transparent, the page has all the room there is and draws how the strip
+// grows and shrinks, and the window only shows the part with the strip: resizing a page makes what is in it jump.
+func (w *windows) PlaceTip(r, room bar.Rect) {
+	if w.tipEnd != nil {
+		w.tipEnd.Stop()
+	}
+	if w.tipUp && rolls && r.W < w.tipWide { // once it has shrunk
+		w.tipEnd = time.AfterFunc(320*time.Millisecond, func() { crop(w.tip, r, room) })
+	} else {
+		crop(w.tip, r, room)
+	}
+	if !w.tipUp {
+		call(w.tip, "appear", time.Since(w.rolledUp) > time.Second/2) // it doesn't grow if the bar has just turned into it
+		w.tip.Show()
+		raise(w.tip)
+	}
+	w.tipUp, w.tipWide = true, r.W
 }
 
 func (w *windows) HideList()          { w.PointList(-1, -1); w.list.Hide() }
-func (w *windows) MarkOpen(id string) { call(w.bar, "markOpen", id) }
+func (w *windows) MarkOpen(id string) { call(w.bar, "markOpen", id); call(w.tip, "markOpen", id) }
 func (w *windows) MarkRows(id, rows string, isNew bool) {
 	call(w.bar, "markRows", id, rows, isNew)
+	call(w.tip, "markRows", id, rows, isNew)
 }
 func (w *windows) PointBar(x, y int) {
 	at := w.bar
@@ -145,6 +183,10 @@ func (w *windows) PointBar(x, y int) {
 		at = w.dot
 	}
 	call(at, "pointer", x, y)
+	w.keepHand(x)
+}
+func (w *windows) PointTip(x, y int) {
+	call(w.tip, "point", x, y)
 	w.keepHand(x)
 }
 func (w *windows) PointList(x, y int) { call(w.list, "pointer", x, y); w.keepHand(x) }
@@ -156,7 +198,9 @@ func (w *windows) keepHand(x int) {
 	}
 }
 
-func (w *windows) hand() bool { return w.barHand.Load() || w.listHand.Load() || w.dotHand.Load() }
+func (w *windows) hand() bool {
+	return w.barHand.Load() || w.listHand.Load() || w.dotHand.Load() || w.tipHand.Load()
+}
 
 func (w *windows) ShowList(r bar.Rect, rows []bar.Row, opened bool) {
 	call(w.list, "render", rows, opened)

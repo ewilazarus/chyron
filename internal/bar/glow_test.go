@@ -87,3 +87,27 @@ func TestTheDotRipples(t *testing.T) {
 	want(t, "seen", len(w.win.ripples), 4)
 	want(t, "no bar, no glow", w.win.glows, 0)
 }
+
+func TestMarkedAsUnseenGlowsLater(t *testing.T) {
+	w := start(t)
+	w.put(link)
+	w.put(list)
+	w.pass(time.Second)
+	w.store.Seen("prs")
+	w.pass(24 * time.Second) // the other topic would glow in 5 seconds
+	mark := map[string]func(){
+		"a topic": func() { w.bar.Mark("prs", true) },
+		"a row":   func() { w.bar.MarkRow(Row{ID: "prs", Text: "one", URL: "https://x.test/1"}, true) },
+	}
+	for _, what := range []string{"a topic", "a row"} {
+		w.bar.Mark("prs", false)
+		w.pass(time.Second)
+		before := w.win.glows
+		mark[what]()
+		w.pass(29 * time.Second)
+		want(t, what+", not at once", w.news(), "")
+		want(t, what+", not yet", w.win.glows, before)
+		w.pass(2 * time.Second)
+		want(t, what+", after 30 seconds", w.win.glows, before+1)
+	}
+}

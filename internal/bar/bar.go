@@ -474,7 +474,7 @@ func (b *Bar) MuteRow(r Row, until time.Time) {
 // Mark makes a topic seen, or new again. It shows at once, though the pointer is still on the bar.
 func (b *Bar) Mark(id string, isNew bool) {
 	if isNew {
-		b.unseen = id
+		b.unseen, b.again = id, b.now().Add(again) // it doesn't glow before that
 		b.store.Unseen(id)
 	} else {
 		b.store.Seen(id)
@@ -486,7 +486,7 @@ func (b *Bar) Mark(id string, isNew bool) {
 func (b *Bar) MarkRow(r Row, isNew bool) {
 	it := topics.Item{Text: r.Text, URL: r.URL}
 	if isNew {
-		b.unseen = r.ID
+		b.unseen, b.again = r.ID, b.now().Add(again)
 		b.store.UnseenRow(r.ID, it)
 	} else {
 		b.store.SeenRow(r.ID, it)

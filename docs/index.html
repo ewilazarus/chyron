@@ -192,7 +192,7 @@ function put(t) {
   }
   if (old) every[every.indexOf(old)] = t; else every.push(t);
   draw();
-  if (t.news && topics.includes(t)) announce([t]);
+  if (t.news && topics.includes(t)) { due = Date.now() + again; announce([t]); }
 }
 function announce(ts) {
   if (!folded) {
@@ -206,7 +206,14 @@ function announce(ts) {
   const urgent = ts.find(t => t.news && t.level === 'urgent');
   if (urgent) { $('tip').lastChild.textContent = urgent.text; $('tip').hidden = false; clearTimeout(tipTimer); tipTimer = setTimeout(() => $('tip').hidden = true, 4000); }
 }
-setInterval(() => { const ts = topics.filter(t => t.new); if (ts.length && !opened && $('menu').hidden && !$('chyron').matches(':hover')) announce(ts.map(t => ({ ...t, news: false }))); }, 30000);
+// What is new asks for attention again after 30 seconds, but not while the pointer is there.
+const again = 30000; let due = 0;
+setInterval(() => {
+  const ts = topics.filter(t => t.new), now = Date.now();
+  if (!ts.length) due = now + again;
+  else if (opened || !$('menu').hidden || $('chyron').matches(':hover')) due = Math.max(due, now + 2000);
+  else if (now >= due) { due = now + again; announce(ts.map(t => ({ ...t, news: false }))); }
+}, 500);
 function button(t) {
   const e = el('button', `topic ${t.level} ${t.new ? 'new' : ''}`, ...(t.rows || !t.new ? [] : [el('i', 'dot')]), el('span', '', t.text));
   if (t.rows) { e.append(el('i', 'rows', ...t.rows.map(r => el('i', r.new ? 'on' : '')))); e.setAttribute('aria-expanded', opened === t.id); }
@@ -307,7 +314,7 @@ $('chyron').addEventListener('contextmenu', e => {
   const at = e.target.closest('.topic, .row'), box = e.target.getBoundingClientRect(), x = e.clientX || box.x + 10, y = e.clientY || box.y + 10;
   if (!at?.of) return menu(x, y, '', general());
   const [t, r] = at.of, it = r ?? t, rows = r ? [r] : t.all ? t.rows : [t], mute = () => { muted.add(r ? rowKey(t, r) : t.id); };
-  menu(x, y, it.text, [[it.new ? 'Mark as seen' : 'Mark as unseen', () => { const on = !it.new; rows.forEach(r => r.new = on); }], ['Dismiss', () => rows.forEach(r => { r.gone = true; r.new = false; })],
+  menu(x, y, it.text, [[it.new ? 'Mark as seen' : 'Mark as unseen', () => { const on = !it.new; rows.forEach(r => r.new = on); if (on) due = Date.now() + again; }], ['Dismiss', () => rows.forEach(r => { r.gone = true; r.new = false; })],
     ['Mute', null, [['For 1 hour', () => { mute(); setTimeout(() => { muted.delete(r ? rowKey(t, r) : t.id); draw(); }, 36e5); }], ['Until tomorrow', mute], ['Until I unmute', mute]]], null, ['Chyron', null, general()]]);
 });
 addEventListener('pointerdown', e => { if (!$('menu').contains(e.target)) $('menu').hidden = true; }, true);

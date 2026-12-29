@@ -67,6 +67,8 @@ Colour says what kind of news it is (`level`); **brightness and a dot say whethe
   list. "Mark all as seen" is in the right-click menu.
 - **What counts as new.** Without a list: a new topic, or a changed text, level or link. With a list: a new topic, a row added, or
   a level that got worse. A list's headline changing is not news by itself, so reviewing a PR takes 4 down to 3 quietly.
+- On the bar, a list has no dot but a thin line below it, with a piece for each row, at most 12. The pieces of new rows are lit, and turn
+  grey as the rows are clicked. All are lit if only the level got worse.
 - In an open list, the new rows carry the dot. Rows are told apart by link, or by text when they have none.
 - A source can send `"quiet": true` for changes that are not news, such as progress.
 - Seen or not survives a restart.
@@ -133,7 +135,8 @@ defaults are used (call). `-addr` and the other command-line flags override it f
   not bring it back. Clicking an urgent topic dismisses it as well as opening it. A list is dismissed with all its rows. It comes back when
   a row is added, without the dismissed ones, or with every row when only its level gets worse. A single row can be
   dismissed from its right-click menu: it stays away until the source drops it and adds it again, and the last one takes the list with it.
-  The headline is the source's, so it may count rows that were dismissed. A mute is by topic id, and new content does not lift it.
+  The headline is the source's, so it may count rows that were dismissed; sources do better
+  to leave the count out, because the line below the topic shows it. A mute is by topic id, and new content does not lift it.
   A row can be muted too, by its link or text: unlike a dismissed one, it also stays away when the source adds it again.
 - Topics, dismissals, mutes and what has been seen survive a restart. Time spent closed counts towards `ttl`.
 - **Limits** (call): 1 MB a request, 200 topics, 200 items each.

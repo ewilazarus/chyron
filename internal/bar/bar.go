@@ -19,6 +19,7 @@ const Gap = 4
 
 const (
 	maxRows   = 10
+	maxPieces = 12 // of the line under a list; more would be specks
 	drawEvery = 200 * time.Millisecond
 	grace     = 500 * time.Millisecond // how long the pointer may be away before a list closes
 	settle    = 2 * time.Second        // the bar holds still until the pointer on it has rested this long
@@ -45,6 +46,7 @@ type Cell struct {
 	Stale   bool   `json:"stale"`
 	Arrived bool   `json:"arrived"`
 	Running bool   `json:"running"`
+	Rows    string `json:"rows"` // the line under a list: a piece for each row, "1" if it is new, or else "0"
 }
 
 type Frame struct {
@@ -83,6 +85,8 @@ type Windows interface {
 	ShowList(r Rect, rows []Row, opened bool)
 	HideList()
 	MarkOpen(id string)
+	// MarkRows changes the line under a list, without waiting for the next DrawBar. No topic moves.
+	MarkRows(id, rows string, isNew bool)
 	PointBar(x, y int)
 	PointList(x, y int)
 	OpenLink(link string)
@@ -222,7 +226,7 @@ func (b *Bar) draw(now time.Time) {
 	for _, v := range b.views {
 		_, running := b.running[v.ID]
 		cells = append(cells, Cell{Running: running, ID: v.ID, Text: v.Text, Icon: v.Icon, Level: v.Level, URL: v.URL, List: v.Items != nil,
-			New: v.New, Stale: v.Stale})
+			New: v.New, Stale: v.Stale, Rows: pieces(v)})
 	}
 	if force || !slices.Equal(cells, b.cells) {
 		b.cells = slices.Clone(cells)
@@ -243,6 +247,35 @@ func (b *Bar) draw(now time.Time) {
 	}
 	if b.open != "" && b.open != More {
 		b.showList(b.open, b.openAt)
+	}
+}
+
+// pieces is the line under a list. With many rows, a piece stands for several, and is new if one of them is.
+func pieces(v topics.View) string {
+	if v.Items == nil {
+		return ""
+	}
+	n := min(len(v.Items), maxPieces)
+	line := []byte(strings.Repeat("0", n))
+	for _, i := range v.NewItems {
+		line[i*n/len(v.Items)] = '1'
+	}
+	if v.New && len(v.NewItems) == 0 { // its level got worse, and no row says why
+		return strings.Repeat("1", n)
+	}
+	return string(line)
+}
+
+// markRows brings the line under a list up to date at once, though the bar may be holding still.
+func (b *Bar) markRows(id string) {
+	i := slices.IndexFunc(b.cells, func(c Cell) bool { return c.ID == id })
+	v, ok := find(b.store.Views(), id)
+	if i < 0 || !ok || v.Items == nil {
+		return
+	}
+	if c, rows := &b.cells[i], pieces(v); c.Rows != rows || c.New != v.New {
+		c.Rows, c.New = rows, v.New
+		b.win.MarkRows(id, rows, v.New)
 	}
 }
 
@@ -334,6 +367,7 @@ func (b *Bar) Click(id, url string, x int) {
 	if ok && v.Items != nil {
 		b.showList(id, x)
 		b.store.Opened(id)
+		b.markRows(id)
 		return
 	}
 	b.closeList()
@@ -357,12 +391,14 @@ func (b *Bar) ClickRow(r Row) {
 		b.closeList()
 		b.openLink(r.URL)
 		b.store.SeenRow(r.ID, topics.Item{Text: r.Text, URL: r.URL})
+		b.markRows(r.ID)
 	} else if r.Index >= 0 && r.Index < len(b.rows) {
 		row := b.rows[r.Index]
 		if row.ID != r.ID || row.Text != r.Text {
 			return
 		}
 		b.store.SeenRow(row.ID, topics.Item{Text: row.Text})
+		b.markRows(row.ID)
 		if row.run != "" {
 			b.closeList()
 			b.run(row.ID, row.Text, row.run)
@@ -386,6 +422,7 @@ func (b *Bar) MuteRow(r Row, until time.Time) {
 }
 
 func (b *Bar) rowGone(r Row) {
+	b.markRows(r.ID)
 	if !b.visible || b.open != "" && b.open != r.ID {
 		return
 	}

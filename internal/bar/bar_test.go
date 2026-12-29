@@ -17,6 +17,7 @@ type screen struct {
 	frames    []Frame
 	rows      []Row
 	open      string
+	marked    []string
 	opened    bool // the last ShowList was for a list that just opened
 	links     []string
 	runs      []string
@@ -30,8 +31,11 @@ func (s *screen) DrawBar(f Frame) { s.frames = append(s.frames, f) }
 func (s *screen) ShowList(r Rect, rows []Row, opened bool) {
 	s.list, s.rows, s.opened = r, rows, opened
 }
-func (s *screen) HideList()              { s.list, s.rows = Rect{}, nil }
-func (s *screen) MarkOpen(id string)     { s.open = id }
+func (s *screen) HideList()          { s.list, s.rows = Rect{}, nil }
+func (s *screen) MarkOpen(id string) { s.open = id }
+func (s *screen) MarkRows(id, rows string, isNew bool) {
+	s.marked = append(s.marked, fmt.Sprint(id, " ", rows, " ", isNew))
+}
 func (s *screen) PointBar(x, y int)      { s.onBar = [2]int{x, y} }
 func (s *screen) PointList(x, y int)     { s.onList = [2]int{x, y} }
 func (s *screen) OpenLink(link string)   { s.links = append(s.links, link) }
@@ -719,4 +723,42 @@ func TestMutingARowKeepsTheListOpen(t *testing.T) {
 	w.bar.MuteRow(w.win.rows[0], time.Time{})
 	want(t, "open", w.win.open, "prs")
 	want(t, "rows", len(w.win.rows), 1)
+}
+
+func TestTheLineUnderAList(t *testing.T) {
+	w := start(t)
+	w.put(list)
+	w.put(link)
+	w.pass(time.Second)
+	last := func() Cell { return w.win.frames[len(w.win.frames)-1].Topics[0] }
+	want(t, "all new", last().Rows, "11")
+	want(t, "of a single topic", w.win.frames[0].Topics[1].Rows, "")
+
+	w.point(100, 1680) // the bar holds still now
+	w.bar.Click("prs", "", 90)
+	w.bar.ClickRow(w.win.rows[0])
+	want(t, "at once, after a click on a row", w.win.marked, []string{"prs 01 true"})
+	w.bar.Click("prs", "", 90)
+	w.bar.DismissRow(w.win.rows[1])
+	want(t, "without a dismissed row", w.win.marked[1:], []string{"prs 0 false"})
+	w.bar.Click("prs", "", 90) // closes it
+	drawn := len(w.win.frames)
+	w.pass(5 * time.Second)
+	want(t, "no need to draw it again", len(w.win.frames), drawn)
+
+	worse := list
+	worse.Level = "warn"
+	w.put(worse)
+	w.pass(5 * time.Second)
+	want(t, "worse, without a new row", last().Rows, "1")
+	w.bar.Click("prs", "", 90)
+	want(t, "opened", w.win.marked[2:], []string{"prs 0 false"})
+}
+
+func TestTheLineUnderALongList(t *testing.T) {
+	v := topics.View{New: true, NewItems: []int{49}}
+	v.Items = make([]topics.Item, 50)
+	want(t, "last of 50 is new", pieces(v), "000000000001")
+	v.Items, v.NewItems = v.Items[:13], []int{0}
+	want(t, "first of 13 is new", pieces(v), "100000000000")
 }

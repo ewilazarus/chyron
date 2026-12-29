@@ -18,6 +18,7 @@ svg.scene { position: absolute; inset: 0; }
 #bar .item + .item:not(.more)::after { content: ""; position: absolute; left: 0; top: 25%; bottom: 25%; width: 1px; background: #ffffff26; }
 #bar #logo { width: 26px; margin: 0 4px 0 8px; }
 #bar .item { padding: 0 9px; gap: 9px; }
+#bar .rows { left: 9px; right: 9px; height: 3px; }
 #bar .more { margin-left: auto; }
 #bar .gear { padding: 0 6px 0 11px; font-family: Symbols; }
 #list { position: absolute; left: 215px; bottom: 64px; width: 452px; padding: 7px; border: 1px solid #ffffff24; border-radius: 19px; background: var(--bg);
@@ -105,7 +106,7 @@ small { color: var(--dim); font-size: .85em; }
   <div id="bar">
     <svg id="logo" viewBox="0 0 16 16"><path d="M5 .9 8 3.9 11 .9M4.3 4.2h7.4a2.6 2.6 0 0 1 2.6 2.6v4.8a2.6 2.6 0 0 1-2.6 2.6H4.3a2.6 2.6 0 0 1-2.6-2.6V6.8a2.6 2.6 0 0 1 2.6-2.6z"/><path class="line" d="M5 11h6"/></svg>
     <div class="item urgent new"><span class="dot"></span><span class="icon">&#xf0a0;</span>Backup failed</div>
-    <div class="item info new"><span class="dot"></span><span class="icon">&#xf09b;</span>3 PRs for review</div>
+    <div class="item info new"><span class="icon">&#xf09b;</span>PRs for review<span class="rows"><i class="on"></i><i class="on"></i><i></i></span></div>
     <div class="item warn new"><span class="dot"></span><span class="icon">&#xf120;</span>Agent needs you</div>
     <div class="item good"><span class="icon">&#xf135;</span>Deployed</div>
     <div class="item info more">+2</div>

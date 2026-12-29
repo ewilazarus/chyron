@@ -52,13 +52,15 @@ chyron set myapp/deploy --text "Deployed" --level good --ttl 3600
 Repeat `--item "TEXT|LINK"`, once per row:
 
 ```sh
-chyron set prs --text "2 PRs for review" --icon f09b \
+chyron set prs --text "PRs for review" --icon f09b \
   --item "#114 Fix token refresh|https://example.com/114" \
   --item "#117 Add export|https://example.com/117"
 ```
 
 - A row is recognised by its link, or by its text if it has none. Without a link, keep changing details such as ages out of the text, or the
   row is new each time.
+- Leave the number of rows out of the text: "PRs for review", not "3 PRs for review". The bar draws a piece of a line for each row, and
+  that stays right when the user dismisses one. Above 12 rows the pieces stand for several, so there a number helps.
 - When nothing is left, `chyron rm prs`. A `set` without `--item` makes it a plain topic.
 
 ## Commands on click
@@ -76,7 +78,7 @@ For rows with an `icon` or a `note`, or where the command isn't installed. The d
 
 ```sh
 curl -fsS -X PUT http://127.0.0.1:7788/topics/prs -d '{
-  "text": "1 PR for review",
+  "text": "PRs for review",
   "items": [{"text": "#114 Fix token refresh", "url": "https://example.com/114", "note": "2h"}]
 }'
 curl -fsS http://127.0.0.1:7788/topics

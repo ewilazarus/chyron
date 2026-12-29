@@ -20,3 +20,7 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(-
 /* The dot says "new", and its colour says how bad it is. It keeps its place when a click makes the topic seen. */
 .dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--c); box-shadow: 0 0 6px color-mix(in srgb, var(--c) 60%, transparent); }
 .item:not(.new) > .dot { visibility: hidden; }
+/* A list has a line below it instead of a dot: a piece for each row, lit while the row is new. */
+.rows { position: absolute; left: .8em; right: .8em; bottom: 0; display: flex; gap: 2px; height: 2px; }
+.rows > i { flex: 1; border-radius: 1px; background: #ffffff26; transition: background .3s; }
+.rows > .on { background: var(--c); }

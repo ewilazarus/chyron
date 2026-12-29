@@ -42,7 +42,7 @@ With `chyron` they share one quiet line that is always in sight. What's new is b
 ## Features
 
 - 📰 **One line for everything** — anything that can run a command or make an HTTP request can post
-- 📋 **Lists** — "3 PRs for review" opens into the three, each with its own link
+- 📋 **Lists** — "PRs for review" opens into the pull requests, each with its own link
 - ✨ **New or seen** — new topics are bright and have a dot until you click them
 - 🔗 **Links and commands** — a click opens a page, or runs a command on your computer
 - 🎨 **Icons and levels** — any [Nerd Font](https://www.nerdfonts.com/cheat-sheet) icon, and colors from info to urgent
@@ -81,7 +81,7 @@ Give it an icon and a level, or a list:
 
 ```sh
 chyron set backup --text "Weekly backup finished" --icon f0a0 --level good
-chyron set prs --text "2 PRs for review" --icon f09b --item "#114 Fix token refresh|https://example.com/114" --item "#117 Add export|https://example.com/117"
+chyron set prs --text "PRs for review" --icon f09b --item "#114 Fix token refresh|https://example.com/114" --item "#117 Add export|https://example.com/117"
 ```
 
 Posting to the same name replaces what was there. `chyron list` shows what is on the bar, and `chyron rm prs` takes something off.
@@ -90,7 +90,7 @@ Posting to the same name replaces what was there. `chyron list` shows what is on
 
 ## Using the bar
 
-- **Click** a topic to open it, or to open its list. What doesn't fit is behind **+N** at the right end.
+- **Click** a topic to open it, or to open its list. A list has a thin line below it, with a piece for each row: lit ones are new. What doesn't fit is behind **+N** at the right end.
 - **Right-click** to dismiss or mute a topic or a single row of a list, or to hide the bar.
 - **The gear** at the right end opens the settings, where you can also change the colors, and see what is muted and for how long. The icon at the left end opens
   this page.
@@ -110,7 +110,7 @@ Always send the whole topic: it replaces the one with the same id.
 
 ```sh
 curl -X PUT http://127.0.0.1:7788/topics/prs -d '{
-  "text": "2 PRs for review", "icon": "f09b",
+  "text": "PRs for review", "icon": "f09b",
   "items": [{"text": "#114 Fix token refresh", "url": "https://example.com/114", "note": "2h"}]
 }'
 curl http://127.0.0.1:7788/topics

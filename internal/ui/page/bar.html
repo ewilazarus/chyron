@@ -13,7 +13,7 @@ body { display: flex; align-items: center; border-radius: var(--radius); box-sha
 #bar { flex: 1; min-width: 0; }
 #bar, #ruler { display: flex; align-items: center; gap: 5px; height: 100%; padding: 0 5px; }
 #ruler { position: absolute; visibility: hidden; top: 0; left: 0; }
-.item { flex: none; gap: .6em; height: calc(100% - 6px); max-width: 36em; padding: 0 .8em; border-radius: max(4px, var(--radius) - 3px); }
+.item { flex: none; gap: .6em; height: calc(100% - 6px); max-width: 36em; padding: 0 .8em; border-radius: 7px; }
 /* The gaps belong to the topics too, so a click at the very edge of the bar counts. */
 .item::before { content: ""; position: absolute; inset: -3px -2.5px; }
 .item + .item:not(#more)::after { content: ""; position: absolute; left: -3px; top: 25%; bottom: 25%; width: 1px; background: #ffffff1c; }
@@ -27,6 +27,8 @@ body { display: flex; align-items: center; border-radius: var(--radius); box-sha
 /* The only movement there is. Anything that kept running would make the system redraw all the time. */
 @keyframes arrive { from { background-color: color-mix(in srgb, var(--c) 40%, transparent); } }
 .arrived { animation: arrive 1s ease-out; }
+@keyframes light { from { filter: brightness(2.2); } }
+.grew > .rows > .on { animation: light 1s ease-out; }
 </style>
 <div id="home"><svg id="logo" viewBox="0 0 16 16"><path d="M5 .9 8 3.9 11 .9M4.3 4.2h7.4a2.6 2.6 0 0 1 2.6 2.6v4.8a2.6 2.6 0 0 1-2.6 2.6H4.3a2.6 2.6 0 0 1-2.6-2.6V6.8a2.6 2.6 0 0 1 2.6-2.6z"/><path class="line" d="M5 11h6"/></svg></div><div id="bar"></div><div id="gear"></div><div id="ruler"></div>
 <script type="module" src="/wails/runtime.js"></script>
@@ -35,9 +37,12 @@ body { display: flex; align-items: center; border-radius: var(--radius); box-sha
 const bar = document.getElementById('bar'), ruler = document.getElementById('ruler');
 let frame = null, open = '', asked = 0;
 
+const line = rows => el('span', 'rows', ...[...rows].map(r => el('i', r === '1' ? 'on' : '')));
+const lit = t => t.rows.split('1').length;
 function cell(t) {
-  const e = el('div', `item ${level(t.level)}`, ...(t.new ? [el('span', 'dot')] : []), icon(t.running ? 'f252' : t.icon), el('span', 'text', t.text));
-  for (const name of ['new', 'stale', 'arrived']) e.classList.toggle(name, !!t[name]);
+  const e = el('div', `item ${level(t.level)}`, ...(t.new && !t.rows ? [el('span', 'dot')] : []), icon(t.running ? 'f252' : t.icon), el('span', 'text', t.text));
+  if (t.rows) e.append(line(t.rows));
+  for (const name of ['new', 'stale', 'arrived', 'grew']) e.classList.toggle(name, !!t[name]);
   e.topic = t;
   return e;
 }
@@ -55,13 +60,29 @@ async function layout() {
   if (!l || mine !== asked) return; // a newer frame or size is on its way
   ruler.replaceChildren();
   bar.replaceChildren(...(l.shown ?? []).map(i => cells[i]), ...(l.hidden ? [more(l.hidden, l.hidden_new)] : []));
-  f.topics.forEach(t => t.arrived = false); // a resize is no news
+  f.topics.forEach(t => t.arrived = t.grew = false); // a resize is no news
   markOpen(open);
   hot = null;
   pointer(px, py);
 }
 // Called from Go.
-function render(f) { frame = f; layout(); }
+function render(f) {
+  const before = new Map(frame?.topics.map(t => [t.id, lit(t)]));
+  for (const t of f.topics) t.grew = lit(t) > (before.get(t.id) ?? Infinity); // a new row in a list that was here
+  frame = f;
+  layout();
+}
+function markRows(id, rows, isNew) {
+  const t = frame?.topics.find(t => t.id === id);
+  if (!t) return;
+  [t.rows, t.new] = [rows, isNew];
+  const e = [...bar.children].find(e => e.topic.id === id);
+  if (!e) return; // it is behind "+N"
+  e.classList.toggle('new', isNew);
+  const old = e.querySelector('.rows');
+  if (old?.childElementCount === rows.length) [...rows].forEach((r, i) => old.children[i].classList.toggle('on', r === '1')); // fades
+  else old?.replaceWith(line(rows));
+}
 function markOpen(id) {
   open = id;
   for (const e of bar.children) e.classList.toggle('open', e.topic.id === id);

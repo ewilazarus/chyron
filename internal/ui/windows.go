@@ -46,8 +46,11 @@ func (w *windows) HideBar()            { w.bar.Hide() }
 func (w *windows) DrawBar(f bar.Frame) { call(w.bar, "render", f) }
 func (w *windows) HideList()           { w.PointList(-1, -1); w.list.Hide() }
 func (w *windows) MarkOpen(id string)  { call(w.bar, "markOpen", id) }
-func (w *windows) PointBar(x, y int)   { call(w.bar, "pointer", x, y); w.keepHand(x) }
-func (w *windows) PointList(x, y int)  { call(w.list, "pointer", x, y); w.keepHand(x) }
+func (w *windows) MarkRows(id, rows string, isNew bool) {
+	call(w.bar, "markRows", id, rows, isNew)
+}
+func (w *windows) PointBar(x, y int)  { call(w.bar, "pointer", x, y); w.keepHand(x) }
+func (w *windows) PointList(x, y int) { call(w.list, "pointer", x, y); w.keepHand(x) }
 
 // keepHand sets the hand again as the pointer moves, because the app in front may have set its own cursor.
 func (w *windows) keepHand(x int) {

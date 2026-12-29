@@ -105,7 +105,11 @@ function markOpen(id) {
   for (const e of bar.children) e.classList.toggle('open', e.topic.id === id);
 }
 const topicAt = event => event.target.closest?.('#bar .item');
+// The bar can be dragged by anything on it. That is done in Go, and the end of it is no click.
+let down = null;
+addEventListener('pointerdown', event => { if (!event.button && !event.ctrlKey) { down = event; ask('drag', { page: 'bar' }); } });
 addEventListener('click', async event => {
+  if (down && Math.hypot(event.screenX - down.screenX, event.screenY - down.screenY) >= 5) return;
   if (event.target.closest?.('#gear')) return ask('settings/open');
   if (event.target.closest?.('#home')) return ask('fold');
   const e = topicAt(event);

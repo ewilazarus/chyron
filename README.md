@@ -180,6 +180,7 @@ curl -X PUT http://my-mac:7788/topics/backup \
 | **The TV** | Folds the bar into a dot. Click the dot to open it again |
 | **The dot** | Its ring has a piece for each topic. Point at it to read what's new, or drag it to another corner. Urgent topics slide out for a moment |
 | **Right-click the TV** | Mark everything as seen, fold or hide the bar, or quit |
+| **Drag the bar** | Moves it to the top or the bottom, also of another screen |
 | **+N** | Holds the topics that didn't fit |
 | **The gear** | Opens the settings. So does opening Chyron again |
 | **⌃⌥⇧T** (Ctrl+Alt+Shift+T) | Hides and shows the bar. Settings → Shortcuts has more |

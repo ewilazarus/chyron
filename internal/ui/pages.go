@@ -95,7 +95,7 @@ func (a *app) pages() http.Handler {
 		return nil
 	})
 	on("fold", func(get func(string) string) any { go a.fold(true); return nil })
-	on("drag", func(get func(string) string) any { go a.drag(); return nil })
+	on("drag", func(get func(string) string) any { go a.drag(get("page") == "bar"); return nil })
 	on("tip", func(get func(string) string) any {
 		a.run(func() { a.bar.TipSize(number(get("serial")), number(get("w")), number(get("h"))) })
 		return nil

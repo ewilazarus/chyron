@@ -80,7 +80,7 @@ footer { padding: 90px 0 30px; display: flex; flex-wrap: wrap; gap: 8px 26px; fo
 #tip { position: absolute; left: 58px; top: 5px; height: 40px; padding: 0 15px; border-radius: 12px; background: var(--bar); color: #ff9aa3; display: flex; align-items: center; gap: 9px; box-shadow: inset 0 0 0 1px var(--edge); white-space: nowrap; }
 /* The other corners. Only what can be seen takes clicks: the box around it is as wide as the page. */
 #chyron { pointer-events: none; } #chyron > :not(#ripple) { pointer-events: auto; }
-#open { touch-action: none; cursor: grab; } #open.dragged { cursor: grabbing; }
+#bar { touch-action: none; } #open { touch-action: none; cursor: grab; } #open.dragged { cursor: grabbing; }
 #chyron.top { top: 14px; bottom: auto; } .top #list { bottom: auto; top: 58px; }
 .right #open, .right #ripple { left: auto; right: 0; } .right #tip { left: auto; right: 58px; }
 .right #bar { flex-direction: row-reverse; } .right #topics { justify-content: flex-end; padding: 0 0 0 14px; } .right #more { order: -1; margin: 0 auto 0 0; }
@@ -135,7 +135,7 @@ curl -fsSL -o ~/.claude/skills/chyron/SKILL.md \
 
 <section id="quiet">
   <h2>Out of your way, until there’s news.</h2>
-  <p class="lead">Fold the bar into a dot, and drag it to any corner of your screen. Each topic is a piece of its ring. When something new comes in, it sends out a ripple.</p>
+  <p class="lead">Fold the bar into a dot, and drag it to any corner of your screen. The bar moves too: drag it to the top or the bottom. Each topic is a piece of its ring. When something new comes in, it sends out a ripple.</p>
   <button class="again" id="show_dot">Fold it, and send some news</button>
   <div class="facts">
     <div><h3>Only real news lights up</h3><p>Seen topics turn grey. A list lights up for a new row, not because one went away.</p></div>
@@ -251,6 +251,24 @@ const drop = () => {
 };
 $('open').onpointerup = $('open').onpointercancel = drop;
 $('open').onclick = () => { if (moved) moved = false; else fold(false); };
+// The bar goes up and down, by anything on it.
+let hold = null, dragged = false;
+$('bar').onpointerdown = e => { if (!e.button) { hold = e; dragged = false; } };
+addEventListener('pointermove', e => {
+  if (!hold || e.pointerId !== hold.pointerId) return;
+  if (!dragged && Math.hypot(e.clientX - hold.clientX, e.clientY - hold.clientY) < 5) return;
+  if (!dragged) { dragged = true; if (opened) { opened = ''; draw(); } $('bar').setPointerCapture(e.pointerId); }
+  $('bar').style.transform = `translateY(${e.clientY - hold.clientY}px)`;
+});
+const settle = e => {
+  if (!hold || e.pointerId !== hold.pointerId) return;
+  hold = null; if (!dragged) return;
+  const b = $('bar'), y = b.getBoundingClientRect().y;
+  b.style.transform = ''; $('chyron').classList.toggle('top', e.clientY < innerHeight / 2);
+  if (!calm.matches) b.animate({ transform: [`translateY(${y - b.getBoundingClientRect().y}px)`, 'none'] }, { duration: 260, easing: 'cubic-bezier(.2,.9,.3,1)' });
+};
+addEventListener('pointerup', settle); addEventListener('pointercancel', settle);
+$('bar').addEventListener('click', e => { if (dragged) { dragged = false; e.stopPropagation(); } }, true); // the end of dragging is no click
 addEventListener('resize', draw);
 addEventListener('click', e => { if (opened && !e.composedPath().includes($('chyron'))) { opened = ''; draw(); } });
 

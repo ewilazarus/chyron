@@ -21,12 +21,12 @@ type Tip struct {
 	Peek   bool   `json:"peek"` // it came by itself
 }
 
-// full is where the bar is when it is not folded. The dot is at its end.
-func (b *Bar) full() Rect {
-	m, h := b.look.Margin, b.look.Height-Gap
-	r := Rect{b.screen.X + m, b.screen.Y + m, b.screen.W - 2*m, h}
-	if !b.look.Top {
-		r.Y = b.screen.Y + b.screen.H - m - h
+// BarRect is where the bar is when it is not folded. The dot is at its end.
+func BarRect(screen Rect, l Look) Rect {
+	m, h := l.Margin, l.Height-Gap
+	r := Rect{screen.X + m, screen.Y + m, screen.W - 2*m, h}
+	if !l.Top {
+		r.Y = screen.Y + screen.H - m - h
 	}
 	return r
 }
@@ -57,9 +57,12 @@ func Nearest(screens []Screen, x, y int) (s Screen, top, right bool) {
 	return s, y < s.Rect.Y+s.Rect.H/2, x >= s.Rect.X+s.Rect.W/2
 }
 
-// PressDot is the start of a click on the dot, or of dragging it. No label shows until ReleaseDot.
-func (b *Bar) PressDot()   { b.pressed, b.peeks = true, nil; b.label(b.now()) }
-func (b *Bar) ReleaseDot() { b.pressed, b.over = false, b.now() }
+// PressDot is the start of a click on the dot, or of dragging it. No label shows until Release.
+func (b *Bar) PressDot() { b.pressed, b.peeks = true, nil; b.label(b.now()) }
+func (b *Bar) Release()  { b.pressed, b.over = false, b.now() }
+
+// PressBar is the start of dragging the bar, until Release.
+func (b *Bar) PressBar() { b.pressed = true; b.closeList() }
 
 // arrived notes urgent topics that came while there is only the dot.
 func (b *Bar) arrived(cells []Cell, now time.Time) {

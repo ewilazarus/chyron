@@ -151,7 +151,7 @@ type Bar struct {
 	left          time.Time // when the pointer left an open list; zero if it didn't
 
 	over    time.Time // when the pointer came
-	pressed bool      // the dot is
+	pressed bool      // the dot is, or the bar is being dragged
 	tip     *Tip      // the label there is
 	peeks   []string  // urgent topics that just came
 	peekEnd time.Time
@@ -272,7 +272,7 @@ func (b *Bar) draw(now time.Time) {
 		b.frame = b.serial
 		b.win.DrawBar(Frame{b.serial, cells})
 	}
-	at := b.full()
+	at := BarRect(b.screen, b.look)
 	rect := at
 	if b.look.Folded {
 		rect = DotRect(b.screen, b.look)

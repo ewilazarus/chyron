@@ -9,33 +9,50 @@ static void seeThrough(NSView *view) {
 	for (NSView *child in view.subviews) seeThrough(child);
 }
 
-// The dot is dragged here and not by its page, so that it follows the pointer without delay.
-static void follow(NSWindow *dot) {
-	static BOOL pressed, moved;
+// The dot and the bar are dragged here and not by their pages, so that they follow the pointer without delay.
+static void follow(NSWindow *dot, NSWindow *bar) {
+	static NSWindow *pressed;
+	static BOOL moved;
 	static NSPoint from, origin;
+	static NSRect home;
 	[NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown | NSEventMaskLeftMouseDragged | NSEventMaskLeftMouseUp
 		handler:^NSEvent *(NSEvent *event) {
-			if (event.window != dot) return event;
+			NSWindow *w = event.window;
+			if (w != dot && w != bar) return event;
 			NSPoint at = NSEvent.mouseLocation;
 			if (event.type == NSEventTypeLeftMouseDown) {
 				if (event.modifierFlags & NSEventModifierFlagControl) return event; // a right-click
-				pressed = YES;
+				pressed = w;
 				moved = NO;
 				from = at;
-				origin = dot.frame.origin;
+				origin = w.frame.origin;
+				home = w.screen.frame;
+				if (w == bar) return event; // its page knows what was clicked
 				dotPressed();
 				return nil;
 			}
-			if (!pressed) return event;
+			if (pressed != w) return event;
 			if (event.type == NSEventTypeLeftMouseDragged) {
-				moved = moved || hypot(at.x - from.x, at.y - from.y) >= 5;
-				if (moved) [dot setFrameOrigin:NSMakePoint(origin.x + at.x - from.x, origin.y + at.y - from.y)];
+				if (!moved && hypot(at.x - from.x, at.y - from.y) >= 5) {
+					moved = YES;
+					if (w == bar) barPressed();
+				}
+				// The bar only goes up and down, unless it is taken to another screen.
+				CGFloat x = w == bar && NSPointInRect(at, home) ? 0 : at.x - from.x;
+				if (moved) [w setFrameOrigin:NSMakePoint(origin.x + x, origin.y + at.y - from.y)];
 				return nil;
 			}
-			pressed = NO;
-			if (moved) dotDropped(NSMidX(dot.frame), height() - NSMidY(dot.frame));
-			else dotClicked();
-			return nil;
+			pressed = nil;
+			if (w == dot) {
+				if (moved) dotDropped(NSMidX(dot.frame), height() - NSMidY(dot.frame));
+				else dotClicked();
+				return nil;
+			}
+			if (!moved) return event;
+			barDropped(at.x, height() - at.y);
+			// The page was told of the press. The button comes up far away from it, so that is no click.
+			return [NSEvent mouseEventWithType:NSEventTypeLeftMouseUp location:NSMakePoint(-10000, -10000) modifierFlags:0 timestamp:event.timestamp
+				windowNumber:event.windowNumber context:nil eventNumber:event.eventNumber clickCount:0 pressure:0];
 		}];
 }
 
@@ -45,7 +62,7 @@ void dotPrepare(void *dot, void *bar, void *tip, void *ripple) {
 		for (NSWindow *w in @[d, b, t, r]) seeThrough(w.contentView);
 		d.level = t.level = NSFloatingWindowLevel + 1; // the bar unrolls from under it
 		t.ignoresMouseEvents = r.ignoresMouseEvents = YES;
-		follow(d);
+		follow(d, b);
 	});
 }
 

@@ -105,7 +105,7 @@ func TestTheLabelOfTheDot(t *testing.T) {
 	want(t, "pressed", w.tips(), []string(nil))
 	w.pass(time.Second)
 	want(t, "still pressed", w.tips(), []string(nil))
-	w.bar.ReleaseDot()
+	w.bar.Release()
 	w.pass(time.Second)
 	want(t, "let go", w.tips(), []string{})
 	w.bar.SetLook(Look{Height: 32, Margin: 4, TextSize: 13.5})
@@ -185,4 +185,21 @@ func TestMargin(t *testing.T) {
 			want(t, "list", w.win.list.Y, at)
 		}
 	}
+}
+
+func TestDraggingTheBar(t *testing.T) {
+	w := start(t)
+	w.put(list)
+	w.pass(time.Second)
+	w.bar.Click("prs", "", 90)
+	w.bar.PressBar()
+	want(t, "the list closes", w.win.list, Rect{})
+	w.pass(time.Minute)
+	want(t, "nothing glows meanwhile", w.win.glows, 0)
+	w.bar.Release()
+	top := Look{Height: 32, Margin: 4, TextSize: 13.5, Top: true}
+	w.bar.SetLook(top)
+	w.pass(3 * time.Second)
+	want(t, "at the top", w.win.bar, BarRect(Rect{0, 0, 3000, 1700}, top))
+	want(t, "and it glows again", w.win.glows, 1)
 }

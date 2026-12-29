@@ -31,13 +31,19 @@ func dotClicked() { go dragged.dotClicked() }
 //export dotDropped
 func dotDropped(x, y C.double) { go dragged.dotDropped(int(x), int(y)) }
 
+//export barPressed
+func barPressed() { go dragged.barPressed() }
+
+//export barDropped
+func barDropped(x, y C.double) { go dragged.barDropped(int(x), int(y)) }
+
 func (a *app) prepareDot() {
 	dragged = a
 	C.dotPrepare(a.win.dot.NativeWindow(), a.win.bar.NativeWindow(), a.win.tip.NativeWindow(), a.win.ripple.NativeWindow())
 }
 
-// drag is for systems where the page has to say that the dot was pressed.
-func (a *app) drag() {}
+// drag is for systems where the page has to say that the dot or the bar was pressed.
+func (a *app) drag(bool) {}
 
 // glide moves a window, and returns when it is there.
 func glide(w *application.WebviewWindow, to bar.Rect, seconds float64) {

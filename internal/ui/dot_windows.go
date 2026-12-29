@@ -21,17 +21,23 @@ var (
 
 func (a *app) prepareDot() {}
 
-// drag follows the pointer from when the page says that the dot was pressed until the button is up.
-func (a *app) drag() {
+// drag follows the pointer from when the page says that the dot or the bar was pressed until the button is up.
+func (a *app) drag(isBar bool) {
 	if !a.dragging.CompareAndSwap(false, true) {
 		return
 	}
 	defer a.dragging.Store(false)
-	h := uintptr(a.win.dot.NativeWindow())
+	w := a.win.dot
+	if isBar {
+		w = a.win.bar
+	}
+	h := uintptr(w.NativeWindow())
 	if h == 0 {
 		return
 	}
-	a.dotPressed()
+	if !isBar {
+		a.dotPressed()
+	}
 	const swapped, left, right = 23, 1, 2
 	button := uintptr(left)
 	if s, _, _ := getSystemMetrics.Call(swapped); s != 0 {
@@ -39,6 +45,9 @@ func (a *app) drag() {
 	}
 	type point struct{ X, Y int32 }
 	at := func() (p point) { getCursorPos.Call(uintptr(unsafe.Pointer(&p))); return p }
+	dip := func(x, y int32) application.Point {
+		return application.Get().Screen.PhysicalToDipPoint(application.Point{X: int(x), Y: int(y)})
+	}
 	var r struct{ Left, Top, Right, Bottom int32 }
 	getWindowRect.Call(h, uintptr(unsafe.Pointer(&r)))
 	from, moved := at(), false
@@ -48,18 +57,35 @@ func (a *app) drag() {
 		}
 		p := at()
 		x, y := p.X-from.X, p.Y-from.Y
-		if moved = moved || x*x+y*y >= 25; moved {
+		if !moved && x*x+y*y >= 25 {
+			moved = true
+			if isBar {
+				a.barPressed()
+			}
+		}
+		if moved {
+			if isBar { // it only goes up and down
+				x = 0
+			}
 			const noSize, noOrder, noActivate = 1, 4, 0x10
 			setWindowPos.Call(h, 0, uintptr(r.Left+x), uintptr(r.Top+y), 0, 0, noSize|noOrder|noActivate)
 		}
 		time.Sleep(8 * time.Millisecond)
+	}
+	if isBar {
+		if moved {
+			p := at()
+			d := dip(p.X, p.Y)
+			a.barDropped(d.X, d.Y)
+		}
+		return // the page takes care of a click
 	}
 	if !moved {
 		a.dotClicked()
 		return
 	}
 	getWindowRect.Call(h, uintptr(unsafe.Pointer(&r)))
-	d := application.Get().Screen.PhysicalToDipPoint(application.Point{X: int(r.Left+r.Right) / 2, Y: int(r.Top+r.Bottom) / 2})
+	d := dip((r.Left+r.Right)/2, (r.Top+r.Bottom)/2)
 	a.dotDropped(d.X, d.Y)
 }
 

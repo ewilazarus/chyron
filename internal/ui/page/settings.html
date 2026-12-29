@@ -328,7 +328,7 @@ function fill(s) {
   document.querySelector(`[name=folded][value="${v.folded ? 1 : ''}"]`).checked = true;
   $('corners').className = `desk ${v.edge} ${v.side} ${v.folded ? 'dot' : ''}`;
   $('shape').textContent = v.folded ? 'Click the dot to open the bar' : 'Click the TV on the bar to fold it';
-  $('where').textContent = v.folded ? 'You can also drag the dot there' : 'Where the TV is, and the dot when it is folded';
+  $('where').textContent = v.folded ? 'You can also drag the dot there' : 'Where the TV is. You can also drag the bar up or down';
   for (const id of numbers) $(id).value = v[id];
   for (const id of checks) $(id).checked = v[id];
   drawKeys();

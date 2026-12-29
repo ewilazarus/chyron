@@ -5,6 +5,8 @@
 <h3 align="center"><img src=".github/icon.svg" width="28" align="absmiddle" alt="" />&nbsp; <code>chyron</code></h3>
 <h6 align="center">A thin bar for whatever your scripts have to say.</h6>
 
+<p align="center"><a href="https://ewilazarus.github.io/chyron/"><b>Try it in your browser</b></a></p>
+
 <br/>
 
 <p align="center">

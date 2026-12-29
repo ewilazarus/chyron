@@ -78,6 +78,10 @@ footer { padding: 90px 0 30px; display: flex; flex-wrap: wrap; gap: 8px 26px; fo
 #open { position: absolute; left: 0; top: 0; border-radius: 50%; background: var(--bar); } #ring { position: absolute; inset: 0; fill: none; stroke-width: 2.2; stroke-linecap: round; } #ring circle { stroke: rgb(255 255 255 / 20%); } #ring .on { stroke: var(--c); }
 #ripple { position: absolute; left: 0; top: 0; width: 50px; height: 50px; border-radius: 50%; pointer-events: none; opacity: 0; background: color-mix(in srgb, var(--c) 22%, transparent); box-shadow: inset 0 0 0 1px var(--c); }
 #tip { position: absolute; left: 58px; top: 5px; height: 40px; padding: 0 15px; border-radius: 12px; background: var(--bar); color: #ff9aa3; display: flex; align-items: center; gap: 9px; box-shadow: inset 0 0 0 1px var(--edge); white-space: nowrap; }
+#menu { position: fixed; z-index: 9; min-width: 190px; max-width: 320px; padding: 5px; border-radius: 11px; background: #22232c; color: var(--text); font-size: 14px; font-weight: 500; line-height: 1.35; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 14%), 0 18px 50px rgb(0 0 0 / 50%); user-select: none; -webkit-user-select: none; }
+#menu b { display: block; padding: 5px 10px 4px; font-size: 12px; color: var(--seen); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#menu button { display: flex; justify-content: space-between; gap: 20px; width: 100%; padding: 5px 10px; border-radius: 6px; text-align: left; } #menu button:hover, #menu button:focus { background: #3a78e0; color: #fff; outline: 0; }
+#menu hr { margin: 5px 10px; border: 0; border-top: 1px solid rgb(255 255 255 / 12%); }
 /* The other corners. Only what can be seen takes clicks: the box around it is as wide as the page. */
 #chyron { pointer-events: none; } #chyron > :not(#ripple) { pointer-events: auto; }
 #bar { touch-action: none; } #open { touch-action: none; cursor: grab; } #open.dragged { cursor: grabbing; }
@@ -139,7 +143,7 @@ curl -fsSL -o ~/.claude/skills/chyron/SKILL.md \
   <button class="again" id="show_dot">Fold it, and send some news</button>
   <div class="facts">
     <div><h3>Only real news lights up</h3><p>Seen topics turn grey. A list lights up for a new row, not because one went away.</p></div>
-    <div><h3>You decide what stays</h3><p>Dismiss or mute a topic, or a single row. Dismissed ones come back only when they have something new to say.</p></div>
+    <div><h3>You decide what stays</h3><p>Right-click a topic, or a single row, to dismiss it, mute it or mark it as unseen. Dismissed ones come back only when they have something new to say.</p></div>
     <div><h3>It stays on your computer</h3><p>No account and no cloud. Only your own machine can post, unless you open it to your network.</p></div>
   </div>
 </section>
@@ -161,25 +165,34 @@ curl -fsSL -o ~/.claude/skills/chyron/SKILL.md \
   <div id="tip" hidden><i class="dot urgent"></i><span></span></div>
   <div id="list" hidden></div>
 </aside>
+<div id="menu" role="menu" hidden></div>
 
 <script>
 const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)');
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); e.className = cls; e.append(...kids); return e; };
 
 // A small copy of the app's rules: what is new, what glows, and what doesn't fit.
-let topics = [], folded = false, opened = '', tipTimer = 0;
+let every = [], topics = [], folded = false, opened = '', tipTimer = 0;
 const ranks = ['urgent', 'warn', 'info', 'good'], worst = ts => ranks.find(l => ts.some(t => t.new && t.level === l));
+// every has all topics, and topics those that show: not the ones that were dismissed or muted.
+const muted = new Set(), rowKey = (t, r) => t.id + '\n' + r.text;
+function sift() {
+  for (const t of every) if (t.all) { t.rows = t.all.filter(r => !r.gone && !muted.has(rowKey(t, r))); t.new = t.rows.some(r => r.new); }
+  topics = every.filter(t => !t.gone && !muted.has(t.id) && (!t.all || t.rows.length));
+}
+const forget = id => { every = every.filter(t => t.id !== id); draw(); };
 function put(t) {
-  const old = topics.find(o => o.id === t.id), had = new Set(old?.rows?.map(r => r.text));
+  const old = every.find(o => o.id === t.id), had = new Map(old?.all?.map(r => [r.text, r]));
   if (t.rows) {
-    for (const r of t.rows) r.new = old?.rows ? had.has(r.text) ? old.rows.find(o => o.text === r.text).new : !t.quiet : !t.quiet;
-    t.news = t.rows.some(r => r.new && !had.has(r.text)); t.new = t.rows.some(r => r.new);
+    t.all = t.rows;
+    for (const r of t.all) { r.new = had.get(r.text)?.new ?? !t.quiet; r.gone = had.get(r.text)?.gone; }
+    t.news = t.all.some(r => r.new && !had.has(r.text));
   } else {
-    t.news = !t.quiet && (!old || old.text !== t.text || old.level !== t.level); t.new = t.news || !!old?.new;
+    t.news = !t.quiet && (!old || old.text !== t.text || old.level !== t.level); t.new = t.news || !!old?.new; t.gone = old?.gone && !t.news;
   }
-  if (old) topics[topics.indexOf(old)] = t; else topics.push(t);
+  if (old) every[every.indexOf(old)] = t; else every.push(t);
   draw();
-  if (t.news) announce([t]);
+  if (t.news && topics.includes(t)) announce([t]);
 }
 function announce(ts) {
   if (!folded) {
@@ -193,15 +206,16 @@ function announce(ts) {
   const urgent = ts.find(t => t.news && t.level === 'urgent');
   if (urgent) { $('tip').lastChild.textContent = urgent.text; $('tip').hidden = false; clearTimeout(tipTimer); tipTimer = setTimeout(() => $('tip').hidden = true, 4000); }
 }
-setInterval(() => { const ts = topics.filter(t => t.new); if (ts.length && !opened && !$('chyron').matches(':hover')) announce(ts.map(t => ({ ...t, news: false }))); }, 30000);
+setInterval(() => { const ts = topics.filter(t => t.new); if (ts.length && !opened && $('menu').hidden && !$('chyron').matches(':hover')) announce(ts.map(t => ({ ...t, news: false }))); }, 30000);
 function button(t) {
   const e = el('button', `topic ${t.level} ${t.new ? 'new' : ''}`, ...(t.rows || !t.new ? [] : [el('i', 'dot')]), el('span', '', t.text));
   if (t.rows) { e.append(el('i', 'rows', ...t.rows.map(r => el('i', r.new ? 'on' : '')))); e.setAttribute('aria-expanded', opened === t.id); }
-  e.dataset.id = t.id;
+  e.dataset.id = t.id; e.of = [t];
   e.onclick = () => { if (t.rows) opened = opened === t.id ? '' : t.id; else { t.new = false; opened = ''; } draw(); };
   return e;
 }
 function draw() {
+  sift();
   const box = $('topics'), all = [...topics].sort((a, b) => (b.level === 'urgent') - (a.level === 'urgent')), hidden = [];
   const fill = () => {
     box.replaceChildren(...all.map(button));
@@ -214,7 +228,7 @@ function draw() {
   const t = topics.find(t => t.id === opened), rows = opened === '+' ? hidden : t?.rows;
   $('list').hidden = folded || !rows?.length;
   if (!$('list').hidden) {
-    $('list').replaceChildren(...rows.map(r => { const e = el('button', `row ${r.level ?? 'info'} ${r.new ? 'new' : ''}`, el('i', 'dot'), r.text); e.onclick = () => { r.new = false; r.rows?.forEach(x => x.new = false); if (t) t.new = t.rows.some(x => x.new); draw(); }; return e; }));
+    $('list').replaceChildren(...rows.map(r => { const e = el('button', `row ${r.level ?? 'info'} ${r.new ? 'new' : ''}`, el('i', 'dot'), r.text); e.of = t ? [t, r] : [r]; e.onclick = () => { r.new = false; r.rows?.forEach(x => x.new = false); if (t) t.new = t.rows.some(x => x.new); draw(); }; return e; }));
     const from = opened === '+' ? $('more') : [...box.children].find(e => e.dataset.id === opened), w = $('chyron').clientWidth;
     $('list').style.left = Math.max(0, Math.min(from ? from.offsetLeft : 50, w - Math.min(400, w))) + 'px';
   } else opened = '';
@@ -234,7 +248,7 @@ const right = () => $('chyron').classList.contains('right');
 $('fold').onclick = () => fold(true);
 // Dragging the dot sends it to the nearest corner, and the bar opens from there.
 let from = null, moved = false;
-$('open').onpointerdown = e => { if (e.button) return; from = [e.clientX, e.clientY]; moved = false; $('open').setPointerCapture(e.pointerId); };
+$('open').onpointerdown = e => { if (e.button || e.ctrlKey) return; from = [e.clientX, e.clientY]; moved = false; $('open').setPointerCapture(e.pointerId); };
 $('open').onpointermove = e => {
   if (!from) return;
   const x = e.clientX - from[0], y = e.clientY - from[1];
@@ -253,7 +267,7 @@ $('open').onpointerup = $('open').onpointercancel = drop;
 $('open').onclick = () => { if (moved) moved = false; else fold(false); };
 // The bar goes up and down, by anything on it.
 let hold = null, dragged = false;
-$('bar').onpointerdown = e => { if (!e.button) { hold = e; dragged = false; } };
+$('bar').onpointerdown = e => { if (!e.button && !e.ctrlKey) { hold = e; dragged = false; } };
 addEventListener('pointermove', e => {
   if (!hold || e.pointerId !== hold.pointerId) return;
   if (!dragged && Math.hypot(e.clientX - hold.clientX, e.clientY - hold.clientY) < 5) return;
@@ -272,13 +286,46 @@ $('bar').addEventListener('click', e => { if (dragged) { dragged = false; e.stop
 addEventListener('resize', draw);
 addEventListener('click', e => { if (opened && !e.composedPath().includes($('chyron'))) { opened = ''; draw(); } });
 
+// The menu is about what was clicked: a topic, a row of a list, or else Chyron itself.
+function menu(x, y, title, items) {
+  const m = $('menu');
+  m.replaceChildren(...(title ? [el('b', '', title)] : []), ...items.map(i => {
+    if (!i) return el('hr', '');
+    const b = el('button', '', i[0], ...(i[2] ? [el('span', '', '›')] : [])); b.setAttribute('role', 'menuitem');
+    b.onclick = e => { e.stopPropagation(); if (i[2]) menu(x, y, title, i[2]); else { m.hidden = true; i[1](); draw(); } };
+    return b;
+  }));
+  m.hidden = false;
+  m.style.left = Math.max(8, Math.min(x, innerWidth - m.offsetWidth - 8)) + 'px';
+  m.style.top = Math.max(8, y + m.offsetHeight + 8 > innerHeight ? y - m.offsetHeight : y) + 'px';
+  m.querySelector('button').focus({ preventScroll: true });
+}
+const general = () => [['Mark all as seen', () => every.forEach(t => { t.new = false; t.all?.forEach(r => r.new = false); })], folded ? ['Open the bar', () => fold(false)] : ['Fold into a dot', () => fold(true)],
+  ...(muted.size ? [['Unmute everything', () => muted.clear()]] : [])]; // there are no settings here to do it in
+$('chyron').addEventListener('contextmenu', e => {
+  e.preventDefault(); hold = from = null;
+  const at = e.target.closest('.topic, .row'), box = e.target.getBoundingClientRect(), x = e.clientX || box.x + 10, y = e.clientY || box.y + 10;
+  if (!at?.of) return menu(x, y, '', general());
+  const [t, r] = at.of, it = r ?? t, rows = r ? [r] : t.all ? t.rows : [t], mute = () => { muted.add(r ? rowKey(t, r) : t.id); };
+  menu(x, y, it.text, [[it.new ? 'Mark as seen' : 'Mark as unseen', () => { const on = !it.new; rows.forEach(r => r.new = on); }], ['Dismiss', () => rows.forEach(r => { r.gone = true; r.new = false; })],
+    ['Mute', null, [['For 1 hour', () => { mute(); setTimeout(() => { muted.delete(r ? rowKey(t, r) : t.id); draw(); }, 36e5); }], ['Until tomorrow', mute], ['Until I unmute', mute]]], null, ['Chyron', null, general()]]);
+});
+addEventListener('pointerdown', e => { if (!$('menu').contains(e.target)) $('menu').hidden = true; }, true);
+addEventListener('scroll', () => $('menu').hidden = true, { passive: true });
+$('menu').oncontextmenu = e => e.preventDefault();
+addEventListener('keydown', e => {
+  if ($('menu').hidden) return;
+  const all = [...$('menu').querySelectorAll('button')], i = all.indexOf(document.activeElement), to = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+  if (e.key === 'Escape') $('menu').hidden = true; else if (to) { e.preventDefault(); all.at((i + to) % all.length).focus(); }
+});
+
 // The terminal understands what the real command does: set, rm and list.
 function run(line) {
   const words = [...line.matchAll(/"((?:\\.|[^"\\])*)"|'([^']*)'|(\S+)/g)].map(m => m[1]?.replace(/\\(.)/g, '$1') ?? m[2] ?? m[3]);
   const [name, verb, id, ...rest] = words;
   if (name !== 'chyron') return 'This terminal only knows chyron.';
   if (verb === 'list') return topics.map(t => (t.new ? '* ' : '  ') + t.id + '  ' + t.text).join('\n') || 'Nothing is on the bar.';
-  if (verb === 'rm') { const n = topics.length; topics = topics.filter(t => t.id !== id); draw(); return topics.length < n ? '' : 'chyron: no such topic'; }
+  if (verb === 'rm') { const n = every.length; forget(id); return every.length < n ? '' : 'chyron: no such topic'; }
   if (verb !== 'set' || !id || id.startsWith('--')) return 'Try: chyron set hello --text "Hello"';
   const t = { id, level: 'info' }, items = [];
   for (let i = 0; i < rest.length; i++) {
@@ -288,17 +335,20 @@ function run(line) {
   }
   if (!t.text) return 'chyron: text is required';
   if (!ranks.includes(t.level)) return `chyron: unknown level "${t.level}": use info, good, warn or urgent`;
-  if (!topics.some(o => o.id === id) && topics.length >= 40) return 'chyron: that’s enough topics for this page';
+  if (!every.some(o => o.id === id) && every.length >= 40) return 'chyron: that’s enough topics for this page';
   if (items.length) t.rows = items.slice(0, 10);
-  put(t); return '';
+  put(t);
+  if (topics.includes(t)) return '';
+  return muted.has(id) || t.all?.some(r => muted.has(rowKey(t, r))) ? '# You muted this, so it doesn’t show. Right-click the TV to unmute it.' : '# You dismissed this, and it has nothing new to say, so it stays away.';
 }
 const runs = line => { $('cmd').value = line; $('said').textContent = run(line); };
 $('term').onsubmit = e => { e.preventDefault(); runs($('cmd').value); };
-document.querySelectorAll('.chips [data-cmd]').forEach(b => b.onclick = () => runs(b.dataset.cmd));
-// A recipe can be tried more than once.
-document.querySelectorAll('.recipe [data-cmd]').forEach(b => b.onclick = () => { const id = b.dataset.cmd.split(' ')[2], old = topics.find(t => t.id === id); if (old) { if (old.rows) old.rows = old.rows.slice(0, 3); else old.text = ''; } run(b.dataset.cmd); });
+// The buttons can be used more than once: each time is news. A list only gets its last row again.
+const anew = line => { const id = line.split(' ')[2], old = every.find(t => t.id === id); if (old?.all && !old.gone && old.all.some(r => !r.gone)) old.all.pop(); else forget(id); };
+document.querySelectorAll('.chips [data-cmd]').forEach(b => b.onclick = () => { anew(b.dataset.cmd); runs(b.dataset.cmd); });
+document.querySelectorAll('.recipe [data-cmd]').forEach(b => b.onclick = () => { anew(b.dataset.cmd); run(b.dataset.cmd); });
 
-$('show_dot').onclick = async () => { await fold(true); topics = topics.filter(t => t.id !== 'backup'); setTimeout(() => put({ id: 'backup', text: 'Backup failed', level: 'urgent' }), 700); };
+$('show_dot').onclick = async () => { await fold(true); forget('backup'); setTimeout(() => put({ id: 'backup', text: 'Backup failed', level: 'urgent' }), 700); };
 
 // The same deploy, twice.
 let deploying = 0;

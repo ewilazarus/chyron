@@ -14,6 +14,9 @@ import (
 // More is the id of the "+N" at the end of the bar.
 const More = "+"
 
+// Gap is the space around the bar, which floats. At the edge of the screen it is part of the height.
+const Gap = 4
+
 const (
 	maxRows   = 10
 	drawEvery = 200 * time.Millisecond
@@ -229,9 +232,9 @@ func (b *Bar) draw(now time.Time) {
 		b.serial++
 		b.win.DrawBar(Frame{b.serial, cells})
 	}
-	rect := Rect{b.screen.X, b.screen.Y, b.screen.W, b.look.Height}
+	rect := Rect{b.screen.X + Gap, b.screen.Y + Gap, b.screen.W - 2*Gap, b.look.Height - Gap}
 	if !b.look.Top {
-		rect.Y += b.screen.H - rect.H
+		rect.Y = b.screen.Y + b.screen.H - b.look.Height
 	}
 	if !b.visible || rect != b.rect {
 		b.visible, b.rect = true, rect
@@ -412,11 +415,11 @@ func (b *Bar) showList(id string, x int) {
 	if b.open == id && slices.Equal(rows, b.rows) {
 		return
 	}
-	r := Rect{W: min(int(34*b.look.TextSize), b.screen.W), Y: b.rect.Y + b.rect.H}
-	r.H = min(min(len(rows), maxRows)*RowHeight(b.look)+10, b.screen.H-b.look.Height)
-	r.X = max(b.screen.X, min(b.screen.X+x, b.screen.X+b.screen.W-r.W))
+	r := Rect{W: min(int(34*b.look.TextSize), b.rect.W), Y: b.rect.Y + b.rect.H + Gap}
+	r.H = min(min(len(rows), maxRows)*RowHeight(b.look)+10, b.screen.H-b.look.Height-2*Gap)
+	r.X = max(b.rect.X, min(b.rect.X+x, b.rect.X+b.rect.W-r.W))
 	if !b.look.Top {
-		r.Y = b.rect.Y - r.H
+		r.Y = b.rect.Y - Gap - r.H
 	}
 	opened := b.open != id
 	if opened {

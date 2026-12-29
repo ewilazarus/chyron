@@ -21,6 +21,7 @@ var (
 	setWindowLong       = user32.NewProc("SetWindowLongW")
 	isZoomed            = user32.NewProc("IsZoomed")
 	setWindowPos        = user32.NewProc("SetWindowPos")
+	setWindowAttribute  = syscall.NewLazyDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
 )
 
 // front is the window that has the keyboard.
@@ -58,8 +59,11 @@ func raise(w *application.WebviewWindow) {
 	})
 }
 
-// prepare makes a window a plain pop-up. Windows forces a minimum height of 39 pixels on the kind Wails makes.
-func prepare(w *application.WebviewWindow, _ bool) {
+// radii says how round the bar and a list are. Windows allows only this.
+func radii(int) (bar, list int) { return 8, 8 }
+
+// prepare makes a window a plain pop-up with round corners, which stay square before Windows 11. Windows forces a minimum height of 39 pixels on the kind Wails makes.
+func prepare(w *application.WebviewWindow, _ bool, _ int) {
 	const index, overlapped, popup = ^uintptr(15), 0xCF0000, 0x80000000 // GWL_STYLE is -16
 	const noSize, noMove, noOrder, noActivate, frameChanged = 1, 2, 4, 0x10, 0x20
 	application.InvokeSync(func() {
@@ -70,6 +74,10 @@ func prepare(w *application.WebviewWindow, _ bool) {
 		style, _, _ := getWindowLong.Call(h, index)
 		setWindowLong.Call(h, index, style&^overlapped|popup)
 		setWindowPos.Call(h, 0, 0, 0, 0, 0, noSize|noMove|noOrder|noActivate|frameChanged)
+		const corners, borderColour = 33, 34
+		round, none := uint32(2), uint32(0xFFFFFFFE)
+		setWindowAttribute.Call(h, corners, uintptr(unsafe.Pointer(&round)), 4)
+		setWindowAttribute.Call(h, borderColour, uintptr(unsafe.Pointer(&none)), 4) // the page draws its own
 	})
 }
 

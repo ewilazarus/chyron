@@ -35,12 +35,14 @@ Built with Wails v3 (3.2.0 in the prototype), one HTML/CSS page per window.
 
 ## The bar
 
-- Borderless on both systems: no title bar, buttons, shadow, rounded corners, Dock or taskbar icon.
+- Borderless on both systems: no title bar, buttons, shadow, Dock or taskbar icon.
+- It floats: round corners (fully round ends on a Mac, the system's own on Windows 11, square before that) and 4 pixels free around it. The ones at the edge are part of its height, so it
+  takes no more room than a bar without them. A thin line separates the topics.
 - On top of other windows, on every desktop, but below the Mac's Dock and menu bar, so these still slide out. It never takes focus.
 - **Nothing scrolls.** Topics sit side by side from the left, and each keeps its place while it exists. The one under the pointer is
   highlighted.
-- A topic is a Nerd Font icon (or a dot), and its text. The font is built in.
-- Urgent topics come first, on a filled background.
+- A topic is a Nerd Font icon, if it has one, and its text. The font is built in.
+- Urgent topics come first, with red text.
 - **When they don't all fit**, some collapse into "+N" at the right end, which opens as a list. Seen topics collapse before new ones,
   oldest first; urgent ones last. If a new topic is in there, "+N" is marked as new.
 - **Click:** a topic with a list opens it, above the bar at the bottom or below it at the top. A topic with only a link opens the
@@ -54,11 +56,11 @@ Built with Wails v3 (3.2.0 in the prototype), one HTML/CSS page per window.
 Colour says what kind of news it is (`level`); **brightness and a dot say whether it is new**, so the two never compete (call).
 
 ```
- new    󰊤● 4 PRs for review      full colour, bright text, a dot on the icon, a light tint behind
+ new  ● 󰊤 4 PRs for review      bright icon and text, after a dot in the level's colour
  seen   󰊤  4 PRs for review      grey icon and text; warnings keep a coloured icon
 ```
 
-- When something new arrives, its tint fades in once, over about a second. That is the only movement on the bar.
+- When something new arrives, a tint behind it fades out once, over about a second. That is the only movement on the bar.
 - **Only a click on what is new makes it seen** (decided by the user). Hovering does not, and neither does opening a list: each new row
   keeps its dot until it is clicked, and the topic is new until all of them were. A level that got worse is seen by opening the
   list. "Mark all as seen" is in the right-click menu.

@@ -15,9 +15,9 @@ const ask = async (path, args = {}) => (await fetch(`/ui/${path}?` + new URLSear
 
 // Called from Go.
 function look(s) {
-  document.body.classList.toggle('top', s.top);
   document.documentElement.style.setProperty('--size', s.size + 'px');
   document.documentElement.style.setProperty('--row', s.row + 'px');
+  document.documentElement.style.setProperty('--radius', s.radius + 'px');
 }
 // Go sends the pointer, because hovering doesn't reach a window without focus. x is -1 when it left.
 let hot = null, px = -1, py = -1;

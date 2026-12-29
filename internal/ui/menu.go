@@ -68,7 +68,7 @@ func (a *app) openSettings() {
 	}
 	w := a.wails.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name: "settings", Title: "Chyron Settings", URL: "/settings.html", Width: 520, Height: 640,
-		DisableResize: true, DefaultContextMenuDisabled: true, BackgroundColour: application.NewRGB(0x1a, 0x1b, 0x26),
+		DisableResize: true, DefaultContextMenuDisabled: true, BackgroundColour: application.NewRGB(0x17, 0x18, 0x1f),
 		Mac: application.MacWindow{Appearance: application.NSAppearanceNameDarkAqua},
 	})
 	a.settings.Store(w)

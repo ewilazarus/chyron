@@ -21,11 +21,17 @@ static void patch(NSView *view) {
 	for (NSView *child in view.subviews) patch(child);
 }
 
-static void prepare(void *window, bool overFullScreen) {
+static void prepare(void *window, bool overFullScreen, double radius) {
 	NSWindow *w = (NSWindow *)window;
 	dispatch_async(dispatch_get_main_queue(), ^{
 		// Without this the first click on an unfocused window only selects the window.
 		patch(w.contentView);
+		// Round, like the pages' own border.
+		w.opaque = NO;
+		w.backgroundColor = NSColor.clearColor;
+		w.contentView.wantsLayer = YES;
+		w.contentView.layer.cornerRadius = radius;
+		w.contentView.layer.masksToBounds = YES;
 		w.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorStationary |
 			NSWindowCollectionBehaviorIgnoresCycle |
 			(overFullScreen ? NSWindowCollectionBehaviorFullScreenAuxiliary : NSWindowCollectionBehaviorFullScreenNone);
@@ -50,10 +56,13 @@ func pointer() (int, int) {
 	return int(x), int(y)
 }
 
+// radii says how round the bar and a list are.
+func radii(height int) (bar, list int) { return height / 2, 12 }
+
 // prepare makes a window take the first click, and sets whether it shows over full-screen apps.
-func prepare(w *application.WebviewWindow, overFullScreen bool) {
+func prepare(w *application.WebviewWindow, overFullScreen bool, radius int) {
 	if p := w.NativeWindow(); p != nil {
-		C.prepare(p, C.bool(overFullScreen))
+		C.prepare(p, C.bool(overFullScreen), C.double(radius))
 	}
 }
 

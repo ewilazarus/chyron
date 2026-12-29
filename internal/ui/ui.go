@@ -171,11 +171,14 @@ func (a *app) allScreens() []bar.Screen {
 
 func (a *app) show(s settings.Settings) {
 	l := bar.Look{Top: s.Edge == "top", Height: s.Height, TextSize: s.TextSize}
-	style := map[string]any{"top": l.Top, "size": l.TextSize, "row": bar.RowHeight(l)}
-	call(a.win.bar, "look", style)
-	call(a.win.list, "look", style)
-	prepare(a.win.bar, s.OverFullScreen)
-	prepare(a.win.list, s.OverFullScreen)
+	barRadius, listRadius := radii(l.Height - bar.Gap)
+	style := func(radius int) any {
+		return map[string]any{"size": l.TextSize, "row": bar.RowHeight(l), "radius": radius}
+	}
+	call(a.win.bar, "look", style(barRadius))
+	call(a.win.list, "look", style(listRadius))
+	prepare(a.win.bar, s.OverFullScreen, barRadius)
+	prepare(a.win.list, s.OverFullScreen, listRadius)
 	a.bar.SetLook(l)
 	a.look()
 }

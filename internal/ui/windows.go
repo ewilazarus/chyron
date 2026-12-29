@@ -66,7 +66,7 @@ func panel(name, page string) application.WebviewWindowOptions {
 		Name: name, Title: "Chyron", URL: page, Width: 460, Height: 60, MinWidth: 1, MinHeight: 1,
 		Frameless: true, DisableResize: true, AlwaysOnTop: true,
 		Hidden: true, ShowInactive: true, DefaultContextMenuDisabled: true,
-		BackgroundColour: application.NewRGB(0x16, 0x16, 0x1e),
+		BackgroundColour: application.NewRGB(0x17, 0x18, 0x1f),
 		Mac: application.MacWindow{
 			WindowClass:      application.MacWindowClassPanel,
 			PanelPreferences: application.MacPanelPreferences{NonActivating: true, FloatingPanel: true, BecomesKeyOnlyIfNeeded: true},

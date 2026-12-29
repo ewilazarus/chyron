@@ -113,7 +113,7 @@ func TestShownWhileThereIsSomethingToShow(t *testing.T) {
 	want(t, "empty bar", w.win.bar, Rect{})
 	w.put(topics.Topic{ID: "a", Text: "A", TTL: 60})
 	w.pass(time.Second)
-	want(t, "bar", w.win.bar, Rect{0, 1668, 3000, 32})
+	want(t, "bar", w.win.bar, Rect{4, 1668, 2992, 28})
 	want(t, "texts", w.win.texts(), "A")
 	w.pass(time.Minute)
 	want(t, "after expiry", w.win.bar, Rect{})
@@ -125,9 +125,9 @@ func TestAtTheTop(t *testing.T) {
 	w.bar.SetScreen(Rect{-2560, 100, 2560, 1440})
 	w.put(list)
 	w.pass(time.Second)
-	want(t, "bar", w.win.bar, Rect{-2560, 100, 2560, 40})
+	want(t, "bar", w.win.bar, Rect{-2556, 104, 2552, 36})
 	w.bar.Click("prs", "", 200)
-	want(t, "list", w.win.list, Rect{-2360, 140, 459, 78})
+	want(t, "list", w.win.list, Rect{-2356, 144, 459, 78})
 }
 
 func TestUrgentTopicsComeFirst(t *testing.T) {
@@ -165,7 +165,7 @@ func TestSleepingPastAnExpiry(t *testing.T) {
 	w := start(t)
 	w.put(topics.Topic{ID: "a", Text: "A", TTL: 60})
 	w.pass(time.Second)
-	want(t, "bar before", w.win.bar, Rect{0, 1668, 3000, 32})
+	want(t, "bar before", w.win.bar, Rect{4, 1668, 2992, 28})
 	w.at = w.at.Add(8 * time.Hour) // asleep: nothing ran
 	w.bar.Tick(func() (int, int) { return 500, 100 })
 	want(t, "bar on wake", w.win.bar, Rect{})
@@ -194,7 +194,7 @@ func TestNoPointerReadingWhileHidden(t *testing.T) {
 	want(t, "bar", w.win.bar, Rect{})
 	w.bar.Toggle()
 	w.pass(time.Second)
-	want(t, "bar again", w.win.bar, Rect{0, 1668, 3000, 32})
+	want(t, "bar again", w.win.bar, Rect{4, 1668, 2992, 28})
 }
 
 func TestTheFarPointerIsReadSlowly(t *testing.T) {
@@ -221,11 +221,11 @@ func TestPointerPositions(t *testing.T) {
 	w.put(list)
 	w.pass(time.Second)
 	w.point(100, 1680)
-	want(t, "on the bar", w.win.onBar, [2]int{100, 12})
+	want(t, "on the bar", w.win.onBar, [2]int{96, 12})
 	w.bar.Click("prs", "", 90)
 	w.point(100, w.win.list.Y+5)
 	want(t, "off the bar", w.win.onBar, [2]int{-1, -1})
-	want(t, "on the list", w.win.onList, [2]int{10, 5})
+	want(t, "on the list", w.win.onList, [2]int{6, 5})
 }
 
 func TestListOpensAndCloses(t *testing.T) {
@@ -234,7 +234,7 @@ func TestListOpensAndCloses(t *testing.T) {
 	w.pass(time.Second)
 	w.point(100, 1680)
 	w.bar.Click("prs", "", 90)
-	want(t, "list", w.win.list, Rect{90, 1590, 459, 78})
+	want(t, "list", w.win.list, Rect{94, 1586, 459, 78})
 	want(t, "marked", w.win.open, "prs")
 	want(t, "still new", w.store.Views()[0].New, true)
 	want(t, "new rows still marked", []bool{w.win.rows[0].New, w.win.rows[1].New}, []bool{true, true})
@@ -243,7 +243,7 @@ func TestListOpensAndCloses(t *testing.T) {
 	want(t, "marked", w.win.open, "")
 
 	w.bar.Click("prs", "", 2990)
-	want(t, "stays on the screen", w.win.list.X, 3000-459)
+	want(t, "stays on the screen", w.win.list.X, 3000-4-459)
 	w.point(500, 100)
 	if w.win.list == (Rect{}) {
 		t.Error("closed too soon")
@@ -267,7 +267,7 @@ func TestALongListIsNotTallerThanTheScreen(t *testing.T) {
 	w.bar.SetScreen(Rect{0, 0, 800, 200})
 	w.pass(time.Second)
 	w.bar.Click("prs", "", 0)
-	want(t, "small screen", w.win.list, Rect{0, 0, 459, 168})
+	want(t, "small screen", w.win.list, Rect{4, 4, 459, 160})
 }
 
 func TestClickingALink(t *testing.T) {
@@ -345,7 +345,7 @@ func TestShowBringsAHiddenBarBack(t *testing.T) {
 	w.bar.Show()
 	w.bar.Show() // not a toggle
 	w.pass(time.Second)
-	want(t, "shown", w.win.bar, Rect{0, 1668, 3000, 32})
+	want(t, "shown", w.win.bar, Rect{4, 1668, 2992, 28})
 }
 
 // A page that had to reload is told the look again, and needs everything drawn again.
@@ -381,7 +381,7 @@ func TestTheRestOpensAsAList(t *testing.T) {
 		{ID: "prs", Text: "2 PRs", New: true, Topic: true, List: true},
 		{ID: "log", Text: "Log", URL: link.URL, New: true, Topic: true}})
 	w.bar.ClickRow(w.win.rows[0])
-	want(t, "its list, in the same place", []any{w.win.rows[0].Text, w.win.list.X}, []any{"one", 100})
+	want(t, "its list, in the same place", []any{w.win.rows[0].Text, w.win.list.X}, []any{"one", 104})
 	w.bar.Click(More, "", 100)
 	w.bar.ClickRow(w.win.rows[1])
 	want(t, "opened", w.win.links, []string{link.URL})
@@ -418,7 +418,7 @@ func TestCoveredByAFullScreenApp(t *testing.T) {
 	want(t, "bar and list", []Rect{w.win.bar, w.win.list}, []Rect{{}, {}})
 	w.bar.SetCovered(false)
 	w.pass(time.Second)
-	want(t, "bar", w.win.bar, Rect{0, 1668, 3000, 32})
+	want(t, "bar", w.win.bar, Rect{4, 1668, 2992, 28})
 }
 
 func TestFit(t *testing.T) {
@@ -520,7 +520,7 @@ func TestTheShortcutDoesNotHideAnEmptyBar(t *testing.T) {
 	w.pass(time.Second)
 	w.put(link)
 	w.pass(time.Second)
-	want(t, "bar", w.win.bar, Rect{0, 1668, 3000, 32})
+	want(t, "bar", w.win.bar, Rect{4, 1668, 2992, 28})
 }
 
 var job = topics.Topic{ID: "job", Text: "Job failed", Run: "retry-job"}

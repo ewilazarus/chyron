@@ -80,3 +80,23 @@ func TestInstallRunsTheScript(t *testing.T) {
 		t.Error("a failing installer must be an error")
 	}
 }
+
+// GitHub does this too, for minutes after a release.
+func TestAnOldAnswerIsNotRepeated(t *testing.T) {
+	release, answers := "v1.0.0", map[string]string{}
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if answers[r.URL.String()] == "" {
+			answers[r.URL.String()] = release
+		}
+		http.Redirect(w, r, "/tag/"+answers[r.URL.String()], http.StatusFound)
+	}))
+	defer s.Close()
+	u := updater{latest: s.URL + "/latest"}
+	if latest, newer, err := u.check("1.0.0"); latest != "1.0.0" || newer || err != nil {
+		t.Errorf("before the release: %s, %v, %v", latest, newer, err)
+	}
+	release = "v2.0.0"
+	if latest, newer, err := u.check("1.0.0"); latest != "2.0.0" || !newer || err != nil {
+		t.Errorf("after it: %s, %v, %v", latest, newer, err)
+	}
+}

@@ -93,7 +93,8 @@ func (u updater) run(version string, out io.Writer) error {
 // latestTag reads where GitHub's page for the latest release leads. Unlike its API, that has no low limit on requests.
 func (u updater) latestTag() (string, error) {
 	c := http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	w, err := c.Head(u.latest)
+	// GitHub can repeat an old answer for minutes after a release, but not to an address it has not seen.
+	w, err := c.Head(fmt.Sprintf("%s?t=%d", u.latest, time.Now().UnixNano()))
 	if err != nil {
 		return "", err
 	}

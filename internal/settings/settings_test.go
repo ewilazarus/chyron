@@ -10,7 +10,7 @@ import (
 func TestDefaults(t *testing.T) {
 	got, err := Load(filepath.Join(t.TempDir(), "none.json"))
 	want := Settings{Edge: "bottom", Height: 32, TextSize: 13.5, OverFullScreen: runtime.GOOS == "darwin",
-		Shortcut: "Ctrl+OptionOrAlt+Shift+T", Port: 7788}
+		Shortcut: "Ctrl+OptionOrAlt+Shift+T", Port: 7788, Theme: "dark"}
 	if err != nil || got != want {
 		t.Errorf("got %+v, %v", got, err)
 	}
@@ -132,5 +132,13 @@ func TestABadColorGetsItsDefault(t *testing.T) {
 	s, err := Load(path)
 	if err == nil || s.Colors != (Colors{Warn: "#FFaa00"}) {
 		t.Errorf("got %+v, %v", s.Colors, err)
+	}
+}
+
+func TestAThemeThatDoesNotExist(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	os.WriteFile(path, []byte(`{"theme":"pink","height":40}`), 0o600)
+	if s, err := Load(path); err == nil || s.Theme != "dark" || s.Height != 40 {
+		t.Errorf("got %+v, %v", s, err)
 	}
 }

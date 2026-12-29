@@ -36,6 +36,13 @@ static void cursor(bool hand) {
 	});
 }
 
+static void frame(void *window, int theme) {
+	NSWindow *w = (NSWindow *)window;
+	dispatch_async(dispatch_get_main_queue(), ^{
+		w.appearance = theme == 0 ? nil : [NSAppearance appearanceNamed:theme == 1 ? NSAppearanceNameAqua : NSAppearanceNameDarkAqua];
+	});
+}
+
 static void prepare(void *window, bool overFullScreen, double radius) {
 	NSWindow *w = (NSWindow *)window;
 	dispatch_async(dispatch_get_main_queue(), ^{
@@ -73,6 +80,13 @@ func pointer() (int, int) {
 
 // cursor shows a pointing hand, or the arrow again.
 func cursor(hand bool) { C.cursor(C.bool(hand)) }
+
+// frame gives what the system draws of a window its theme.
+func frame(w *application.WebviewWindow, theme string, _ bool) {
+	if p := w.NativeWindow(); p != nil {
+		C.frame(p, C.int(map[string]int{"light": 1, "dark": 2}[theme]))
+	}
+}
 
 // radii says how round the bar and a list are.
 func radii(height int) (bar, list int) { return height / 2, 12 }

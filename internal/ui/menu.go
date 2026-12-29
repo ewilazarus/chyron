@@ -73,10 +73,17 @@ func (a *app) openSettings() {
 		w.Focus()
 		return
 	}
+	theme := a.live.Get().Theme
+	background := application.NewRGB(0xf4, 0xf4, 0xf7)
+	if a.dark(theme) {
+		background = application.NewRGB(0x1b, 0x1c, 0x24)
+	}
 	w := a.wails.Window.NewWithOptions(application.WebviewWindowOptions{
-		Name: "settings", Title: "Chyron Settings", URL: "/settings.html", Width: 700, Height: 500,
-		DisableResize: true, DefaultContextMenuDisabled: true, BackgroundColour: application.NewRGB(0x1b, 0x1c, 0x24),
-		Mac: application.MacWindow{Appearance: application.NSAppearanceNameDarkAqua, TitleBar: application.MacTitleBarHidden},
+		Name: "settings", Title: "Chyron Settings", URL: "/settings.html", Width: 700, Height: 600,
+		DisableResize: true, DefaultContextMenuDisabled: true, BackgroundColour: background,
+		Mac: application.MacWindow{Appearance: map[string]application.MacAppearanceType{
+			"light": application.NSAppearanceNameAqua, "dark": application.NSAppearanceNameDarkAqua}[theme], TitleBar: application.MacTitleBarHidden},
+		Windows: application.WindowsWindow{Theme: map[string]application.Theme{"light": application.Light, "dark": application.Dark}[theme]},
 	})
 	a.settings.Store(w)
 	w.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) { a.settings.CompareAndSwap(w, nil) })

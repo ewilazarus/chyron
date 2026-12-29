@@ -1,11 +1,11 @@
 <!doctype html><meta charset="utf-8"><title>Chyron</title><link rel="stylesheet" href="style.css">
 <style>
-body { border: 1px solid #ffffff17; border-radius: var(--radius); padding: 4px; overflow-y: auto; }
+body { border: 1px solid rgb(var(--ink) / 9%); border-radius: var(--radius); padding: 4px; overflow-y: auto; }
 .item { height: var(--row); padding: 0 11px; gap: 10px; border-radius: max(4px, var(--radius) - 4px); }
 .item > .text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item > small { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); font-size: .92em; }
 body.plain .icon { display: none; }
-.item.hot { background: #ffffff14; }
+.item.hot { background: rgb(var(--ink) / 8%); }
 .item.hot > small { color: var(--seen); }
 </style>
 <script type="module" src="/wails/runtime.js"></script>

@@ -26,6 +26,7 @@ type Settings struct {
 	StartAtLogin   bool    `json:"start_at_login"`
 	Port           int     `json:"port"`
 	Network        bool    `json:"network"` // other machines may post, with the token
+	Theme          string  `json:"theme"`   // light, dark or system
 	Colors         Colors  `json:"colors"`
 }
 
@@ -63,7 +64,7 @@ func (s *Settings) Keys(a Action) *string {
 
 func Default() Settings {
 	return Settings{
-		Edge: "bottom", Height: 32, TextSize: 13.5,
+		Theme: "dark", Edge: "bottom", Height: 32, TextSize: 13.5,
 		// On Windows, full-screen apps are mostly games.
 		OverFullScreen: runtime.GOOS == "darwin",
 		Shortcut:       "Ctrl+OptionOrAlt+Shift+T",
@@ -134,6 +135,8 @@ func (s *Settings) problem() (err error, reset func()) {
 	switch {
 	case s.Edge != "top" && s.Edge != "bottom":
 		return errors.New("edge must be top or bottom"), func() { s.Edge = d.Edge }
+	case s.Theme != "light" && s.Theme != "dark" && s.Theme != "system":
+		return errors.New("theme must be light, dark or system"), func() { s.Theme = d.Theme }
 	case s.Height < 20 || s.Height > 80:
 		return errors.New("height must be from 20 to 80"), func() { s.Height = d.Height }
 	case s.TextSize < 9 || s.TextSize > float64(s.Height)*0.7:

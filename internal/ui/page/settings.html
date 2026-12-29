@@ -1,68 +1,86 @@
 <!doctype html><meta charset="utf-8"><title>Chyron Settings</title><link rel="stylesheet" href="style.css">
 <style>
-:root { --size: 13px; --accent: #4a8df5; }
-body { display: flex; background: #1b1c24; }
+:root { --size: 13px; --accent: #4a8df5; --page: #1b1c24; --side: #15161c; --card: #22242d; --control: #30333f; --control-hot: #393d4b; --off: #3a3e4c; --well: #17181f;
+  --picked: #3a3e4c; --strong: #fff; --soft: #9da2b3; --faint: #888d9f; --recording: #8fbcff; --bad: #3f2830; --bad-text: #ffb3bb; }
+.light { --page: #f4f4f7; --side: #e9e9ee; --card: #fff; --control: #ececf1; --control-hot: #e1e1e8; --off: #c6c8d2; --well: #e6e6ec;
+  --picked: #fff; --strong: #16171d; --soft: #565b6b; --faint: #6d7283; --recording: #1f62c4; --bad: #fbe3e5; --bad-text: #a02331; }
+.themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.themes label { position: relative; padding: 7px 7px 6px; border-radius: 10px; background: var(--card); box-shadow: 0 0 0 1px rgb(var(--ink) / 5%); text-align: center; font-size: 12px; color: var(--soft); }
+.themes label:has(:checked) { box-shadow: 0 0 0 2px var(--accent); color: var(--strong); }
+.themes label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
+.themes input { position: absolute; inset: 0; opacity: 0; }
+.desk { position: relative; display: block; height: 52px; margin-bottom: 6px; border-radius: 6px; overflow: hidden; background: linear-gradient(120deg, #6d7fd6, #b678b8); }
+.strip { position: absolute; left: 6px; right: 6px; bottom: 6px; height: 13px; border-radius: 7px; background: #17181f; }
+.strip::before { content: ""; position: absolute; left: 8px; top: 5px; width: 4px; height: 4px; border-radius: 50%; background: #6ea8fe; }
+.strip::after { content: ""; position: absolute; left: 16px; top: 5.5px; width: 34px; height: 3px; border-radius: 2px; background: #e9ebf2; }
+.strip.pale { background: #f7f7f9; }
+.strip.pale::before { background: #2873d8; }
+.strip.pale::after { background: #3c404d; }
+.strip.half { clip-path: inset(0 0 0 50%); }
+.strip.half::before { left: calc(50% + 8px); }
+.strip.half::after { left: calc(50% + 16px); }
+body { display: flex; background: var(--page); }
 body:not(.ready) { visibility: hidden; }
 button, select, input { font: inherit; color: inherit; border: 0; outline: 0; }
 :focus-visible { box-shadow: 0 0 0 2px var(--accent) !important; }
-nav { flex: none; width: 178px; padding: 16px 10px; display: flex; flex-direction: column; gap: 2px; background: #15161c; border-right: 1px solid #ffffff0f; }
+nav { flex: none; width: 178px; padding: 16px 10px; display: flex; flex-direction: column; gap: 2px; background: var(--side); border-right: 1px solid rgb(var(--ink) / 6%); }
 .mac nav { padding-top: 42px; }
 .mac nav, .mac h1 { --wails-draggable: drag; }
-nav button { --wails-draggable: no-drag; display: flex; align-items: center; gap: 10px; padding: 7px 9px; border-radius: 7px; background: none; color: #9da2b3; }
+nav button { --wails-draggable: no-drag; display: flex; align-items: center; gap: 10px; padding: 7px 9px; border-radius: 7px; background: none; color: var(--soft); }
 nav button::before { content: attr(data-icon); width: 16px; font: 14px/1 Symbols; text-align: center; }
-nav button[aria-current] { background: #ffffff14; color: #fff; }
+nav button[aria-current] { background: rgb(var(--ink) / 8%); color: var(--strong); }
 .brand { display: flex; align-items: center; gap: 9px; padding: 0 8px 14px; font-size: 14px; font-weight: 650; }
 #logo { width: 19px; }
 main { flex: 1; min-width: 0; padding: 0 24px 22px; overflow-y: auto; }
 h1 { padding: 22px 0 16px; font-size: 17px; font-weight: 650; }
-h2 { margin: 18px 2px 7px; font-size: 12px; font-weight: 600; color: #8c91a3; }
+h2 { margin: 18px 2px 7px; font-size: 12px; font-weight: 600; color: var(--faint); }
 h1 + h2 { margin-top: 0; }
-.card { background: #22242d; border-radius: 9px; box-shadow: 0 0 0 1px #ffffff0d; }
+.card { background: var(--card); border-radius: 9px; box-shadow: 0 0 0 1px rgb(var(--ink) / 5%); }
 .row { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 7px 13px; }
-.row + .row { border-top: 1px solid #ffffff0d; }
+.row + .row { border-top: 1px solid rgb(var(--ink) / 5%); }
 .row > :first-child { flex: 1; min-width: 0; }
-small { display: block; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; font-weight: 450; color: #858a9c; }
+small { display: block; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; font-weight: 450; color: var(--faint); }
 small.wrap { white-space: normal; }
 code { font: 11.5px ui-monospace, Consolas, monospace; }
-main button, select, input[type=number], .hex { flex: none; background: #30333f; border-radius: 6px; padding: 5px 11px; box-shadow: 0 0 0 1px #ffffff0f; }
-main button:hover, select:hover { background: #393d4b; }
+main button, select, input[type=number], .hex { flex: none; background: var(--control); border-radius: 6px; padding: 5px 11px; box-shadow: 0 0 0 1px rgb(var(--ink) / 6%); }
+main button:hover, select:hover { background-color: var(--control-hot); }
 main button:disabled { opacity: .5; }
 main button.primary { background: var(--accent); color: #fff; }
 select { appearance: none; -webkit-appearance: none; max-width: 270px; padding-right: 27px; text-overflow: ellipsis;
-  background: #30333f url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 5'%3E%3Cpath d='M0 0h8L4 5z' fill='%238c91a3'/%3E%3C/svg%3E") no-repeat right 10px center / 8px; }
+  background: var(--control) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 5'%3E%3Cpath d='M0 0h8L4 5z' fill='%238c91a3'/%3E%3C/svg%3E") no-repeat right 10px center / 8px; }
 input[type=number], .hex { width: 76px; text-align: right; user-select: text; -webkit-user-select: text; }
 .number { display: flex; align-items: center; gap: 6px; }
 .steps { display: flex; flex-direction: column; gap: 1px; }
-main .steps button { width: 22px; height: 13px; padding: 0; border-radius: 3px; font: 9px/13px Symbols; color: #b9bed0; }
+main .steps button { width: 22px; height: 13px; padding: 0; border-radius: 3px; font: 9px/13px Symbols; color: var(--soft); }
 .hex { font: 12px ui-monospace, Consolas, monospace; width: 82px; }
-input[type=color] { flex: none; width: 34px; height: 24px; padding: 0; border-radius: 6px; background: none; appearance: none; -webkit-appearance: none; box-shadow: 0 0 0 1px #ffffff24; overflow: hidden; }
+input[type=color] { flex: none; width: 34px; height: 24px; padding: 0; border-radius: 6px; background: none; appearance: none; -webkit-appearance: none; box-shadow: 0 0 0 1px rgb(var(--ink) / 14%); overflow: hidden; }
 input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
 input[type=color]::-webkit-color-swatch { border: 0; border-radius: 6px; }
 input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-input[type=checkbox] { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 34px; height: 20px; border-radius: 10px; background: #3a3e4c; transition: background .15s; }
+input[type=checkbox] { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 34px; height: 20px; border-radius: 10px; background: var(--off); transition: background .15s; }
 input[type=checkbox]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .15s; }
 input[type=checkbox]:checked { background: var(--accent); }
 input[type=checkbox]:checked::after { left: 16px; }
-.choice { display: flex; padding: 2px; border-radius: 7px; background: #17181f; }
-.choice label { position: relative; padding: 3px 12px; border-radius: 5px; color: #9da2b3; }
+.choice { display: flex; padding: 2px; border-radius: 7px; background: var(--well); }
+.choice label { position: relative; padding: 3px 12px; border-radius: 5px; color: var(--soft); }
 .choice input { position: absolute; inset: 0; opacity: 0; }
-.choice label:has(:checked) { background: #3a3e4c; color: #fff; }
+.choice label:has(:checked) { background: var(--picked); color: var(--strong); }
 .choice label:has(:focus-visible) { box-shadow: 0 0 0 2px var(--accent); }
 main .keys { display: flex; align-items: center; gap: 3px; min-height: 28px; }
 main .keys.set:not(.recording) { padding: 2px; background: none; box-shadow: none; }
-kbd { min-width: 24px; padding: 3px 7px; border-radius: 5px; background: #30333f; box-shadow: inset 0 -1px #0005, 0 0 0 1px #ffffff12; font: inherit; text-align: center; }
-.keys:hover kbd { background: #393d4b; }
-main .keys.recording { background: #4a8df51f; color: #8fbcff; box-shadow: 0 0 0 1.5px var(--accent) !important; }
-main .clear { padding: 5px 7px; background: none; box-shadow: none; color: #6b7083; font: 12px/1 Symbols; }
-main .clear:hover { background: none; color: #fff; }
-.none { color: #6b7083; }
-.after { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 12px 2px 0; color: #858a9c; font-size: 11px; white-space: nowrap; }
+kbd { min-width: 24px; padding: 3px 7px; border-radius: 5px; background: var(--control); box-shadow: inset 0 -1px #0005, 0 0 0 1px rgb(var(--ink) / 7%); font: inherit; text-align: center; }
+.keys:hover kbd { background: var(--control-hot); }
+main .keys.recording { background: #4a8df51f; color: var(--recording); box-shadow: 0 0 0 1.5px var(--accent) !important; }
+main .clear { padding: 5px 7px; background: none; box-shadow: none; color: var(--dim); font: 12px/1 Symbols; }
+main .clear:hover { background: none; color: var(--strong); }
+.none { color: var(--dim); }
+.after { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 12px 2px 0; color: var(--faint); font-size: 11px; white-space: nowrap; }
 .after button { color: var(--text); }
-#error { position: sticky; bottom: 0; margin-top: 14px; padding: 9px 12px; border-radius: 7px; background: #3f2830; color: #ffb3bb; user-select: text; -webkit-user-select: text; }
-#count { margin-left: auto; min-width: 18px; padding: 1px 5px; border-radius: 9px; background: #ffffff1a; font-size: 11px; font-style: normal; text-align: center; }
+#error { position: sticky; bottom: 0; margin-top: 14px; padding: 9px 12px; border-radius: 7px; background: var(--bad); color: var(--bad-text); user-select: text; -webkit-user-select: text; }
+#count { margin-left: auto; min-width: 18px; padding: 1px 5px; border-radius: 9px; background: rgb(var(--ink) / 10%); font-size: 11px; font-style: normal; text-align: center; }
 #count:empty { display: none; }
-.empty { padding: 70px 20px; text-align: center; color: #9da2b3; }
-.empty b { display: block; margin-bottom: 12px; font: 26px/1 Symbols; color: #4b4f5e; }
+.empty { padding: 70px 20px; text-align: center; color: var(--soft); }
+.empty b { display: block; margin-bottom: 12px; font: 26px/1 Symbols; color: var(--off); }
 #mutes .row > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #mutes select { width: 190px; }
 #after_mutes span { flex: 1; overflow: hidden; text-overflow: ellipsis; }
@@ -75,7 +93,7 @@ main .clear:hover { background: none; color: #fff; }
 <nav>
   <div class="brand"><svg id="logo" viewBox="0 0 16 16"><path d="M5 .9 8 3.9 11 .9M4.3 4.2h7.4a2.6 2.6 0 0 1 2.6 2.6v4.8a2.6 2.6 0 0 1-2.6 2.6H4.3a2.6 2.6 0 0 1-2.6-2.6V6.8a2.6 2.6 0 0 1 2.6-2.6z"/><path class="line" d="M5 11h6"/></svg>Chyron</div>
   <button data-page="general" data-icon="&#xf013;">General</button>
-  <button data-page="colors" data-icon="&#xf1fc;">Colors</button>
+  <button data-page="appearance" data-icon="&#xf1fc;">Appearance</button>
   <button data-page="shortcuts" data-icon="&#xf11c;">Shortcuts</button>
   <button data-page="connection" data-icon="&#xf0ac;">Connection</button>
   <button data-page="muted" data-icon="&#xf1f6;">Muted<i id="count"></i></button>
@@ -83,12 +101,10 @@ main .clear:hover { background: none; color: #fff; }
 </nav>
 <main>
   <section id="general"><h1>General</h1>
-    <h2>Bar</h2>
+    <h2>Position</h2>
     <div class="card">
       <label class="row"><span>Screen</span><select id="screen"></select></label>
       <div class="row"><span>Edge</span><div class="choice"><label><input type="radio" name="edge" value="top">Top</label><label><input type="radio" name="edge" value="bottom">Bottom</label></div></div>
-      <label class="row"><span>Height</span><input id="height" type="number" min="20" max="80" data-steps></label>
-      <label class="row"><span>Text size</span><input id="text_size" type="number" min="9" max="56" step="0.5" data-steps></label>
     </div>
     <h2>Behavior</h2>
     <div class="card">
@@ -98,7 +114,19 @@ main .clear:hover { background: none; color: #fff; }
     <h2>Files</h2>
     <div class="card"><div class="row"><span>Settings, topics and log</span><button id="folder">Open folder</button><button id="log">Open log</button></div></div>
   </section>
-  <section id="colors"><h1>Colors</h1>
+  <section id="appearance"><h1>Appearance</h1>
+    <h2>Theme</h2>
+    <div class="themes">
+      <label><input type="radio" name="theme" value="light"><span class="desk"><span class="strip pale"></span></span>Light</label>
+      <label><input type="radio" name="theme" value="dark"><span class="desk"><span class="strip"></span></span>Dark</label>
+      <label><input type="radio" name="theme" value="system"><span class="desk"><span class="strip pale"></span><span class="strip half"></span></span>System</label>
+    </div>
+    <h2>Size</h2>
+    <div class="card">
+      <label class="row"><span>Height</span><input id="height" type="number" min="20" max="80" data-steps></label>
+      <label class="row"><span>Text size</span><input id="text_size" type="number" min="9" max="56" step="0.5" data-steps></label>
+    </div>
+    <h2>Colors</h2>
     <div class="card" id="levels"></div>
     <div class="after"><span>The dot of a new topic has the color of its level.</span><button id="own">Restore defaults</button></div>
   </section>
@@ -265,6 +293,8 @@ function fill(s) {
   last = s;
   const v = s.settings;
   mac = s.mac;
+  theme(v.theme);
+  document.querySelector(`[name=theme][value=${v.theme}]`).checked = true;
   document.body.classList.toggle('mac', mac);
   document.body.classList.add('ready');
   const names = [...new Set(s.screens ?? [])];
@@ -307,6 +337,8 @@ function change(values) {
     failed = '';
   }).catch(console.error);
 }
+systemDark.addEventListener('change', () => last && fill(last)); // each theme has its own default colors
+for (const r of document.querySelectorAll('[name=theme]')) r.onchange = () => change({ theme: r.value });
 $('screen').onchange = e => change({ screen: e.target.value });
 for (const r of document.querySelectorAll('[name=edge]')) r.onchange = () => change({ edge: r.value });
 for (const id of numbers) $(id).onchange = e => change({ [id]: e.target.valueAsNumber });

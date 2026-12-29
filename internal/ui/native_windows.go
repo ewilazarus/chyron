@@ -62,6 +62,20 @@ func raise(w *application.WebviewWindow) {
 // cursor is for systems where the pages can't change the cursor themselves.
 func cursor(hand bool) {}
 
+// frame gives what the system draws of a window its theme.
+func frame(w *application.WebviewWindow, _ string, dark bool) {
+	application.InvokeAsync(func() {
+		if h := w.NativeWindow(); h != nil {
+			const darkMode = 20
+			on := uint32(0)
+			if dark {
+				on = 1
+			}
+			setWindowAttribute.Call(uintptr(h), darkMode, uintptr(unsafe.Pointer(&on)), 4)
+		}
+	})
+}
+
 // radii says how round the bar and a list are. Windows allows only this.
 func radii(int) (bar, list int) { return 8, 8 }
 

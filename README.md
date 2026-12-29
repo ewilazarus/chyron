@@ -92,7 +92,7 @@ Posting to the same name replaces what was there. `chyron list` shows what is on
 
 - **Click** a topic to open it, or to open its list. A list has a thin line below it, with a piece for each row: lit ones are new. What doesn't fit is behind **+N** at the right end.
 - **Right-click** to dismiss or mute a topic or a single row of a list, or to hide the bar.
-- **The gear** at the right end opens the settings, where you can also change the colors, and see what is muted and for how long. The icon at the left end opens
+- **The gear** at the right end opens the settings, where you can also pick a light or dark theme, change the colors, and see what is muted and for how long. The icon at the left end opens
   this page.
 - **⌃⌥⇧T** (Ctrl+Alt+Shift+T) hides and shows the bar. Settings → Shortcuts changes it, and has more.
 

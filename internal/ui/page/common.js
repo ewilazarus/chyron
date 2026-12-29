@@ -13,8 +13,17 @@ function icon(value) {
 const level = l => ['good', 'warn', 'urgent'].includes(l) ? l : 'info';
 const ask = async (path, args = {}) => (await fetch(`/ui/${path}?` + new URLSearchParams(args))).json();
 
+// The theme is light, dark or system.
+const systemDark = matchMedia('(prefers-color-scheme: dark)');
+let wanted = 'dark';
+function theme(name) {
+  wanted = name;
+  document.documentElement.classList.toggle('light', name === 'light' || name === 'system' && !systemDark.matches);
+}
+systemDark.addEventListener('change', () => theme(wanted));
 // Called from Go.
 function look(s) {
+  theme(s.theme);
   document.documentElement.style.setProperty('--size', s.size + 'px');
   document.documentElement.style.setProperty('--row', s.row + 'px');
   document.documentElement.style.setProperty('--radius', s.radius + 'px');

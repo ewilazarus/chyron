@@ -88,7 +88,7 @@ opening Chyron again.
 
 ## Settings window
 
-A normal window with a sidebar: General, Colors, Shortcuts, Connection, Muted and About. On a Mac the sidebar reaches up behind the window's
+A normal window with a sidebar: General, Appearance (theme, size, colors), Shortcuts, Connection, Muted and About. On a Mac the sidebar reaches up behind the window's
 buttons; Windows keeps its title bar, with Chyron's icon. Changes apply at once, with no Save button (call).
 
 | Setting | Default |
@@ -100,7 +100,8 @@ buttons; Windows keeps its title bar, with Chyron's icon. Changes apply at once,
 | Shortcut to hide or show | ⌃⌥⇧T / Ctrl+Alt+Shift+T |
 | Shortcuts to open the settings, and to mark all as seen | none |
 | Start at login | off |
-| Colour of each level | Chyron's own |
+| Theme | dark; light, or the system's (call) |
+| Colour of each level | the theme's own |
 | Port | 7788 |
 | **Who can post** | only this computer / also other machines, with the token |
 | Token | shown only when the network is on, its end only: Copy, and Replace |

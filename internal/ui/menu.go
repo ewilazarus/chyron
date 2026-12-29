@@ -39,10 +39,17 @@ func (a *app) openMenu(window *application.WebviewWindow, id string, row *bar.Ro
 		menu.AddSeparator()
 	}
 	item(menu.Menu, "Mark all as seen", a.Store.SeenAll)
-	if s := a.live.Get().Shortcut; s != "" {
-		item(menu.Menu, "Hide bar", a.toggle).SetAccelerator(s)
+	s, what, turn := a.live.Get(), "bar", "Fold into a dot"
+	if s.Folded {
+		what, turn = "dot", "Open the bar"
+	}
+	if fold := item(menu.Menu, turn, func() { go a.toggleFold() }); s.ShortcutFold != "" {
+		fold.SetAccelerator(s.ShortcutFold)
+	}
+	if s.Shortcut != "" {
+		item(menu.Menu, "Hide "+what, a.toggle).SetAccelerator(s.Shortcut)
 	} else {
-		item(menu.Menu, "Hide bar (open Chyron again to show it)", a.toggle)
+		item(menu.Menu, "Hide "+what+" (open Chyron again to show it)", a.toggle)
 	}
 	if muted, rows := a.Store.Muted(), a.Store.MutedRows(); len(muted)+len(rows) > 0 {
 		sub := menu.AddSubmenu("Muted")

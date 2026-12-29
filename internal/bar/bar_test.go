@@ -14,6 +14,10 @@ import (
 // screen records what the bar asks of the windows.
 type screen struct {
 	bar, list Rect // zero when hidden
+	dot, dock Rect
+	full      Rect
+	tip       *Tip
+	tipAt     Rect
 	frames    []Frame
 	rows      []Row
 	open      string
@@ -25,9 +29,13 @@ type screen struct {
 	onList    [2]int
 }
 
-func (s *screen) ShowBar(r Rect)  { s.bar = r }
-func (s *screen) HideBar()        { s.bar = Rect{} }
-func (s *screen) DrawBar(f Frame) { s.frames = append(s.frames, f) }
+func (s *screen) ShowBar(r, dock Rect)       { s.bar, s.dot, s.dock = r, Rect{}, dock }
+func (s *screen) ShowDot(r, dock, full Rect) { s.bar, s.dot, s.dock, s.full = Rect{}, r, dock, full }
+func (s *screen) HideBar()                   { s.bar, s.dot = Rect{}, Rect{} }
+func (s *screen) DrawTip(t Tip)              { s.tip = &t }
+func (s *screen) PlaceTip(r Rect)            { s.tipAt = r }
+func (s *screen) HideTip()                   { s.tip, s.tipAt = nil, Rect{} }
+func (s *screen) DrawBar(f Frame)            { s.frames = append(s.frames, f) }
 func (s *screen) ShowList(r Rect, rows []Row, opened bool) {
 	s.list, s.rows, s.opened = r, rows, opened
 }

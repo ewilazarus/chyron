@@ -1,0 +1,46 @@
+package ui
+
+/*
+#cgo LDFLAGS: -framework QuartzCore
+void dotPrepare(void *dot, void *bar, void *tip);
+void dotGlide(void *window, double x, double y, double seconds);
+*/
+import "C"
+
+import (
+	"time"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+
+	"github.com/ewilazarus/chyron/internal/bar"
+)
+
+// rolls says whether the windows can be transparent, which the bar needs to unroll from the dot.
+const rolls = true
+
+var dragged *app // whose dot it is
+
+// AppKit's thread must not wait for the loop, which may be waiting for AppKit.
+
+//export dotPressed
+func dotPressed() { go dragged.dotPressed() }
+
+//export dotClicked
+func dotClicked() { go dragged.dotClicked() }
+
+//export dotDropped
+func dotDropped(x, y C.double) { go dragged.dotDropped(int(x), int(y)) }
+
+func (a *app) prepareDot() {
+	dragged = a
+	C.dotPrepare(a.win.dot.NativeWindow(), a.win.bar.NativeWindow(), a.win.tip.NativeWindow())
+}
+
+// drag is for systems where the page has to say that the dot was pressed.
+func (a *app) drag() {}
+
+// glide moves a window, and returns when it is there.
+func glide(w *application.WebviewWindow, to bar.Rect, seconds float64) {
+	C.dotGlide(w.NativeWindow(), C.double(to.X), C.double(to.Y), C.double(seconds))
+	time.Sleep(time.Duration(seconds * float64(time.Second)))
+}

@@ -1,6 +1,6 @@
 <!doctype html><meta charset="utf-8"><title>Chyron</title><link rel="stylesheet" href="style.css">
 <style>
-body { display: flex; align-items: center; border-radius: var(--radius); box-shadow: inset 0 0 0 1px rgb(var(--ink) / 9%); }
+#all { display: flex; align-items: center; height: 100%; background: var(--bg); border-radius: var(--radius); box-shadow: inset 0 0 0 1px rgb(var(--ink) / 9%); }
 /* The icon and the gear are a pair, one at each end. */
 #home, #gear { position: relative; flex: none; display: grid; place-items: center; width: 2.2em; height: calc(100% - 6px); border-radius: max(4px, var(--radius) - 3px);
   color: var(--seen); font: calc(var(--size) * 1.08)/1 Symbols; }
@@ -29,8 +29,18 @@ body { display: flex; align-items: center; border-radius: var(--radius); box-sha
 .arrived { animation: arrive 1s ease-out; }
 @keyframes light { from { filter: brightness(2.2); } }
 .grew > .rows > .on { animation: light 1s ease-out; }
+/* The icon sits where it is in the dot. */
+#home { margin: 0 3px 0 calc(var(--dot) / 2 - 1.1em * 1.08); }
+.right #all { flex-direction: row-reverse; }
+.right #home { margin: 0 calc(var(--dot) / 2 - 1.1em * 1.08) 0 3px; }
+.right #gear { margin: 0 3px 0 max(3px, var(--radius) - 9px); }
+.right #gear::before { left: auto; right: -3px; }
+.right #home::after { inset: -3px -20px -3px 0; }
+.right #gear::after { inset: -3px 0 -3px -20px; }
+.right #bar { justify-content: flex-end; }
+.right #bar > #more { order: -1; margin: 0 auto 0 0; }
 </style>
-<div id="home"><svg id="logo" viewBox="0 0 16 16"><path d="M5 .9 8 3.9 11 .9M4.3 4.2h7.4a2.6 2.6 0 0 1 2.6 2.6v4.8a2.6 2.6 0 0 1-2.6 2.6H4.3a2.6 2.6 0 0 1-2.6-2.6V6.8a2.6 2.6 0 0 1 2.6-2.6z"/><path class="line" d="M5 11h6"/></svg></div><div id="bar"></div><div id="gear"></div><div id="ruler"></div>
+<div id="all"><div id="home"><svg id="logo" viewBox="0 0 16 16"><path d="M5 .9 8 3.9 11 .9M4.3 4.2h7.4a2.6 2.6 0 0 1 2.6 2.6v4.8a2.6 2.6 0 0 1-2.6 2.6H4.3a2.6 2.6 0 0 1-2.6-2.6V6.8a2.6 2.6 0 0 1 2.6-2.6z"/><path class="line" d="M5 11h6"/></svg></div><div id="bar"></div><div id="gear"></div><div id="ruler"></div>
 <script type="module" src="/wails/runtime.js"></script>
 <script src="common.js"></script>
 <script>
@@ -90,7 +100,7 @@ function markOpen(id) {
 const topicAt = event => event.target.closest?.('#bar .item');
 addEventListener('click', async event => {
   if (event.target.closest?.('#gear')) return ask('settings/open');
-  if (event.target.closest?.('#home')) return ask('repository/open');
+  if (event.target.closest?.('#home')) return ask('fold');
   const e = topicAt(event);
   if (!e) return;
   const isNew = await ask('click', { id: e.topic.id, url: e.topic.url ?? '', x: Math.round(e.getBoundingClientRect().left) });
@@ -102,5 +112,31 @@ addEventListener('contextmenu', event => {
   ask('menu', { id: topicAt(event)?.topic.id ?? '', x: event.clientX, y: event.clientY });
 });
 addEventListener('resize', () => frame && layout());
+// Called from Go. The dot turns into the bar: its window is there at once, and what can be seen of it grows.
+const all = document.getElementById('all');
+let end = { dot: 36, right: false }, rolling = null;
+function side(s) {
+  end = s;
+  document.body.classList.toggle('right', s.right);
+  document.documentElement.style.setProperty('--dot', s.dot + 'px');
+  if (all.style.clipPath) rolled(true);
+}
+function clip(on) {
+  const rest = on ? `${innerWidth - end.dot}px` : '0px';
+  return `inset(0px ${end.right ? '0px' : rest} 0px ${end.right ? rest : '0px'} round ${innerHeight / 2}px)`;
+}
+function rolled(on) {
+  rolling?.cancel();
+  rolling = null;
+  all.style.clipPath = on ? clip(true) : '';
+}
+async function roll(open) {
+  if (open) await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); // the window has just come up
+  rolling?.cancel();
+  rolling = all.animate({ clipPath: [clip(open), clip(!open)] },
+    { duration: open ? 600 : 440, easing: open ? 'cubic-bezier(.35,.6,.2,1)' : 'cubic-bezier(.5,0,.2,1)', fill: 'both' });
+  try { await rolling.finished; } catch { return; } // something else came first
+  rolled(!open);
+}
 start('bar');
 </script>

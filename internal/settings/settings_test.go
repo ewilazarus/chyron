@@ -10,7 +10,7 @@ import (
 func TestDefaults(t *testing.T) {
 	got, err := Load(filepath.Join(t.TempDir(), "none.json"))
 	want := Settings{Edge: "bottom", Height: 32, TextSize: 13.5, OverFullScreen: runtime.GOOS == "darwin",
-		Shortcut: "Ctrl+OptionOrAlt+Shift+T", Port: 7788, Theme: "dark"}
+		Shortcut: "Ctrl+OptionOrAlt+Shift+T", Port: 7788, Theme: "dark", Side: "left"}
 	if err != nil || got != want {
 		t.Errorf("got %+v, %v", got, err)
 	}
@@ -64,6 +64,7 @@ func TestLoadingTouchesNothing(t *testing.T) {
 func TestValuesThatMakeNoSense(t *testing.T) {
 	for name, change := range map[string]func(*Settings){
 		"edge":           func(s *Settings) { s.Edge = "left" },
+		"side":           func(s *Settings) { s.Side = "top" },
 		"flat":           func(s *Settings) { s.Height = 5 },
 		"huge":           func(s *Settings) { s.Height = 500 },
 		"tiny text":      func(s *Settings) { s.TextSize = 1 },

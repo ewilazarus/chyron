@@ -19,6 +19,24 @@
 .strip.half { clip-path: inset(0 0 0 50%); }
 .strip.half::before { left: calc(50% + 8px); }
 .strip.half::after { left: calc(50% + 16px); }
+/* A small screen: its corners are the choice, and it shows what you get. */
+#corners { flex: none; width: 148px; height: 84px; margin: 3px 0; }
+#corners .strip { left: 5px; right: 5px; top: 5px; bottom: auto; height: 16px; border-radius: 8px; background: var(--bg); transition: top .3s, left .3s, right .3s; }
+#corners .strip::before, #corners .strip::after { display: none; }
+#corners.bottom .strip { top: 63px; }
+#corners.dot .strip { right: 127px; }
+#corners.dot.right .strip { left: 127px; right: 5px; }
+#corners label { position: absolute; width: 40px; height: 36px; }
+#corners label::before { content: ""; position: absolute; left: 5px; top: 5px; width: 16px; height: 16px; border-radius: 50%; border: 1.5px dashed #ffffff8c; }
+#corners label:hover::before { border: 1.5px solid #fff; }
+#corners label.r { right: 0; } #corners label.r::before { left: auto; right: 5px; }
+#corners label.b { bottom: 0; } #corners label.b::before { top: auto; bottom: 5px; }
+#corners label:has(:checked)::before { inset: auto; width: 6px; height: 6px; margin: 5px; border: 0; background: var(--info); box-shadow: 0 0 0 1.5px var(--bg), 0 0 0 3px var(--info); }
+#corners label:has(:checked)::before { left: 5px; top: 5px; }
+#corners label.r:has(:checked)::before { left: auto; right: 5px; }
+#corners label.b:has(:checked)::before { top: auto; bottom: 5px; }
+#corners label:has(:focus-visible)::before { outline: 2px solid var(--accent); outline-offset: 5px; }
+#corners input { position: absolute; inset: 0; opacity: 0; }
 body { display: flex; background: var(--page); }
 body:not(.ready) { visibility: hidden; }
 button, select, input { font: inherit; color: inherit; border: 0; outline: 0; }
@@ -103,8 +121,10 @@ main .clear:hover { background: none; color: var(--strong); }
   <section id="general"><h1>General</h1>
     <h2>Position</h2>
     <div class="card">
+      <div class="row"><span>Show as<small id="shape"></small></span><div class="choice"><label><input type="radio" name="folded" value="">Bar</label><label><input type="radio" name="folded" value="1">Dot</label></div></div>
+      <div class="row"><span>Corner<small class="wrap" id="where"></small></span>
+        <div class="desk" id="corners" role="radiogroup" aria-label="Corner"><i class="strip"></i></div></div>
       <label class="row"><span>Screen</span><select id="screen"></select></label>
-      <div class="row"><span>Edge</span><div class="choice"><label><input type="radio" name="edge" value="top">Top</label><label><input type="radio" name="edge" value="bottom">Bottom</label></div></div>
     </div>
     <h2>Behavior</h2>
     <div class="card">
@@ -169,7 +189,7 @@ main .clear:hover { background: none; color: var(--strong); }
 <script>
 const $ = id => document.getElementById(id);
 const numbers = ['height', 'text_size', 'port'], checks = ['over_full_screen', 'start_at_login', 'network'];
-const actions = { shortcut: 'Hide or show the bar', shortcut_settings: 'Open the settings', shortcut_seen: 'Mark all as seen' };
+const actions = { shortcut: 'Hide or show the bar', shortcut_fold: 'Fold the bar into a dot, or open it', shortcut_settings: 'Open the settings', shortcut_seen: 'Mark all as seen' };
 let mac = true, last = null, recording = '', drawing = false;
 
 const levels = { info: ['Info', 'Something to know'], good: ['Good', 'It worked'], warn: ['Warning', 'Needs attention, but not now'], urgent: ['Urgent', 'You must act now; also the color of its text'] };
@@ -301,7 +321,11 @@ function fill(s) {
   $('screen').replaceChildren(new Option('The main one', ''), ...names.map(n => new Option(n, n)));
   if (v.screen && !names.includes(v.screen)) $('screen').append(new Option(v.screen + ' (not connected)', v.screen));
   $('screen').value = v.screen;
-  document.querySelector(`[name=edge][value=${v.edge}]`).checked = true;
+  document.querySelector(`[name=corner][value="${v.edge} ${v.side}"]`).checked = true;
+  document.querySelector(`[name=folded][value="${v.folded ? 1 : ''}"]`).checked = true;
+  $('corners').className = `desk ${v.edge} ${v.side} ${v.folded ? 'dot' : ''}`;
+  $('shape').textContent = v.folded ? 'Click the dot to open the bar' : 'Click the TV on the bar to fold it';
+  $('where').textContent = v.folded ? 'You can also drag the dot there' : 'Where the TV is, and the dot when it is folded';
   for (const id of numbers) $(id).value = v[id];
   for (const id of checks) $(id).checked = v[id];
   drawKeys();
@@ -340,7 +364,13 @@ function change(values) {
 systemDark.addEventListener('change', () => last && fill(last)); // each theme has its own default colors
 for (const r of document.querySelectorAll('[name=theme]')) r.onchange = () => change({ theme: r.value });
 $('screen').onchange = e => change({ screen: e.target.value });
-for (const r of document.querySelectorAll('[name=edge]')) r.onchange = () => change({ edge: r.value });
+for (const edge of ['top', 'bottom']) for (const side of ['left', 'right']) {
+  const radio = Object.assign(document.createElement('input'), { type: 'radio', name: 'corner', value: `${edge} ${side}` });
+  radio.setAttribute('aria-label', `${edge === 'top' ? 'Top' : 'Bottom'} ${side}`);
+  radio.onchange = () => change({ edge, side });
+  $('corners').append(el('label', `${edge[0]} ${side[0]}`, radio));
+}
+for (const r of document.querySelectorAll('[name=folded]')) r.onchange = () => change({ folded: !!r.value });
 for (const id of numbers) $(id).onchange = e => change({ [id]: e.target.valueAsNumber });
 for (const id of checks) $(id).onchange = e => change({ [id]: e.target.checked });
 
@@ -435,7 +465,9 @@ function press(e) {
   // A plain or shifted letter would stop being typable everywhere.
   if (key && (held.some(k => k !== 'Shift') || /^f\d/.test(key))) set([...held, key].join('+'));
 }
+// Called from Go, when the dot was dragged or clicked.
+function refresh() { if (!recording && !waiting) ask('settings').then(fill); }
 turn('general');
 ask('settings').then(fill);
-addEventListener('focus', () => { if (!recording && !waiting) ask('settings').then(fill); }); // a topic may have been muted since
+addEventListener('focus', refresh); // a topic may have been muted since
 </script>

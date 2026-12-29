@@ -17,12 +17,15 @@ import (
 type Settings struct {
 	Screen         string  `json:"screen"` // empty means the main one
 	Edge           string  `json:"edge"`
+	Side           string  `json:"side"`   // left or right: the end of the icon, and with the edge the corner of the dot
+	Folded         bool    `json:"folded"` // into the dot
 	Height         int     `json:"height"`
 	TextSize       float64 `json:"text_size"`
 	OverFullScreen bool    `json:"over_full_screen"`
 	Shortcut       string  `json:"shortcut"` // hides or shows the bar
 	ShortcutOpen   string  `json:"shortcut_settings"`
 	ShortcutSeen   string  `json:"shortcut_seen"`
+	ShortcutFold   string  `json:"shortcut_fold"`
 	StartAtLogin   bool    `json:"start_at_login"`
 	Port           int     `json:"port"`
 	Network        bool    `json:"network"` // other machines may post, with the token
@@ -47,9 +50,10 @@ const (
 	HideOrShow   Action = "shortcut"
 	OpenSettings Action = "shortcut_settings"
 	MarkSeen     Action = "shortcut_seen"
+	Fold         Action = "shortcut_fold"
 )
 
-var Actions = []Action{HideOrShow, OpenSettings, MarkSeen}
+var Actions = []Action{HideOrShow, Fold, OpenSettings, MarkSeen}
 
 // Keys is the shortcut of an action; empty if it has none.
 func (s *Settings) Keys(a Action) *string {
@@ -58,13 +62,15 @@ func (s *Settings) Keys(a Action) *string {
 		return &s.ShortcutOpen
 	case MarkSeen:
 		return &s.ShortcutSeen
+	case Fold:
+		return &s.ShortcutFold
 	}
 	return &s.Shortcut
 }
 
 func Default() Settings {
 	return Settings{
-		Theme: "dark", Edge: "bottom", Height: 32, TextSize: 13.5,
+		Theme: "dark", Edge: "bottom", Side: "left", Height: 32, TextSize: 13.5,
 		// On Windows, full-screen apps are mostly games.
 		OverFullScreen: runtime.GOOS == "darwin",
 		Shortcut:       "Ctrl+OptionOrAlt+Shift+T",
@@ -135,6 +141,8 @@ func (s *Settings) problem() (err error, reset func()) {
 	switch {
 	case s.Edge != "top" && s.Edge != "bottom":
 		return errors.New("edge must be top or bottom"), func() { s.Edge = d.Edge }
+	case s.Side != "left" && s.Side != "right":
+		return errors.New("side must be left or right"), func() { s.Side = d.Side }
 	case s.Theme != "light" && s.Theme != "dark" && s.Theme != "system":
 		return errors.New("theme must be light, dark or system"), func() { s.Theme = d.Theme }
 	case s.Height < 20 || s.Height > 80:

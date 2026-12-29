@@ -52,6 +52,9 @@ type app struct {
 	wake      chan struct{}
 	barReady  atomic.Bool // the pages can be drawn on
 	listReady atomic.Bool
+	dotReady  atomic.Bool
+	tipReady  atomic.Bool
+	dragging  atomic.Bool
 	running   atomic.Bool
 	updating  atomic.Bool
 	settings  atomic.Pointer[application.WebviewWindow]
@@ -70,7 +73,10 @@ func Run(c Config) error {
 	a.live = settings.NewLive(c.Path, c.Stored, c.Used, settings.System{
 		Listen: c.Listen, Shortcut: a.shortcut, Login: a.login, Show: func(s settings.Settings) { a.run(func() { a.show(s) }) },
 	})
-	a.win = &windows{bar: a.wails.Window.NewWithOptions(panel("bar", "/bar.html")), list: a.wails.Window.NewWithOptions(panel("list", "/list.html"))}
+	window := func(name string) *application.WebviewWindow {
+		return a.wails.Window.NewWithOptions(panel(name, "/"+name+".html"))
+	}
+	a.win = &windows{bar: window("bar"), list: window("list"), dot: window("dot"), tip: window("tip")}
 	a.win.run = func(id, command string) {
 		go func() {
 			err := runShell(id, command)
@@ -86,7 +92,7 @@ func Run(c Config) error {
 		m.AddRole(application.WindowMenu)
 		a.wails.Menu.SetApplicationMenu(m)
 	}
-	for _, w := range []*application.WebviewWindow{a.win.bar, a.win.list} {
+	for _, w := range []*application.WebviewWindow{a.win.bar, a.win.list, a.win.dot, a.win.tip} {
 		w.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) { e.Cancel() }) // Alt+F4 must not end them
 	}
 	// Opening the app again is the way back to a hidden bar. Wails would show every hidden window instead.
@@ -119,7 +125,7 @@ func (a *app) run(f func()) {
 }
 
 func (a *app) loop() {
-	for !a.barReady.Load() || !a.listReady.Load() || len(a.wails.Screen.GetAll()) == 0 {
+	for !a.barReady.Load() || !a.listReady.Load() || !a.dotReady.Load() || !a.tipReady.Load() || len(a.wails.Screen.GetAll()) == 0 {
 		time.Sleep(20 * time.Millisecond)
 		a.win.giveBack(a.before) // on Windows, a new web view takes the keyboard
 	}
@@ -135,6 +141,7 @@ func (a *app) loop() {
 		a.Store.Put(topics.Topic{ID: ShortcutTopic, Level: "warn", TTL: topics.MaxTTL,
 			Text: "Shortcut " + strings.Join(refused, ", ") + " is taken or not possible. See Settings"})
 	}
+	a.prepareDot()
 	a.running.Store(true)
 	a.show(s)
 	a.win.giveBack(a.before)
@@ -184,16 +191,26 @@ func (a *app) allScreens() []bar.Screen {
 	return out
 }
 
+func lookOf(s settings.Settings) bar.Look {
+	return bar.Look{Top: s.Edge == "top", Right: s.Side == "right", Folded: s.Folded, Height: s.Height, TextSize: s.TextSize}
+}
+
 func (a *app) show(s settings.Settings) {
-	l := bar.Look{Top: s.Edge == "top", Height: s.Height, TextSize: s.TextSize}
+	l := lookOf(s)
+	dot := bar.DotRect(bar.Rect{}, l).W
+	end := map[string]any{"top": l.Top, "right": l.Right, "bar": l.Height - bar.Gap, "dot": dot, "rolls": rolls}
 	barRadius, listRadius := radii(l.Height - bar.Gap)
 	style := func(radius int) any {
-		return map[string]any{"size": l.TextSize, "row": bar.RowHeight(l), "radius": radius, "theme": s.Theme, "colors": s.Colors}
+		return map[string]any{"size": l.TextSize, "row": bar.RowHeight(l), "radius": radius, "theme": s.Theme, "colors": s.Colors,
+			"rolls": rolls}
 	}
-	call(a.win.bar, "look", style(barRadius))
-	call(a.win.list, "look", style(listRadius))
-	prepare(a.win.bar, s.OverFullScreen, barRadius)
-	prepare(a.win.list, s.OverFullScreen, listRadius)
+	for w, radius := range map[*application.WebviewWindow]int{a.win.bar: barRadius, a.win.list: listRadius, a.win.dot: dot / 2, a.win.tip: listRadius} {
+		call(w, "look", style(radius))
+		if w != a.win.list {
+			call(w, "side", end)
+		}
+		prepare(w, s.OverFullScreen, radius)
+	}
 	if w := a.settings.Load(); w != nil {
 		frame(w, s.Theme, a.dark(s.Theme))
 	}
@@ -216,7 +233,7 @@ func (a *app) toggle() { a.run(a.bar.Toggle) }
 // shortcut puts the new one in place before it lets go of the old one.
 func (a *app) shortcut(action settings.Action, old, new string) error {
 	do := map[settings.Action]func(){
-		settings.HideOrShow: a.toggle, settings.OpenSettings: func() { go a.openSettings() }, settings.MarkSeen: a.Store.SeenAll,
+		settings.HideOrShow: a.toggle, settings.Fold: func() { go a.toggleFold() }, settings.OpenSettings: func() { go a.openSettings() }, settings.MarkSeen: a.Store.SeenAll,
 	}[action]
 	if new != "" {
 		if err := a.wails.GlobalShortcut.Register(new, do); err != nil {

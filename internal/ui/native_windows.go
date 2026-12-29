@@ -36,8 +36,10 @@ func (w *windows) giveBack(to uintptr) {
 	if to == 0 || now == 0 || now == to {
 		return
 	}
-	if now == uintptr(w.bar.NativeWindow()) || now == uintptr(w.list.NativeWindow()) {
-		setForegroundWindow.Call(to)
+	for _, mine := range []*application.WebviewWindow{w.bar, w.list, w.dot, w.tip} {
+		if now == uintptr(mine.NativeWindow()) {
+			setForegroundWindow.Call(to)
+		}
 	}
 }
 

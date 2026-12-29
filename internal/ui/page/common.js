@@ -24,6 +24,7 @@ systemDark.addEventListener('change', () => theme(wanted));
 // Called from Go.
 function look(s) {
   theme(s.theme);
+  document.documentElement.classList.toggle('see-through', s.rolls);
   document.documentElement.style.setProperty('--size', s.size + 'px');
   document.documentElement.style.setProperty('--row', s.row + 'px');
   document.documentElement.style.setProperty('--radius', s.radius + 'px');
@@ -35,10 +36,11 @@ function pointer(x, y) {
   [px, py] = [x, y];
   const at = x >= 0 ? document.elementFromPoint(x, y) : null, hit = at?.closest('.item') ?? null;
   const click = !!at?.closest('.item, #gear, #home');
-  if (click !== hand) ask('hand', { page: document.getElementById('bar') ? 'bar' : 'list', on: (hand = click) ? 1 : '' });
+  if (click !== hand) ask('hand', { page: me, on: (hand = click) ? 1 : '' });
   if (hit === hot) return;
   hot?.classList.remove('hot');
   hit?.classList.add('hot');
   hot = hit;
 }
-const start = page => document.fonts.load('16px Symbols', '\uf09b').finally(() => ask('ready', { page }));
+let me = '';
+const start = page => { me = page; document.fonts.load('16px Symbols', '\uf09b').finally(() => ask('ready', { page })); };

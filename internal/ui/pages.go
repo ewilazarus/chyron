@@ -12,6 +12,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/ewilazarus/chyron/internal/bar"
@@ -37,11 +38,7 @@ func (a *app) pages() http.Handler {
 	number := func(s string) int { n, _ := strconv.Atoi(s); return n }
 
 	on("ready", func(get func(string) string) any {
-		if get("page") == "list" {
-			a.listReady.Store(true)
-		} else {
-			a.barReady.Store(true)
-		}
+		map[string]*atomic.Bool{"bar": &a.barReady, "list": &a.listReady, "dot": &a.dotReady, "tip": &a.tipReady}[get("page")].Store(true)
 		if a.running.Load() { // the page had to reload and is empty, which happens after sleep
 			a.run(func() { a.show(a.live.Get()) })
 		}
@@ -75,8 +72,11 @@ func (a *app) pages() http.Handler {
 	on("scroll", func(get func(string) string) any { a.run(a.bar.Scrolled); return nil })
 	on("menu", func(get func(string) string) any {
 		window := a.win.bar
-		if get("from") == "list" {
+		switch get("from") {
+		case "list":
 			window = a.win.list
+		case "dot":
+			window = a.win.dot
 		}
 		var row *bar.Row
 		if r := (bar.Row{}); json.Unmarshal([]byte(get("row")), &r) == nil && !r.Topic {
@@ -87,12 +87,16 @@ func (a *app) pages() http.Handler {
 	})
 
 	on("hand", func(get func(string) string) any {
-		hand := &a.win.barHand
-		if get("page") == "list" {
-			hand = &a.win.listHand
+		if hand := map[string]*atomic.Bool{"bar": &a.win.barHand, "list": &a.win.listHand, "dot": &a.win.dotHand}[get("page")]; hand != nil {
+			hand.Store(get("on") != "")
 		}
-		hand.Store(get("on") != "")
-		cursor(a.win.barHand.Load() || a.win.listHand.Load())
+		cursor(a.win.hand())
+		return nil
+	})
+	on("fold", func(get func(string) string) any { go a.fold(true); return nil })
+	on("drag", func(get func(string) string) any { go a.drag(); return nil })
+	on("tip", func(get func(string) string) any {
+		a.run(func() { a.bar.TipSize(number(get("serial")), number(get("w")), number(get("h"))) })
 		return nil
 	})
 	on("repository/open", func(get func(string) string) any { a.win.OpenLink("https://github.com/ewilazarus/chyron"); return nil })

@@ -30,6 +30,8 @@ type Rect struct{ X, Y, W, H int }
 
 type Look struct {
 	Top      bool
+	Right    bool // the icon is at the right end
+	Folded   bool // only the dot is there
 	Height   int
 	TextSize float64
 }
@@ -78,8 +80,15 @@ type Layout struct {
 
 // Windows is what the bar needs from the screen. A pointer position of -1, -1 means it left.
 type Windows interface {
-	ShowBar(Rect)
-	HideBar()
+	// ShowBar opens the bar from the dot, if that is what was there. dock is the end of the bar with the icon.
+	ShowBar(r, dock Rect)
+	// ShowDot folds the bar, if that is what was there. full is where it will open again.
+	ShowDot(r, dock, full Rect)
+	HideBar() // or the dot
+	// DrawTip prepares the label beside the dot. TipSize answers with where to put it.
+	DrawTip(Tip)
+	PlaceTip(Rect)
+	HideTip()
 	DrawBar(Frame)
 	// ShowList opens a list, or brings the open one up to date: then it must not jump.
 	ShowList(r Rect, rows []Row, opened bool)
@@ -87,7 +96,7 @@ type Windows interface {
 	MarkOpen(id string)
 	// MarkRows changes the line under a list, without waiting for the next DrawBar. No topic moves.
 	MarkRows(id, rows string, isNew bool)
-	PointBar(x, y int)
+	PointBar(x, y int) // or the dot
 	PointList(x, y int)
 	OpenLink(link string)
 	// Run starts a shell command and reports back through Finished.
@@ -116,8 +125,10 @@ type Bar struct {
 	drawn   time.Time
 	next    time.Time // when the topics change by themselves
 	visible bool
-	rect    Rect
+	rect    Rect // of the bar or the dot
+	at      Rect // of the bar, also while it is folded
 	serial  int
+	frame   int               // the serial of the last one
 	running map[string]string // topics whose command is running, and what was clicked
 	views   []topics.View     // as drawn, urgent ones first
 	cells   []Cell
@@ -132,6 +143,12 @@ type Bar struct {
 	moved         time.Time
 	inBar, inList bool
 	left          time.Time // when the pointer left an open list; zero if it didn't
+
+	over    time.Time // when the pointer came
+	pressed bool      // the dot is
+	tip     *Tip      // the label there is
+	peeks   []string  // urgent topics that just came
+	peekEnd time.Time
 }
 
 func New(s *topics.Store, w Windows, now func() time.Time) *Bar {
@@ -181,6 +198,7 @@ func (b *Bar) Tick(pointer func() (x, y int)) time.Duration {
 		b.point(pointer, now)
 		wait = b.pointerWait(now)
 	}
+	wait = min(wait, b.label(now))
 	if len(b.changed) > 0 {
 		wait = min(wait, drawEvery)
 	}
@@ -192,7 +210,7 @@ func (b *Bar) Tick(pointer func() (x, y int)) time.Duration {
 
 // held is true while the pointer moves over the bar: a click must hit what the user saw.
 func (b *Bar) held(now time.Time) bool {
-	return (b.inBar || b.inList) && now.Sub(b.moved) < settle
+	return !b.look.Folded && (b.inBar || b.inList) && now.Sub(b.moved) < settle
 }
 
 // Scrolled is as good as a moved pointer: somebody is reading.
@@ -233,17 +251,29 @@ func (b *Bar) draw(now time.Time) {
 		for i := range cells {
 			cells[i].Arrived = cells[i].New && !wasNew[cells[i].ID]
 		}
+		b.arrived(cells, now)
 		b.serial++
+		b.frame = b.serial
 		b.win.DrawBar(Frame{b.serial, cells})
 	}
-	rect := Rect{b.screen.X + Gap, b.screen.Y + Gap, b.screen.W - 2*Gap, b.look.Height - Gap}
-	if !b.look.Top {
-		rect.Y = b.screen.Y + b.screen.H - b.look.Height
+	at := b.full()
+	rect := at
+	if b.look.Folded {
+		rect = DotRect(b.screen, b.look)
 	}
-	if !b.visible || rect != b.rect {
-		b.visible, b.rect = true, rect
+	if !b.visible || rect != b.rect || at != b.at {
+		b.visible, b.rect, b.at = true, rect, at
 		b.closeList()
-		b.win.ShowBar(rect)
+		if b.tip != nil {
+			b.tip = nil
+			b.win.HideTip()
+		}
+		b.inBar = false // the pointer is somewhere else on it now
+		if b.look.Folded {
+			b.win.ShowDot(rect, b.dock(), at)
+		} else {
+			b.win.ShowBar(rect, b.dock())
+		}
 	}
 	if b.open != "" && b.open != More {
 		b.showList(b.open, b.openAt)
@@ -288,7 +318,7 @@ func rank(v topics.View) int {
 
 // Fit answers the page, which measured the topics of a frame. It is false if there is a newer frame by now.
 func (b *Bar) Fit(serial int, widths []int, more, space int) (Layout, bool) {
-	if serial != b.serial || len(widths) != len(b.cells) || len(b.views) != len(b.cells) {
+	if serial != b.frame || len(widths) != len(b.cells) || len(b.views) != len(b.cells) {
 		return Layout{}, false
 	}
 	shown, hidden := Fit(widths, b.views, more, space)
@@ -525,6 +555,9 @@ func (b *Bar) point(pointer func() (x, y int), now time.Time) {
 		b.win.PointList(x-b.listRect.X, y-b.listRect.Y)
 	} else if !inList && b.inList {
 		b.win.PointList(-1, -1)
+	}
+	if inBar && !b.inBar {
+		b.over = now
 	}
 	b.inBar, b.inList = inBar, inList
 	switch {

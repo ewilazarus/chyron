@@ -9,6 +9,7 @@
   --ink: 0 0 0; --icon: #3f4350; --brand: #2873d8; --tone: #000; color-scheme: light; }
 html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text); cursor: default; -webkit-font-smoothing: antialiased;
   font: 500 var(--size)/1.35 -apple-system, "Segoe UI Variable", "Segoe UI", sans-serif; user-select: none; -webkit-user-select: none; }
+.see-through, .see-through body { background: transparent; }
 .info { --c: var(--info); } .good { --c: var(--good); } .warn { --c: var(--warn); } .urgent { --c: var(--urgent); }
 /* A topic on the bar, or a row of a list: bright while it is new, grey once it was seen. */
 /* A Mac needs more than this: see cursor in native_darwin.go. */

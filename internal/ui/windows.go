@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log"
 	"sync/atomic"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -12,10 +13,13 @@ import (
 
 // windows draws what package bar decides. The pages answer through /ui/... in pages.go.
 type windows struct {
-	bar, list *application.WebviewWindow
-	run       func(id, command string)
+	bar, list, dot, tip *application.WebviewWindow
+	run                 func(id, command string)
 
-	barHand, listHand atomic.Bool // the pointer is on something to click
+	barHand, listHand, dotHand atomic.Bool // the pointer is on something to click
+
+	// what is on the screen; only used on the goroutine of loop
+	barUp, dotUp, tipUp bool
 }
 
 func call(w *application.WebviewWindow, f string, args ...any) {
@@ -41,23 +45,96 @@ func place(w *application.WebviewWindow, r bar.Rect) {
 	raise(w)
 }
 
-func (w *windows) ShowBar(r bar.Rect)  { place(w.bar, r) }
-func (w *windows) HideBar()            { w.bar.Hide() }
-func (w *windows) DrawBar(f bar.Frame) { call(w.bar, "render", f) }
-func (w *windows) HideList()           { w.PointList(-1, -1); w.list.Hide() }
-func (w *windows) MarkOpen(id string)  { call(w.bar, "markOpen", id) }
+// ShowBar and ShowDot hold up the loop while one turns into the other, for less than a second.
+func (w *windows) ShowBar(r, dock bar.Rect) {
+	turn := w.dotUp && rolls
+	call(w.bar, "rolled", turn)
+	if turn {
+		glide(w.dot, dock, 0.15)
+	}
+	place(w.bar, r)
+	if turn {
+		call(w.dot, "small", true)
+		call(w.bar, "roll", true)
+		time.Sleep(230 * time.Millisecond)
+	}
+	w.hideDot()
+	w.barUp = true
+}
+
+func (w *windows) ShowDot(r, dock, full bar.Rect) {
+	turn := w.barUp && rolls
+	call(w.dot, "small", turn)
+	if turn {
+		call(w.bar, "roll", false)
+		time.Sleep(470 * time.Millisecond)
+		place(w.dot, dock)
+		time.Sleep(60 * time.Millisecond) // for its page to draw
+		w.hideBar()
+		call(w.dot, "small", false)
+		glide(w.dot, r, 0.24)
+	} else {
+		w.hideBar()
+	}
+	place(w.dot, r)
+	w.dotUp = true
+	// So that the topics are where they belong when it opens.
+	w.bar.SetSize(full.W, full.H)
+	w.bar.SetPosition(full.X, full.Y)
+}
+
+func (w *windows) HideBar() { w.hideBar(); w.hideDot() }
+
+func (w *windows) hideBar() {
+	call(w.bar, "pointer", -1, -1)
+	w.bar.Hide()
+	w.barUp = false
+}
+
+func (w *windows) hideDot() {
+	call(w.dot, "pointer", -1, -1)
+	w.dot.Hide()
+	w.dotUp = false
+}
+
+func (w *windows) DrawBar(f bar.Frame) {
+	call(w.bar, "render", f)
+	call(w.dot, "render", f)
+}
+
+func (w *windows) DrawTip(t bar.Tip) { call(w.tip, "render", t) }
+func (w *windows) HideTip()          { w.tip.Hide(); w.tipUp = false }
+func (w *windows) PlaceTip(r bar.Rect) {
+	if !w.tipUp {
+		call(w.tip, "appear")
+	}
+	w.tipUp = true
+	place(w.tip, r)
+}
+
+func (w *windows) HideList()          { w.PointList(-1, -1); w.list.Hide() }
+func (w *windows) MarkOpen(id string) { call(w.bar, "markOpen", id) }
 func (w *windows) MarkRows(id, rows string, isNew bool) {
 	call(w.bar, "markRows", id, rows, isNew)
 }
-func (w *windows) PointBar(x, y int)  { call(w.bar, "pointer", x, y); w.keepHand(x) }
+func (w *windows) PointBar(x, y int) {
+	at := w.bar
+	if w.dotUp {
+		at = w.dot
+	}
+	call(at, "pointer", x, y)
+	w.keepHand(x)
+}
 func (w *windows) PointList(x, y int) { call(w.list, "pointer", x, y); w.keepHand(x) }
 
 // keepHand sets the hand again as the pointer moves, because the app in front may have set its own cursor.
 func (w *windows) keepHand(x int) {
-	if x >= 0 && (w.barHand.Load() || w.listHand.Load()) {
+	if x >= 0 && w.hand() {
 		cursor(true)
 	}
 }
+
+func (w *windows) hand() bool { return w.barHand.Load() || w.listHand.Load() || w.dotHand.Load() }
 
 func (w *windows) ShowList(r bar.Rect, rows []bar.Row, opened bool) {
 	call(w.list, "render", rows, opened)

@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><title>Chyron</title><link rel="stylesheet" href="style.css">
+<style>
+#tip { position: absolute; width: max-content; max-width: 340px; padding: 7px 14px 7px 12px; background: var(--bg); border: 1px solid rgb(var(--ink) / 9%);
+  border-radius: var(--radius); }
+.item { gap: 9px; height: calc(var(--size) * 1.9); cursor: default; }
+.item > .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item > .icon:empty { display: none; }
+</style>
+<div id="tip"></div>
+<script type="module" src="/wails/runtime.js"></script>
+<script src="common.js"></script>
+<script>
+const tip = document.getElementById('tip');
+let right = false;
+// Called from Go. The answer is the size, and then the window shows.
+function render(t) {
+  const plain = text => el('div', 'item', el('span', 'text', text));
+  tip.replaceChildren(...t.topics.map(t => el('div', `item new ${level(t.level)}`, el('span', 'dot'), icon(t.icon), el('span', 'text', t.text))),
+    ...(t.more ? [plain(`and ${t.more} more`)] : []), ...(t.topics.length ? [] : [plain('Nothing new')]));
+  const r = tip.getBoundingClientRect();
+  ask('tip', { serial: t.serial, w: Math.ceil(r.width), h: Math.ceil(r.height) });
+}
+function side(s) { right = s.right; }
+// It slides out from the dot.
+function appear() {
+  const a = tip.animate({ opacity: [0, 1], transform: [`translateX(${right ? 18 : -18}px)`, 'none'] }, { duration: 220, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' });
+  a.pause();
+  requestAnimationFrame(() => requestAnimationFrame(() => a.play())); // the window has just come up
+}
+start('tip');
+</script>

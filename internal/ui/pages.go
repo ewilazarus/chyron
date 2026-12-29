@@ -72,7 +72,11 @@ func (a *app) pages() http.Handler {
 		if get("from") == "list" {
 			window = a.win.list
 		}
-		go a.openMenu(window, get("id"), number(get("x")), number(get("y")))
+		var row *bar.Row
+		if r := (bar.Row{}); json.Unmarshal([]byte(get("row")), &r) == nil && !r.Topic {
+			row = &r
+		}
+		go a.openMenu(window, get("id"), row, number(get("x")), number(get("y")))
 		return nil
 	})
 

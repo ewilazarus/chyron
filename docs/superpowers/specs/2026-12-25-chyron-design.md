@@ -72,7 +72,7 @@ Colour says what kind of news it is (`level`); **brightness and a dot say whethe
 
 On a topic:
 
-- **Dismiss** (**Dismiss list** for a list, which goes with all its rows), **Mute for 1 hour / until tomorrow / until I unmute**
+- **Dismiss** (**Dismiss list** for a list, which goes with all its rows; on a row of an open list also **Dismiss**, for that row), **Mute for 1 hour / until tomorrow / until I unmute**
 
 Always:
 
@@ -121,8 +121,9 @@ defaults are used (call). `-addr` and the other command-line flags override it f
 
 - **Dismissed or muted topics.** A dismissed topic stays away until its content changes (it is forgotten after a month without a post), so a source that repeats itself does
   not bring it back. Clicking an urgent topic dismisses it as well as opening it. A list is dismissed with all its rows. It comes back when
-  a row is added, without the dismissed ones, or with every row when only its level gets worse. A single row cannot be dismissed: it goes
-  when the source drops it. A mute is by topic id, and new content does not lift it.
+  a row is added, without the dismissed ones, or with every row when only its level gets worse. A single row can be
+  dismissed from its right-click menu: it stays away until the source drops it and adds it again, and the last one takes the list with it.
+  The headline is the source's, so it may count rows that were dismissed. A mute is by topic id, and new content does not lift it.
 - Topics, dismissals, mutes and what has been seen survive a restart. Time spent closed counts towards `ttl`.
 - **Limits** (call): 1 MB a request, 200 topics, 200 items each.
 

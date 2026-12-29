@@ -676,3 +676,37 @@ func TestAWorseLevelIsSeenByOpeningTheList(t *testing.T) {
 	w.bar.Click("prs", "", 90)
 	want(t, "new after opening", w.bar.IsNew("prs"), false)
 }
+
+func TestDismissingRowsKeepsTheListOpen(t *testing.T) {
+	w := start(t)
+	w.put(list)
+	w.pass(time.Second)
+	w.bar.Click("prs", "", 200)
+	w.point(210, w.win.list.Y+5)
+	w.bar.DismissRow(w.win.rows[0])
+	want(t, "rows", len(w.win.rows), 1)
+	want(t, "row", w.win.rows[0].Text, "two")
+	w.pass(time.Second)
+	want(t, "open above the pointer's reach", w.win.open, "prs")
+	w.pass(3 * time.Second)
+	want(t, "when the pointer doesn't come back", w.win.open, "")
+
+	w.bar.DismissRow(Row{ID: "prs", Text: "two", URL: "https://x.test/2"})
+	w.pass(time.Second)
+	want(t, "after the last row", w.win.open, "")
+	want(t, "bar", w.win.bar, Rect{})
+}
+
+func TestAListThatClosedUnderTheMenuOpensAgain(t *testing.T) {
+	w := start(t)
+	w.put(list)
+	w.pass(time.Second)
+	w.bar.Click("prs", "", 200)
+	row := w.win.rows[0]
+	w.point(1500, 100)
+	w.pass(time.Second)
+	want(t, "closed", w.win.open, "")
+	w.bar.DismissRow(row)
+	want(t, "open", w.win.open, "prs")
+	want(t, "rows", len(w.win.rows), 1)
+}

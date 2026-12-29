@@ -9,8 +9,8 @@ import (
 	"github.com/ewilazarus/chyron/internal/bar"
 )
 
-// openMenu shows the system's own menu. id is the topic that was clicked on, if any.
-func (a *app) openMenu(window *application.WebviewWindow, id string, x, y int) {
+// openMenu shows the system's own menu. id is the topic that was clicked on, if any, and row the row of its list.
+func (a *app) openMenu(window *application.WebviewWindow, id string, row *bar.Row, x, y int) {
 	menu := a.wails.ContextMenu.New()
 	item := func(m *application.Menu, label string, do func()) *application.MenuItem {
 		return m.Add(label).OnClick(func(*application.Context) { do() })
@@ -20,8 +20,11 @@ func (a *app) openMenu(window *application.WebviewWindow, id string, x, y int) {
 			continue
 		}
 		label := "Dismiss"
-		if v.Items != nil { // the menu also opens on a row, which can't go alone
+		if v.Items != nil {
 			label = "Dismiss list"
+			if row != nil {
+				item(menu.Menu, "Dismiss", func() { a.run(func() { a.bar.DismissRow(*row) }) })
+			}
 		}
 		item(menu.Menu, label, func() { a.Store.Dismiss(id) })
 		mute := menu.AddSubmenu("Mute")

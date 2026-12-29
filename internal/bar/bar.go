@@ -370,6 +370,18 @@ func (b *Bar) ClickRow(r Row) {
 	}
 }
 
+// DismissRow takes one row off a list, which stays open for the next one.
+func (b *Bar) DismissRow(r Row) {
+	b.store.DismissRow(r.ID, topics.Item{Text: r.Text, URL: r.URL})
+	if !b.visible || b.open != "" && b.open != r.ID {
+		return
+	}
+	b.showList(r.ID, b.openAt) // it may have closed while the pointer was on the menu
+	if b.open != "" {
+		b.left = b.now().Add(settle) // the list got shorter, so give the pointer time to come back to it
+	}
+}
+
 // asDrawn is false if the topic changed after it was last drawn, so the user can't have seen it like this.
 func (b *Bar) asDrawn(v topics.View) bool {
 	old, ok := find(b.views, v.ID)

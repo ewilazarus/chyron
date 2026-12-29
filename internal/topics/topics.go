@@ -361,6 +361,30 @@ func (s *Store) Dismiss(id string) bool {
 	})
 }
 
+// DismissRow hides one row of a list for as long as the source keeps sending it. With the last row, the list goes too.
+func (s *Store) DismissRow(id string, it Item) bool {
+	return s.change(func(time.Time) bool {
+		i, k := s.index(id), it.key()
+		if i < 0 {
+			return false
+		}
+		e := s.entries[i]
+		if e.GoneRows[k] || !slices.ContainsFunc(e.Topic.Items, func(it Item) bool { return it.key() == k }) {
+			return false
+		}
+		if e.GoneRows == nil {
+			e.GoneRows = map[string]bool{}
+		}
+		e.GoneRows[k] = true
+		delete(e.NewRows, k)
+		if !slices.ContainsFunc(e.Topic.Items, func(it Item) bool { return !e.GoneRows[it.key()] }) {
+			e.Dismissed = true
+			e.see()
+		}
+		return true
+	})
+}
+
 // Mute hides a topic, whatever it says, until the given time; the zero time means until Unmute.
 func (s *Store) Mute(id string, until time.Time) {
 	s.change(func(time.Time) bool {

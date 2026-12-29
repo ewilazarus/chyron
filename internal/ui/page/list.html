@@ -36,7 +36,8 @@ addEventListener('click', event => {
 });
 addEventListener('contextmenu', event => {
   event.preventDefault();
-  ask('menu', { from: 'list', id: event.target.closest?.('.item')?.row.id ?? '', x: event.clientX, y: event.clientY });
+  const row = event.target.closest?.('.item')?.row;
+  ask('menu', { from: 'list', id: row?.id ?? '', row: row ? JSON.stringify(row) : '', x: event.clientX, y: event.clientY });
 });
 document.body.addEventListener('scroll', () => pointer(px, py));
 let told = 0;

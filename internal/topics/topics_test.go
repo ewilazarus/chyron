@@ -413,3 +413,31 @@ func TestNoChangeFallsBetweenTheViewsAndTheNextOne(t *testing.T) {
 		}
 	}
 }
+
+func TestDismissingARow(t *testing.T) {
+	s, _ := newStore()
+	put(t, s, prs("", "a", "b", "c"))
+	want(t, "dismissed", s.DismissRow("prs", rows("b")[0]), true)
+	want(t, "again", s.DismissRow("prs", rows("b")[0]), false)
+	want(t, "unknown row", s.DismissRow("prs", rows("z")[0]), false)
+	want(t, "unknown topic", s.DismissRow("z", rows("b")[0]), false)
+	want(t, "rows", shown(t, s), "a c")
+	want(t, "new rows", view(t, s, "prs").NewItems, []int{0, 1})
+	put(t, s, prs("warn", "a", "b", "c"))
+	want(t, "after a repeat that is worse", shown(t, s), "a c")
+	put(t, s, prs("", "a", "c"))
+	put(t, s, prs("", "a", "b", "c"))
+	want(t, "a row that went and came back", shown(t, s), "a b c")
+}
+
+func TestDismissingTheLastRowDismissesTheList(t *testing.T) {
+	s, _ := newStore()
+	put(t, s, prs("", "a", "b"))
+	s.DismissRow("prs", rows("a")[0])
+	s.DismissRow("prs", rows("b")[0])
+	want(t, "topics", ids(s), "")
+	put(t, s, prs("", "a", "b"))
+	want(t, "after a repeat", ids(s), "")
+	put(t, s, prs("", "a", "b", "c"))
+	want(t, "after a new row", shown(t, s), "c")
+}

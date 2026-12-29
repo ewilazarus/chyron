@@ -91,7 +91,7 @@ Posting to the same name replaces what was there. `chyron list` shows what is on
 ## Using the bar
 
 - **Click** a topic to open it, or to open its list. What doesn't fit is behind **+N** at the right end.
-- **Right-click** to dismiss or mute a topic, hide the bar, or open the settings.
+- **Right-click** to dismiss or mute a topic, dismiss a single row of a list, hide the bar, or open the settings.
 - **⌃⌥⇧T** (Ctrl+Alt+Shift+T) hides and shows the bar.
 
 Opening Chyron again always brings up its settings.
@@ -172,6 +172,8 @@ count that goes down is not news.
 A dismissed topic stays away until it has something new to say, or nothing was posted to it for a month.
 Dismissing a list dismisses all its rows too: when a row is added, the list comes back with only what wasn't dismissed. If only its level
 gets worse, it comes back with every row.
+
+A single row can be dismissed too. It stays away for as long as the list keeps having it, and the list's own text doesn't change.
 
 </details>
 

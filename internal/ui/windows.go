@@ -46,11 +46,11 @@ func place(w *application.WebviewWindow, r bar.Rect) {
 }
 
 // ShowBar and ShowDot hold up the loop while one turns into the other, for less than a second.
-func (w *windows) ShowBar(r, dock bar.Rect) {
+func (w *windows) ShowBar(r bar.Rect) {
 	turn := w.dotUp && rolls
 	call(w.bar, "rolled", turn)
 	if turn {
-		glide(w.dot, dock, 0.15)
+		time.Sleep(60 * time.Millisecond) // for its page to draw
 	}
 	place(w.bar, r)
 	if turn {
@@ -62,21 +62,20 @@ func (w *windows) ShowBar(r, dock bar.Rect) {
 	w.barUp = true
 }
 
-func (w *windows) ShowDot(r, dock, full bar.Rect) {
+func (w *windows) ShowDot(r, full bar.Rect) {
 	turn := w.barUp && rolls
 	call(w.dot, "small", turn)
 	if turn {
 		call(w.bar, "roll", false)
 		time.Sleep(470 * time.Millisecond)
-		place(w.dot, dock)
+		place(w.dot, r)
 		time.Sleep(60 * time.Millisecond) // for its page to draw
 		w.hideBar()
 		call(w.dot, "small", false)
-		glide(w.dot, r, 0.24)
 	} else {
 		w.hideBar()
+		place(w.dot, r)
 	}
-	place(w.dot, r)
 	w.dotUp = true
 	// So that the topics are where they belong when it opens.
 	w.bar.SetSize(full.W, full.H)

@@ -145,8 +145,9 @@ main .link:hover { background: none; text-decoration: underline; }
     </div>
     <h2>Size</h2>
     <div class="card">
-      <label class="row"><span>Height</span><input id="height" type="number" min="20" max="80" data-steps></label>
-      <label class="row"><span>Text size</span><input id="text_size" type="number" min="9" max="56" step="0.5" data-steps></label>
+      <label class="row"><span>Height<small>How thick the bar and the dot are</small></span><input id="height" type="number" min="20" max="80" data-steps></label>
+      <label class="row"><span>Text size<small>On the bar and in its lists</small></span><input id="text_size" type="number" min="9" max="56" step="0.5" data-steps></label>
+      <label class="row"><span>Margin<small>Around the bar and the dot</small></span><input id="margin" type="number" min="0" max="40" data-steps></label>
     </div>
     <h2>Colors</h2>
     <div class="card" id="levels"></div>
@@ -190,7 +191,7 @@ main .link:hover { background: none; text-decoration: underline; }
 <script src="common.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const numbers = ['height', 'text_size', 'port'], checks = ['over_full_screen', 'start_at_login', 'network'];
+const numbers = ['height', 'margin', 'text_size', 'port'], checks = ['over_full_screen', 'start_at_login', 'network'];
 const actions = { shortcut: 'Hide or show the bar', shortcut_fold: 'Fold the bar into a dot, or open it', shortcut_settings: 'Open the settings', shortcut_seen: 'Mark all as seen' };
 let mac = true, last = null, recording = '', drawing = false;
 

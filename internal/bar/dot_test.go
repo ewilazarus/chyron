@@ -7,7 +7,7 @@ import (
 	"github.com/ewilazarus/chyron/internal/topics"
 )
 
-var folded = Look{Height: 32, TextSize: 13.5, Folded: true, Right: true}
+var folded = Look{Height: 32, Margin: 14, TextSize: 13.5, Folded: true, Right: true}
 
 func (w *world) tips() []string {
 	if w.win.tip == nil {
@@ -28,12 +28,11 @@ func TestFoldingAndOpening(t *testing.T) {
 	w.bar.SetLook(folded)
 	w.pass(time.Second)
 	want(t, "dot", w.win.dot, Rect{2950, 1650, 36, 36})
-	want(t, "dock", w.win.dock, Rect{2960, 1660, 36, 36})
-	want(t, "opens at", w.win.full, Rect{4, 1668, 2992, 28})
+	want(t, "opens at", w.win.full, Rect{14, 1658, 2972, 28})
 	want(t, "no bar", w.win.bar, Rect{})
-	w.bar.SetLook(Look{Height: 32, TextSize: 13.5, Right: true})
+	w.bar.SetLook(Look{Height: 32, Margin: 14, TextSize: 13.5, Right: true})
 	w.pass(time.Second)
-	want(t, "bar", w.win.bar, Rect{4, 1668, 2992, 28})
+	want(t, "bar", w.win.bar, Rect{14, 1658, 2972, 28})
 	want(t, "no dot again", w.win.dot, Rect{})
 	w.bar.Toggle()
 	w.pass(time.Second)
@@ -52,8 +51,8 @@ func TestTheDotHidesWhenThereIsNothing(t *testing.T) {
 
 func TestCornersOfTheDot(t *testing.T) {
 	s := Rect{-2560, 100, 2560, 1440}
-	want(t, "top left", DotRect(s, Look{Height: 55, Top: true}), Rect{-2546, 114, 51, 51})
-	want(t, "bottom right", DotRect(s, Look{Height: 55, Right: true}), Rect{-65, 1475, 51, 51})
+	want(t, "top left", DotRect(s, Look{Height: 55, Margin: 14, Top: true}), Rect{-2546, 114, 51, 51})
+	want(t, "bottom right", DotRect(s, Look{Height: 55, Margin: 14, Right: true}), Rect{-65, 1475, 51, 51})
 }
 
 func TestNearest(t *testing.T) {
@@ -109,7 +108,7 @@ func TestTheLabelOfTheDot(t *testing.T) {
 	w.bar.ReleaseDot()
 	w.pass(time.Second)
 	want(t, "let go", w.tips(), []string{})
-	w.bar.SetLook(Look{Height: 32, TextSize: 13.5})
+	w.bar.SetLook(Look{Height: 32, Margin: 4, TextSize: 13.5})
 	w.pass(time.Second)
 	want(t, "opened", w.tips(), []string(nil))
 }
@@ -149,8 +148,41 @@ func TestUrgentTopicsPeekOut(t *testing.T) {
 	w.pass(time.Second)
 	want(t, "gone", w.tips(), []string(nil))
 
-	w.bar.SetLook(Look{Height: 32, TextSize: 13.5})
+	w.bar.SetLook(Look{Height: 32, Margin: 4, TextSize: 13.5})
 	w.put(topics.Topic{ID: "storm", Text: "Storm", Level: "urgent"})
 	w.pass(time.Second)
 	want(t, "not beside the bar", w.tips(), []string(nil))
+}
+
+func TestMargin(t *testing.T) {
+	screen := Rect{-2560, 100, 2560, 1440}
+	for _, margin := range []int{0, 14, 40} {
+		for _, l := range []Look{{Top: true}, {Top: true, Right: true}, {}, {Right: true}} {
+			l.Height, l.Margin, l.TextSize = 40, margin, 13.5
+			w := start(t)
+			w.bar.SetScreen(screen)
+			w.bar.SetLook(l)
+			w.put(list)
+			w.pass(time.Second)
+			r, d := w.win.bar, DotRect(screen, l)
+			want(t, "as thick as the dot", []int{r.H, r.Y}, []int{d.H, d.Y})
+			want(t, "both sides", []int{r.X - screen.X, screen.X + screen.W - r.X - r.W}, []int{margin, margin})
+			if l.Right {
+				want(t, "the dot at its end", d.X+d.W, r.X+r.W)
+			} else {
+				want(t, "the dot at its end", d.X, r.X)
+			}
+			if l.Top {
+				want(t, "from the edge", r.Y-screen.Y, margin)
+			} else {
+				want(t, "from the edge", screen.Y+screen.H-r.Y-r.H, margin)
+			}
+			w.bar.Click("prs", "", 90)
+			at := r.Y + r.H + Gap
+			if !l.Top {
+				at = r.Y - Gap - w.win.list.H
+			}
+			want(t, "list", w.win.list.Y, at)
+		}
+	}
 }

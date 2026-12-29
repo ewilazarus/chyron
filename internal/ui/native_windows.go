@@ -81,8 +81,8 @@ func frame(w *application.WebviewWindow, _ string, dark bool) {
 // radii says how round the bar and a list are. Windows allows only this.
 func radii(int) (bar, list int) { return 8, 8 }
 
-// prepare makes a window a plain pop-up with round corners, which stay square before Windows 11. Windows forces a minimum height of 39 pixels on the kind Wails makes.
-func prepare(w *application.WebviewWindow, _ bool, _ int) {
+// prepare makes a window a plain pop-up with round corners, or square ones for a radius of 0. They stay square before Windows 11. Windows forces a minimum height of 39 pixels on the kind Wails makes.
+func prepare(w *application.WebviewWindow, _ bool, radius int) {
 	const index, overlapped, popup = ^uintptr(15), 0xCF0000, 0x80000000 // GWL_STYLE is -16
 	const noSize, noMove, noOrder, noActivate, frameChanged = 1, 2, 4, 0x10, 0x20
 	application.InvokeSync(func() {
@@ -95,6 +95,9 @@ func prepare(w *application.WebviewWindow, _ bool, _ int) {
 		setWindowPos.Call(h, 0, 0, 0, 0, 0, noSize|noMove|noOrder|noActivate|frameChanged)
 		const corners, borderColour = 33, 34
 		round, none := uint32(2), uint32(0xFFFFFFFE)
+		if radius == 0 {
+			round = 1 // square
+		}
 		setWindowAttribute.Call(h, corners, uintptr(unsafe.Pointer(&round)), 4)
 		setWindowAttribute.Call(h, borderColour, uintptr(unsafe.Pointer(&none)), 4) // the page draws its own
 	})

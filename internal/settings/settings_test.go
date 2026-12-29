@@ -9,7 +9,7 @@ import (
 
 func TestDefaults(t *testing.T) {
 	got, err := Load(filepath.Join(t.TempDir(), "none.json"))
-	want := Settings{Edge: "bottom", Height: 32, TextSize: 13.5, OverFullScreen: runtime.GOOS == "darwin",
+	want := Settings{Edge: "bottom", Height: 40, Margin: 14, TextSize: 13.5, OverFullScreen: runtime.GOOS == "darwin",
 		Shortcut: "Ctrl+OptionOrAlt+Shift+T", Port: 7788, Theme: "dark", Side: "left"}
 	if err != nil || got != want {
 		t.Errorf("got %+v, %v", got, err)
@@ -31,7 +31,7 @@ func TestSaveAndLoad(t *testing.T) {
 func TestMissingFieldsKeepTheirDefaults(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 	os.WriteFile(path, []byte(`{"edge":"top"}`), 0o600)
-	if got, err := Load(path); err != nil || got.Edge != "top" || got.Height != 32 {
+	if got, err := Load(path); err != nil || got.Edge != "top" || got.Height != 40 || got.Margin != 14 {
 		t.Errorf("got %+v, %v", got, err)
 	}
 }
@@ -67,6 +67,8 @@ func TestValuesThatMakeNoSense(t *testing.T) {
 		"side":           func(s *Settings) { s.Side = "top" },
 		"flat":           func(s *Settings) { s.Height = 5 },
 		"huge":           func(s *Settings) { s.Height = 500 },
+		"margin below 0": func(s *Settings) { s.Margin = -1 },
+		"wide margin":    func(s *Settings) { s.Margin = 41 },
 		"tiny text":      func(s *Settings) { s.TextSize = 1 },
 		"text too tall":  func(s *Settings) { s.TextSize = 31 },
 		"port 0":         func(s *Settings) { s.Port = 0 },

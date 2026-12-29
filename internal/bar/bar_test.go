@@ -14,7 +14,7 @@ import (
 // screen records what the bar asks of the windows.
 type screen struct {
 	bar, list Rect // zero when hidden
-	dot, dock Rect
+	dot       Rect
 	full      Rect
 	tip       *Tip
 	tipAt     Rect
@@ -29,13 +29,13 @@ type screen struct {
 	onList    [2]int
 }
 
-func (s *screen) ShowBar(r, dock Rect)       { s.bar, s.dot, s.dock = r, Rect{}, dock }
-func (s *screen) ShowDot(r, dock, full Rect) { s.bar, s.dot, s.dock, s.full = Rect{}, r, dock, full }
-func (s *screen) HideBar()                   { s.bar, s.dot = Rect{}, Rect{} }
-func (s *screen) DrawTip(t Tip)              { s.tip = &t }
-func (s *screen) PlaceTip(r Rect)            { s.tipAt = r }
-func (s *screen) HideTip()                   { s.tip, s.tipAt = nil, Rect{} }
-func (s *screen) DrawBar(f Frame)            { s.frames = append(s.frames, f) }
+func (s *screen) ShowBar(r Rect)       { s.bar, s.dot = r, Rect{} }
+func (s *screen) ShowDot(r, full Rect) { s.bar, s.dot, s.full = Rect{}, r, full }
+func (s *screen) HideBar()             { s.bar, s.dot = Rect{}, Rect{} }
+func (s *screen) DrawTip(t Tip)        { s.tip = &t }
+func (s *screen) PlaceTip(r Rect)      { s.tipAt = r }
+func (s *screen) HideTip()             { s.tip, s.tipAt = nil, Rect{} }
+func (s *screen) DrawBar(f Frame)      { s.frames = append(s.frames, f) }
 func (s *screen) ShowList(r Rect, rows []Row, opened bool) {
 	s.list, s.rows, s.opened = r, rows, opened
 }
@@ -76,7 +76,7 @@ func start(t *testing.T) *world {
 	w.store = topics.New(now)
 	w.bar = New(w.store, w.win, now)
 	w.store.OnChange(w.bar.Changed)
-	w.bar.SetLook(Look{Height: 32, TextSize: 13.5})
+	w.bar.SetLook(Look{Height: 32, Margin: 4, TextSize: 13.5})
 	w.bar.SetScreen(Rect{0, 0, 3000, 1700})
 	return w
 }
@@ -133,7 +133,7 @@ func TestShownWhileThereIsSomethingToShow(t *testing.T) {
 
 func TestAtTheTop(t *testing.T) {
 	w := start(t)
-	w.bar.SetLook(Look{Top: true, Height: 40, TextSize: 13.5})
+	w.bar.SetLook(Look{Top: true, Height: 40, Margin: 4, TextSize: 13.5})
 	w.bar.SetScreen(Rect{-2560, 100, 2560, 1440})
 	w.put(list)
 	w.pass(time.Second)
@@ -367,7 +367,7 @@ func TestSettingTheLookRedrawsAndClosesTheList(t *testing.T) {
 	w.pass(time.Second)
 	w.point(100, 1680)
 	w.bar.Click("prs", "", 90)
-	w.bar.SetLook(Look{Height: 32, TextSize: 13.5})
+	w.bar.SetLook(Look{Height: 32, Margin: 4, TextSize: 13.5})
 	w.pass(300 * time.Millisecond)
 	want(t, "frames", len(w.win.frames), 2)
 	want(t, "list", w.win.list, Rect{})

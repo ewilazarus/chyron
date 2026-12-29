@@ -123,7 +123,7 @@ function side(s) {
 }
 function clip(on) {
   const rest = on ? `${innerWidth - end.dot}px` : '0px';
-  return `inset(0px ${end.right ? '0px' : rest} 0px ${end.right ? rest : '0px'} round ${innerHeight / 2}px)`;
+  return `inset(0px ${end.right ? '0px' : rest} 0px ${end.right ? rest : '0px'} round ${on ? innerHeight / 2 + 'px' : 'var(--radius)'})`;
 }
 function rolled(on) {
   rolling?.cancel();

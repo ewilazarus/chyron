@@ -20,6 +20,7 @@ type Settings struct {
 	Side           string  `json:"side"`   // left or right: the end of the icon, and with the edge the corner of the dot
 	Folded         bool    `json:"folded"` // into the dot
 	Height         int     `json:"height"`
+	Margin         int     `json:"margin"` // around the bar and the dot
 	TextSize       float64 `json:"text_size"`
 	OverFullScreen bool    `json:"over_full_screen"`
 	Shortcut       string  `json:"shortcut"` // hides or shows the bar
@@ -70,7 +71,7 @@ func (s *Settings) Keys(a Action) *string {
 
 func Default() Settings {
 	return Settings{
-		Theme: "dark", Edge: "bottom", Side: "left", Height: 32, TextSize: 13.5,
+		Theme: "dark", Edge: "bottom", Side: "left", Height: 40, Margin: 14, TextSize: 13.5,
 		// On Windows, full-screen apps are mostly games.
 		OverFullScreen: runtime.GOOS == "darwin",
 		Shortcut:       "Ctrl+OptionOrAlt+Shift+T",
@@ -147,6 +148,8 @@ func (s *Settings) problem() (err error, reset func()) {
 		return errors.New("theme must be light, dark or system"), func() { s.Theme = d.Theme }
 	case s.Height < 20 || s.Height > 80:
 		return errors.New("height must be from 20 to 80"), func() { s.Height = d.Height }
+	case s.Margin < 0 || s.Margin > 40:
+		return errors.New("margin must be from 0 to 40"), func() { s.Margin = d.Margin }
 	case s.TextSize < 9 || s.TextSize > float64(s.Height)*0.7:
 		return fmt.Errorf("text size must be from 9 to %.0f at this height", float64(s.Height)*0.7), func() { s.TextSize = d.TextSize }
 	case s.Port < 1024 || s.Port > 65535:

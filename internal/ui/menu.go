@@ -115,7 +115,7 @@ func (a *app) openSettings() {
 		background = application.NewRGB(0x1b, 0x1c, 0x24)
 	}
 	w := a.wails.Window.NewWithOptions(application.WebviewWindowOptions{
-		Name: "settings", Title: "Chyron Settings", URL: "/settings.html", Width: 700, Height: 600,
+		Name: "settings", Title: "Chyron Settings", URL: "/settings.html", Width: 700, Height: 700,
 		DisableResize: true, DefaultContextMenuDisabled: true, BackgroundColour: background,
 		Mac: application.MacWindow{Appearance: map[string]application.MacAppearanceType{
 			"light": application.NSAppearanceNameAqua, "dark": application.NSAppearanceNameDarkAqua}[theme], TitleBar: application.MacTitleBarHidden},

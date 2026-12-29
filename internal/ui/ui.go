@@ -192,7 +192,7 @@ func (a *app) allScreens() []bar.Screen {
 }
 
 func lookOf(s settings.Settings) bar.Look {
-	return bar.Look{Top: s.Edge == "top", Right: s.Side == "right", Folded: s.Folded, Height: s.Height, TextSize: s.TextSize}
+	return bar.Look{Top: s.Edge == "top", Right: s.Side == "right", Folded: s.Folded, Height: s.Height, Margin: s.Margin, TextSize: s.TextSize}
 }
 
 func (a *app) show(s settings.Settings) {
@@ -200,6 +200,9 @@ func (a *app) show(s settings.Settings) {
 	dot := bar.DotRect(bar.Rect{}, l).W
 	end := map[string]any{"top": l.Top, "right": l.Right, "bar": l.Height - bar.Gap, "dot": dot, "rolls": rolls}
 	barRadius, listRadius := radii(l.Height - bar.Gap)
+	if l.Margin == 0 { // it fills the corners of the screen
+		barRadius = 0
+	}
 	style := func(radius int) any {
 		return map[string]any{"size": l.TextSize, "row": bar.RowHeight(l), "radius": radius, "theme": s.Theme, "colors": s.Colors,
 			"rolls": rolls}

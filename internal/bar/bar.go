@@ -14,7 +14,7 @@ import (
 // More is the id of the "+N" at the end of the bar.
 const More = "+"
 
-// Gap is the space around the bar, which floats. At the edge of the screen it is part of the height.
+// Gap is the space between the bar and an open list. The height counts it too, so the bar itself is that much thinner.
 const Gap = 4
 
 const (
@@ -33,6 +33,7 @@ type Look struct {
 	Right    bool // the icon is at the right end
 	Folded   bool // only the dot is there
 	Height   int
+	Margin   int // between the bar or the dot and the edges of the screen
 	TextSize float64
 }
 
@@ -81,10 +82,10 @@ type Layout struct {
 
 // Windows is what the bar needs from the screen. A pointer position of -1, -1 means it left.
 type Windows interface {
-	// ShowBar opens the bar from the dot, if that is what was there. dock is the end of the bar with the icon.
-	ShowBar(r, dock Rect)
+	// ShowBar opens the bar from the dot, if that is what was there.
+	ShowBar(r Rect)
 	// ShowDot folds the bar, if that is what was there. full is where it will open again.
-	ShowDot(r, dock, full Rect)
+	ShowDot(r, full Rect)
 	HideBar() // or the dot
 	// DrawTip prepares the label beside the dot. TipSize answers with where to put it.
 	DrawTip(Tip)
@@ -274,9 +275,9 @@ func (b *Bar) draw(now time.Time) {
 		}
 		b.inBar = false // the pointer is somewhere else on it now
 		if b.look.Folded {
-			b.win.ShowDot(rect, b.dock(), at)
+			b.win.ShowDot(rect, at)
 		} else {
-			b.win.ShowBar(rect, b.dock())
+			b.win.ShowBar(rect)
 		}
 	}
 	if b.open != "" && b.open != More {
@@ -522,7 +523,7 @@ func (b *Bar) showList(id string, x int) {
 		return
 	}
 	r := Rect{W: min(int(34*b.look.TextSize), b.rect.W), Y: b.rect.Y + b.rect.H + Gap}
-	r.H = min(min(len(rows), maxRows)*RowHeight(b.look)+10, b.screen.H-b.look.Height-2*Gap)
+	r.H = min(min(len(rows), maxRows)*RowHeight(b.look)+10, b.screen.H-b.look.Margin-b.rect.H-2*Gap)
 	r.X = max(b.rect.X, min(b.rect.X+x, b.rect.X+b.rect.W-r.W))
 	if !b.look.Top {
 		r.Y = b.rect.Y - Gap - r.H

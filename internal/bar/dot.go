@@ -6,9 +6,6 @@ import (
 	"time"
 )
 
-// DotGap is the space between the dot and the edges of the screen.
-const DotGap = 14
-
 const (
 	minDot   = 36 // a smaller ring can't be read
 	maxTip   = 6
@@ -24,29 +21,25 @@ type Tip struct {
 	Peek   bool   `json:"peek"` // it came by itself
 }
 
-// full is where the bar is when it is not folded.
+// full is where the bar is when it is not folded. The dot is at its end.
 func (b *Bar) full() Rect {
-	r := Rect{b.screen.X + Gap, b.screen.Y + Gap, b.screen.W - 2*Gap, b.look.Height - Gap}
+	m, h := b.look.Margin, b.look.Height-Gap
+	r := Rect{b.screen.X + m, b.screen.Y + m, b.screen.W - 2*m, h}
 	if !b.look.Top {
-		r.Y = b.screen.Y + b.screen.H - b.look.Height
+		r.Y = b.screen.Y + b.screen.H - m - h
 	}
 	return r
 }
 
 // DotRect is where the dot rests.
-func DotRect(screen Rect, l Look) Rect { return corner(screen, l, DotGap) }
-
-// dock is where the dot turns into the bar: at its end.
-func (b *Bar) dock() Rect { return corner(b.screen, b.look, Gap) }
-
-func corner(screen Rect, l Look, gap int) Rect {
+func DotRect(screen Rect, l Look) Rect {
 	d := max(minDot, l.Height-Gap)
-	r := Rect{screen.X + gap, screen.Y + gap, d, d}
+	r := Rect{screen.X + l.Margin, screen.Y + l.Margin, d, d}
 	if l.Right {
-		r.X = screen.X + screen.W - gap - d
+		r.X = screen.X + screen.W - l.Margin - d
 	}
 	if !l.Top {
-		r.Y = screen.Y + screen.H - gap - d
+		r.Y = screen.Y + screen.H - l.Margin - d
 	}
 	return r
 }

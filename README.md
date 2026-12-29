@@ -224,7 +224,7 @@ lines above don't.
 On a Mac with the Command Line Tools, and Go or Nix, `./build.sh` makes `bin/Chyron.app` and `bin/chyron.exe`.
 
 `go test ./...` runs the tests. `internal/topics` has the rules, `internal/bar` the bar's behaviour (neither needs a screen), `internal/api` the
-HTTP side, and `internal/ui` the windows. The design is in [`docs/superpowers/specs`](docs/superpowers/specs).
+HTTP side, and `internal/ui` the windows.
 
 GitHub tests and builds every push. To release a version, push a tag: `git tag v1.2.3 && git push origin v1.2.3`.
 

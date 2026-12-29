@@ -287,7 +287,7 @@ func TestMute(t *testing.T) {
 	s.Delete("b")
 	put(t, s, Topic{ID: "b", Text: "back"})
 	want(t, "while muted", ids(s), "")
-	want(t, "muted", s.Muted(), []string{"a", "b"})
+	want(t, "muted", len(s.Mutes()), 2)
 	c.forward(time.Hour)
 	want(t, "an hour later", ids(s), "a")
 	c.forward(time.Hour)
@@ -467,7 +467,7 @@ func TestMutingARow(t *testing.T) {
 		t.Fatal(err)
 	}
 	want(t, "an hour later, after a restart", shown(t, s), "b c")
-	muted := s.MutedRows()
+	muted := s.Mutes()
 	want(t, "muted", len(muted), 1)
 	s.UnmuteRow(muted[0].ID, muted[0].Row)
 	want(t, "unmuted", shown(t, s), "a b c")
@@ -492,4 +492,29 @@ func TestMutesAreInTheOrderTheyEnd(t *testing.T) {
 	want(t, "after a change", names(), "gone: prs:x a:Forever")
 	c.forward(2 * time.Hour)
 	want(t, "later", names(), "prs:x a:Forever")
+}
+
+func TestUnseen(t *testing.T) {
+	s, _ := newStore()
+	put(t, s, Topic{ID: "a", Text: "A", Quiet: true})
+	s.Unseen("a")
+	want(t, "a topic", view(t, s, "a").New, true)
+	put(t, s, Topic{ID: "a", Text: "A", Quiet: true})
+	want(t, "posted again", view(t, s, "a").New, true)
+	s.Seen("a")
+	want(t, "seen again", view(t, s, "a").New, false)
+
+	put(t, s, Topic{ID: "l", Text: "L", Items: rows("one", "two", "three", "four")})
+	s.Seen("l")
+	s.DismissRow("l", rows("two")[0])
+	s.MuteRow("l", rows("three")[0], time.Time{})
+	s.UnseenRow("l", rows("four")[0])
+	want(t, "a row", view(t, s, "l").NewItems, []int{1})
+	s.UnseenRow("l", rows("five")[0])
+	want(t, "a row that isn't there", view(t, s, "l").NewItems, []int{1})
+	s.Unseen("l")
+	want(t, "a list", view(t, s, "l").NewItems, []int{0, 1})
+	s.UnmuteRow("l", rows("three")[0].key())
+	want(t, "not what was muted", view(t, s, "l").NewItems, []int{0, 2})
+	s.Unseen("nothing")
 }

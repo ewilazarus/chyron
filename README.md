@@ -91,7 +91,8 @@ Posting to the same name replaces what was there. `chyron list` shows what is on
 ## Using the bar
 
 - **Click** a topic to open it, or to open its list. A list has a thin line below it, with a piece for each row: lit ones are new. What doesn't fit is behind **+N**, next to the gear.
-- **Right-click** to dismiss or mute a topic or a single row of a list, or to fold or hide the bar.
+- **Right-click** a topic, or a single row of a list, to mark it as unseen, dismiss it or mute it. Right-click the TV or an empty spot to
+  mark everything as seen, or to fold or hide the bar.
 - **The TV** at the end of the bar folds it into a dot, and a click on the dot opens it again. The ring around the dot has a piece for each
   topic: lit ones are new. Point at it to read what they are, and drag it to any corner of any screen. Urgent topics slide out for a moment.
 - **The gear** at the other end opens the settings, where you can also pick a light or dark theme, change the colors, and see what is muted and for how long.

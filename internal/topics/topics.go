@@ -353,6 +353,47 @@ func (s *Store) SeenRow(id string, it Item) {
 	})
 }
 
+// Unseen makes a topic new again, or a list with every row that shows. It stays so until it is seen.
+func (s *Store) Unseen(id string) {
+	s.change(func(time.Time) bool {
+		i := s.index(id)
+		if i < 0 {
+			return false
+		}
+		e := s.entries[i]
+		if e.Topic.Items == nil {
+			was := e.Fresh
+			e.Fresh = true
+			return !was
+		}
+		any := false
+		for _, it := range e.Topic.Items {
+			any = s.unseeRow(e, it.key()) || any
+		}
+		return any
+	})
+}
+
+// UnseenRow is Unseen for one row of a list.
+func (s *Store) UnseenRow(id string, it Item) {
+	s.change(func(time.Time) bool {
+		i := s.index(id)
+		return i >= 0 && s.unseeRow(s.entries[i], it.key())
+	})
+}
+
+func (s *Store) unseeRow(e *entry, key string) bool {
+	there := slices.ContainsFunc(e.Topic.Items, func(it Item) bool { return it.key() == key })
+	if !there || e.NewRows[key] || e.GoneRows[key] || s.rowMuted(e.Topic.ID, key) {
+		return false
+	}
+	if e.NewRows == nil {
+		e.NewRows = map[string]bool{}
+	}
+	e.NewRows[key] = true
+	return true
+}
+
 func (s *Store) SeenAll() {
 	s.change(func(time.Time) bool {
 		any := false
@@ -444,14 +485,6 @@ func (s *Store) dropRowMute(id, key string) bool {
 	return len(s.rowMutes) < n
 }
 
-// MutedRows returns the rows that are muted, in the order they were.
-func (s *Store) MutedRows() []RowMute {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.purge(s.now())
-	return append([]RowMute{}, s.rowMutes...)
-}
-
 // Mute is a topic or a row that is muted, for a list of them.
 type Mute struct {
 	ID    string
@@ -486,19 +519,6 @@ func (s *Store) Mutes() []Mute {
 		return cmp.Or(a.Until.Compare(b.Until), strings.Compare(a.ID, b.ID), strings.Compare(a.Row, b.Row))
 	})
 	return all
-}
-
-// Muted returns the ids that are muted, in alphabetical order.
-func (s *Store) Muted() []string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.purge(s.now())
-	ids := []string{}
-	for id := range s.mutes {
-		ids = append(ids, id)
-	}
-	slices.Sort(ids)
-	return ids
 }
 
 // clean checks a topic and puts its texts on one line.

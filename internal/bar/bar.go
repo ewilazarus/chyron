@@ -47,6 +47,7 @@ type Cell struct {
 	New     bool   `json:"new"`
 	Stale   bool   `json:"stale"`
 	Arrived bool   `json:"arrived"`
+	Quiet   bool   `json:"quiet"` // true once, when the user made it new
 	Running bool   `json:"running"`
 	Rows    string `json:"rows"` // the line under a list: a piece for each row, "1" if it is new, or else "0"
 }
@@ -122,6 +123,7 @@ type Bar struct {
 
 	changed chan struct{} // holds one value while a redraw is due
 	force   bool
+	unseen  string // what the user made new since the last redraw
 	drawn   time.Time
 	next    time.Time // when the topics change by themselves
 	visible bool
@@ -226,6 +228,7 @@ func (b *Bar) draw(now time.Time) {
 	slices.SortStableFunc(b.views, func(p, q topics.View) int { return rank(p) - rank(q) })
 	force := b.force
 	b.force = false
+	defer func() { b.unseen = "" }()
 
 	if b.hidden || b.covered || len(b.views) == 0 || b.screen.W == 0 {
 		b.closeList()
@@ -249,7 +252,8 @@ func (b *Bar) draw(now time.Time) {
 	if force || !slices.Equal(cells, b.cells) {
 		b.cells = slices.Clone(cells)
 		for i := range cells {
-			cells[i].Arrived = cells[i].New && !wasNew[cells[i].ID]
+			cells[i].Quiet = cells[i].ID == b.unseen
+			cells[i].Arrived = cells[i].New && !wasNew[cells[i].ID] && !cells[i].Quiet
 		}
 		b.arrived(cells, now)
 		b.serial++
@@ -451,6 +455,31 @@ func (b *Bar) MuteRow(r Row, until time.Time) {
 	b.rowGone(r)
 }
 
+// Mark makes a topic seen, or new again. It shows at once, though the pointer is still on the bar.
+func (b *Bar) Mark(id string, isNew bool) {
+	if isNew {
+		b.unseen = id
+		b.store.Unseen(id)
+	} else {
+		b.store.Seen(id)
+	}
+	b.force = true
+}
+
+// MarkRow is Mark for one row of a list.
+func (b *Bar) MarkRow(r Row, isNew bool) {
+	it := topics.Item{Text: r.Text, URL: r.URL}
+	if isNew {
+		b.unseen = r.ID
+		b.store.UnseenRow(r.ID, it)
+	} else {
+		b.store.SeenRow(r.ID, it)
+	}
+	b.force = true
+	b.rowGone(r)
+}
+
+// rowGone is for after a choice from the menu of a row.
 func (b *Bar) rowGone(r Row) {
 	b.markRows(r.ID)
 	if !b.visible || b.open != "" && b.open != r.ID {

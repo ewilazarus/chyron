@@ -1,67 +1,24 @@
 package ui
 
 import (
+	"runtime"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"github.com/ewilazarus/chyron/internal/bar"
+	"github.com/ewilazarus/chyron/internal/topics"
 )
 
-// openMenu shows the system's own menu. id is the topic that was clicked on, if any, and row the row of its list.
+// openMenu shows the system's own menu. It is about what was clicked on: a row of a list, a topic, or else Chyron itself.
 func (a *app) openMenu(window *application.WebviewWindow, id string, row *bar.Row, x, y int) {
 	menu := a.wails.ContextMenu.New()
-	item := func(m *application.Menu, label string, do func()) *application.MenuItem {
-		return m.Add(label).OnClick(func(*application.Context) { do() })
+	if !a.topicMenu(menu.Menu, id, row) {
+		a.appMenu(menu.Menu)
 	}
-	for _, v := range a.Store.Views() {
-		if v.ID != id {
-			continue
-		}
-		both := func(what string, dismiss func(), mute func(until time.Time)) {
-			item(menu.Menu, "Dismiss"+what, dismiss)
-			sub := menu.AddSubmenu("Mute" + what)
-			item(sub, "For 1 hour", func() { mute(time.Now().Add(time.Hour)) })
-			item(sub, "Until tomorrow", func() { mute(bar.Tomorrow(time.Now())) })
-			item(sub, "Until I unmute", func() { mute(time.Time{}) })
-		}
-		what := ""
-		if v.Items != nil {
-			what = " list"
-			if row != nil {
-				both("", func() { a.run(func() { a.bar.DismissRow(*row) }) },
-					func(until time.Time) { a.run(func() { a.bar.MuteRow(*row, until) }) })
-				menu.AddSeparator()
-			}
-		}
-		both(what, func() { a.Store.Dismiss(id) }, func(until time.Time) { a.Store.Mute(id, until) })
-		menu.AddSeparator()
-	}
-	item(menu.Menu, "Mark all as seen", a.Store.SeenAll)
-	s, what, turn := a.live.Get(), "bar", "Fold into a dot"
-	if s.Folded {
-		what, turn = "dot", "Open the bar"
-	}
-	if fold := item(menu.Menu, turn, func() { go a.toggleFold() }); s.ShortcutFold != "" {
-		fold.SetAccelerator(s.ShortcutFold)
-	}
-	if s.Shortcut != "" {
-		item(menu.Menu, "Hide "+what, a.toggle).SetAccelerator(s.Shortcut)
-	} else {
-		item(menu.Menu, "Hide "+what+" (open Chyron again to show it)", a.toggle)
-	}
-	if muted, rows := a.Store.Muted(), a.Store.MutedRows(); len(muted)+len(rows) > 0 {
-		sub := menu.AddSubmenu("Muted")
-		for _, m := range rows {
-			item(sub, "Unmute “"+m.Text+"” in "+m.ID, func() { a.Store.UnmuteRow(m.ID, m.Row) })
-		}
-		for _, id := range muted {
-			item(sub, "Unmute "+id, func() { a.Store.Unmute(id) })
-		}
-	}
-	menu.AddSeparator()
-	item(menu.Menu, "Quit", a.wails.Quit)
 	a.wails.ContextMenu.Add("bar", menu)
 	had := front()
 	a.opening.Store(false)
@@ -72,6 +29,78 @@ func (a *app) openMenu(window *application.WebviewWindow, id string, row *bar.Ro
 			a.win.giveBack(had)
 		}
 	}
+}
+
+func item(m *application.Menu, label string, do func()) *application.MenuItem {
+	return m.Add(label).OnClick(func(*application.Context) { do() })
+}
+
+// topicMenu is false if the topic is gone.
+func (a *app) topicMenu(menu *application.Menu, id string, row *bar.Row) bool {
+	views := a.Store.Views()
+	i := slices.IndexFunc(views, func(v topics.View) bool { return v.ID == id })
+	if i < 0 {
+		return false
+	}
+	v := views[i]
+	title, isNew := v.Text, v.New
+	mark := func(isNew bool) { a.bar.Mark(id, isNew) }
+	dismiss := func() { a.Store.Dismiss(id) }
+	mute := func(until time.Time) { a.Store.Mute(id, until) }
+	if row != nil {
+		title = row.Text
+		isNew = slices.ContainsFunc(v.NewItems, func(i int) bool { return v.Items[i].Text == row.Text && v.Items[i].URL == row.URL })
+		mark = func(isNew bool) { a.bar.MarkRow(*row, isNew) }
+		dismiss = func() { a.bar.DismissRow(*row) }
+		mute = func(until time.Time) { a.bar.MuteRow(*row, until) }
+	}
+	if runtime.GOOS == "darwin" {
+		menu.AddSectionHeader(menuTitle(title))
+	} else { // which has no titles
+		menu.Add(menuTitle(title)).SetEnabled(false)
+		menu.AddSeparator()
+	}
+	label := "Mark as unseen"
+	if isNew {
+		label = "Mark as seen"
+	}
+	item(menu, label, func() { a.run(func() { mark(!isNew) }) })
+	item(menu, "Dismiss", func() { a.run(dismiss) })
+	sub := menu.AddSubmenu("Mute")
+	item(sub, "For 1 hour", func() { a.run(func() { mute(time.Now().Add(time.Hour)) }) })
+	item(sub, "Until tomorrow", func() { a.run(func() { mute(bar.Tomorrow(time.Now())) }) })
+	item(sub, "Until I unmute", func() { a.run(func() { mute(time.Time{}) }) })
+	menu.AddSeparator()
+	a.appMenu(menu.AddSubmenu("Chyron"))
+	return true
+}
+
+func (a *app) appMenu(menu *application.Menu) {
+	s, what, turn := a.live.Get(), "bar", "Fold into a dot"
+	if s.Folded {
+		what, turn = "dot", "Open the bar"
+	}
+	item(menu, "Mark all as seen", a.Store.SeenAll)
+	if fold := item(menu, turn, func() { go a.toggleFold() }); s.ShortcutFold != "" {
+		fold.SetAccelerator(s.ShortcutFold)
+	}
+	if s.Shortcut != "" { // which is also the way to get it back
+		item(menu, "Hide "+what, a.toggle).SetAccelerator(s.Shortcut)
+	}
+	menu.AddSeparator()
+	item(menu, "Quit Chyron", a.wails.Quit)
+}
+
+// menuTitle keeps a menu from getting as wide as the longest topic.
+func menuTitle(text string) string {
+	const most = 40
+	if r := []rune(text); len(r) > most {
+		text = strings.TrimSpace(string(r[:most-1])) + "…"
+	}
+	if runtime.GOOS == "windows" {
+		text = strings.ReplaceAll(text, "&", "&&") // one alone would underline the next letter
+	}
+	return text
 }
 
 func (a *app) openSettings() {

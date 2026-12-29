@@ -78,7 +78,7 @@ async function layout() {
 // Called from Go.
 function render(f) {
   const before = new Map(frame?.topics.map(t => [t.id, lit(t)]));
-  for (const t of f.topics) t.grew = lit(t) > (before.get(t.id) ?? Infinity); // a new row in a list that was here
+  for (const t of f.topics) t.grew = !t.quiet && lit(t) > (before.get(t.id) ?? Infinity); // a new row in a list that was here
   frame = f;
   layout();
 }

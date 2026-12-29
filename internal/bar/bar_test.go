@@ -770,3 +770,44 @@ func TestTheLineUnderALongList(t *testing.T) {
 	v.Items, v.NewItems = v.Items[:13], []int{0}
 	want(t, "first of 13 is new", pieces(v), "100000000000")
 }
+
+func TestMarkingShowsAtOnceAndQuietly(t *testing.T) {
+	w := start(t)
+	w.put(list)
+	w.put(topics.Topic{ID: "fire", Text: "Fire", Level: "urgent"})
+	w.store.SeenAll()
+	w.pass(time.Second)
+	cell := func(id string) Cell {
+		for _, c := range w.win.frames[len(w.win.frames)-1].Topics {
+			if c.ID == id {
+				return c
+			}
+		}
+		return Cell{}
+	}
+	w.point(100, 1680) // the bar would hold still
+	w.bar.Mark("prs", true)
+	w.pass(50 * time.Millisecond)
+	want(t, "list", cell("prs").Rows, "11")
+	want(t, "quiet", []bool{cell("prs").Quiet, cell("prs").Arrived}, []bool{true, false})
+	w.bar.Mark("prs", false)
+	w.pass(50 * time.Millisecond)
+	want(t, "seen", cell("prs").Rows, "00")
+	want(t, "only once", cell("prs").Quiet, false)
+
+	w.bar.Click("prs", "", 90)
+	w.bar.MarkRow(w.win.rows[1], true)
+	w.pass(50 * time.Millisecond)
+	want(t, "row", cell("prs").Rows, "01")
+	want(t, "in the open list", []bool{w.win.rows[0].New, w.win.rows[1].New}, []bool{false, true})
+	w.bar.MarkRow(w.win.rows[1], false)
+	w.pass(50 * time.Millisecond)
+	want(t, "row seen", cell("prs").Rows, "00")
+
+	w.bar.SetLook(folded)
+	w.pass(time.Second)
+	w.bar.Mark("fire", true)
+	w.pass(time.Second)
+	want(t, "new", cell("fire").New, true)
+	want(t, "doesn't peek out", w.tips(), []string(nil))
+}

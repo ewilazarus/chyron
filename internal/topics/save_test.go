@@ -33,7 +33,7 @@ func TestARestartForgetsNothing(t *testing.T) {
 	want(t, "topics", ids(s), "seen new")
 	want(t, "new rows", view(t, s, "seen").NewItems, []int{2})
 	want(t, "new", view(t, s, "new").New, true)
-	want(t, "muted", s.Muted(), []string{"muted"})
+	want(t, "muted", s.Mutes()[0].ID, "muted")
 	put(t, s, Topic{ID: "dismissed", Text: "x"})
 	put(t, s, prs("", "a", "b"))
 	want(t, "still dismissed", ids(s), "seen new")

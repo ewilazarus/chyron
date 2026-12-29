@@ -65,7 +65,7 @@ curl -fsSL https://raw.githubusercontent.com/ewilazarus/chyron/main/install.sh |
 irm https://raw.githubusercontent.com/ewilazarus/chyron/main/install.ps1 | iex
 ```
 
-Run the same line again to update.
+To update, run `chyron update`. Version 0.1.0 doesn't have that yet: run the same line again instead.
 
 ---
 

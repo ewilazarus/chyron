@@ -29,7 +29,9 @@ const Usage = `usage:
       --stale-after SECONDS   when it is dimmed as out of date
       --quiet                 this change is not news
   chyron rm ID                take a topic off the bar
-  chyron list                 show the topics; * marks the new ones`
+  chyron list                 show the topics; * marks the new ones
+  chyron update               install the latest version, and restart the bar
+  chyron version              show which version this is`
 
 // Run does one command against the app on this computer.
 func Run(args []string, port int, out io.Writer) error {

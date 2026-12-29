@@ -71,6 +71,7 @@ jobs:
           sh < install.sh # again, over the running one
           for i in 1 2 3 4 5 6 7 8 9 10; do ~/.local/bin/chyron set ci --text hello && break; sleep 2; done
           ~/.local/bin/chyron list | grep hello
+          test "$(~/.local/bin/chyron version)" = "${GITHUB_REF_NAME#v}"
       - name: Install on Windows
         if: runner.os == 'Windows'
         shell: powershell
@@ -86,3 +87,20 @@ jobs:
           $list = & $chyron list | Out-String
           $list
           if ($list -notmatch 'hello') { throw 'the installed program does not answer' }
+      - uses: actions/setup-go@v7
+        if: runner.os == 'Windows' && !contains(github.ref_name, '-')
+        with: { go-version-file: go.mod }
+      - name: Update an older one on Windows # where a running program is hard to replace
+        if: runner.os == 'Windows' && !contains(github.ref_name, '-')
+        shell: powershell
+        env:
+          CGO_ENABLED: 0
+        run: |
+          $chyron = "$env:LOCALAPPDATA\Programs\chyron\chyron.exe"
+          Get-Process chyron | Stop-Process -Force -PassThru | Wait-Process
+          go build -ldflags "-H windowsgui -X main.version=0.0.1" -o $chyron .
+          if ($LASTEXITCODE -ne 0) { throw 'the build failed' }
+          & $chyron update | Out-Host
+          if ($LASTEXITCODE -ne 0) { throw 'the update failed' }
+          $version = (& $chyron version | Out-String).Trim()
+          if ($version -ne $env:GITHUB_REF_NAME.TrimStart('v')) { throw "still $version" }

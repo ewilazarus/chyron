@@ -3,11 +3,11 @@
 set -e
 cd "$(dirname "$0")"
 command -v go >/dev/null || exec nix shell github:NixOS/nixpkgs/nixpkgs-unstable#go_1_27 -c "$0" "$@"
-GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -H windowsgui" -o bin/chyron.exe . & windows=$!
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION:-} -H windowsgui" -o bin/chyron.exe . & windows=$!
 app=bin/Chyron.app/Contents
 mkdir -p $app/MacOS
 export MACOSX_DEPLOYMENT_TARGET=14.0 CGO_CFLAGS=-mmacosx-version-min=14.0 CGO_LDFLAGS=-mmacosx-version-min=14.0
-go build -trimpath -ldflags "-s -w -extldflags=-Wl,-w" -o $app/MacOS/chyron .
+go build -trimpath -ldflags "-s -w -X main.version=${VERSION:-} -extldflags=-Wl,-w" -o $app/MacOS/chyron .
 cat > $app/Info.plist <<X
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

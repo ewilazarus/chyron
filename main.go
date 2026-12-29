@@ -2,6 +2,7 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"flag"
 	"fmt"
@@ -20,10 +21,14 @@ import (
 	"github.com/ewilazarus/chyron/internal/settings"
 	"github.com/ewilazarus/chyron/internal/topics"
 	"github.com/ewilazarus/chyron/internal/ui"
+	"github.com/ewilazarus/chyron/internal/update"
 )
 
 // portTopic tells the user on the bar itself that nothing can be posted.
 const portTopic = "chyron/port"
+
+// version is set by build.sh for a release, such as 1.2.3.
+var version string
 
 func main() {
 	attachConsole()
@@ -34,6 +39,15 @@ func main() {
 }
 
 func run(args []string) error {
+	if len(args) == 1 { // these work without the app or its settings
+		switch args[0] {
+		case "update":
+			return update.Run(version, os.Stdout, os.Stderr)
+		case "version":
+			fmt.Println(cmp.Or(version, "built from source"))
+			return nil
+		}
+	}
 	base, err := os.UserConfigDir()
 	if err != nil {
 		return err

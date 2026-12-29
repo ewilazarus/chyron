@@ -26,7 +26,7 @@ chyron set tests --text "Tests passed" --level good
 
 That's the whole integration: no account, no cloud, nothing to configure. It runs on macOS and Windows.
 
-<p align="center"><img src=".github/demo.svg" width="100%" alt="A new topic glows on the bar. The bar folds into a dot, which sends out a ripple when a backup fails, and opens again." /></p>
+<p align="center"><img src=".github/demo.svg" width="100%" alt="A new topic glows on the bar. A click folds the bar into a dot. When a backup fails, the dot sends out a ripple, and the topic stays beside it. With the pointer there, everything new shows, and a click opens the bar again." /></p>
 
 #### Why not just a notification?
 

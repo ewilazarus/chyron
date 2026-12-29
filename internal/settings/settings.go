@@ -26,18 +26,18 @@ type Settings struct {
 	StartAtLogin   bool    `json:"start_at_login"`
 	Port           int     `json:"port"`
 	Network        bool    `json:"network"` // other machines may post, with the token
-	Colours        Colours `json:"colours"`
+	Colors         Colors  `json:"colors"`
 }
 
-// Colours replace those of the levels, written as #rrggbb. Empty means Chyron's own.
-type Colours struct {
+// Colors replace those of the levels, written as #rrggbb. Empty means Chyron's own.
+type Colors struct {
 	Info   string `json:"info"`
 	Good   string `json:"good"`
 	Warn   string `json:"warn"`
 	Urgent string `json:"urgent"`
 }
 
-var colour = regexp.MustCompile(`^(#[0-9a-fA-F]{6})?$`)
+var color = regexp.MustCompile(`^(#[0-9a-fA-F]{6})?$`)
 
 // Action is something a shortcut can do, by the name of its setting.
 type Action string
@@ -141,9 +141,9 @@ func (s *Settings) problem() (err error, reset func()) {
 	case s.Port < 1024 || s.Port > 65535:
 		return errors.New("port must be from 1024 to 65535"), func() { s.Port = d.Port }
 	}
-	for _, c := range []*string{&s.Colours.Info, &s.Colours.Good, &s.Colours.Warn, &s.Colours.Urgent} {
-		if !colour.MatchString(*c) {
-			return fmt.Errorf("%q is not a colour such as #6ea8fe", *c), func() { *c = "" }
+	for _, c := range []*string{&s.Colors.Info, &s.Colors.Good, &s.Colors.Warn, &s.Colors.Urgent} {
+		if !color.MatchString(*c) {
+			return fmt.Errorf("%q is not a color such as #6ea8fe", *c), func() { *c = "" }
 		}
 	}
 	for i, a := range Actions {

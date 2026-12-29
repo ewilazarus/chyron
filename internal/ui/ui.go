@@ -188,7 +188,7 @@ func (a *app) show(s settings.Settings) {
 	l := bar.Look{Top: s.Edge == "top", Height: s.Height, TextSize: s.TextSize}
 	barRadius, listRadius := radii(l.Height - bar.Gap)
 	style := func(radius int) any {
-		return map[string]any{"size": l.TextSize, "row": bar.RowHeight(l), "radius": radius, "colours": s.Colours}
+		return map[string]any{"size": l.TextSize, "row": bar.RowHeight(l), "radius": radius, "colors": s.Colors}
 	}
 	call(a.win.bar, "look", style(barRadius))
 	call(a.win.list, "look", style(listRadius))

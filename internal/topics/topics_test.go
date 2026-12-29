@@ -472,3 +472,24 @@ func TestMutingARow(t *testing.T) {
 	s.UnmuteRow(muted[0].ID, muted[0].Row)
 	want(t, "unmuted", shown(t, s), "a b c")
 }
+
+func TestMutesAreInTheOrderTheyEnd(t *testing.T) {
+	s, c := newStore()
+	put(t, s, Topic{ID: "a", Text: "Forever"})
+	put(t, s, prs("", "x", "y"))
+	s.Mute("a", time.Time{})
+	s.Mute("gone", c.t.Add(2*time.Hour))
+	s.MuteRow("prs", rows("x")[0], c.t.Add(time.Hour))
+	names := func() string {
+		out := []string{}
+		for _, m := range s.Mutes() {
+			out = append(out, m.ID+":"+m.Text)
+		}
+		return strings.Join(out, " ")
+	}
+	want(t, "mutes", names(), "prs:x gone: a:Forever")
+	s.MuteRow("prs", Item{Text: "x", URL: rows("x")[0].URL}, c.t.Add(3*time.Hour)) // another end
+	want(t, "after a change", names(), "gone: prs:x a:Forever")
+	c.forward(2 * time.Hour)
+	want(t, "later", names(), "prs:x a:Forever")
+}

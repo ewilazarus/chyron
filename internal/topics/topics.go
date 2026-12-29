@@ -2,6 +2,7 @@
 package topics
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"net/url"
@@ -449,6 +450,42 @@ func (s *Store) MutedRows() []RowMute {
 	defer s.mu.Unlock()
 	s.purge(s.now())
 	return append([]RowMute{}, s.rowMutes...)
+}
+
+// Mute is a topic or a row that is muted, for a list of them.
+type Mute struct {
+	ID    string
+	Row   string // the row's key; empty for a whole topic
+	Text  string // empty if the topic isn't there now
+	Until time.Time
+}
+
+// Mutes returns everything that is muted: first what ends soonest, and last what has no end.
+func (s *Store) Mutes() []Mute {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.purge(s.now())
+	all := []Mute{}
+	for id, until := range s.mutes {
+		m := Mute{ID: id, Until: until}
+		if i := s.index(id); i >= 0 {
+			m.Text = s.entries[i].Topic.Text
+		}
+		all = append(all, m)
+	}
+	for _, m := range s.rowMutes {
+		all = append(all, Mute(m))
+	}
+	slices.SortFunc(all, func(a, b Mute) int {
+		if a.Until.IsZero() != b.Until.IsZero() {
+			if a.Until.IsZero() {
+				return 1
+			}
+			return -1
+		}
+		return cmp.Or(a.Until.Compare(b.Until), strings.Compare(a.ID, b.ID), strings.Compare(a.Row, b.Row))
+	})
+	return all
 }
 
 // Muted returns the ids that are muted, in alphabetical order.

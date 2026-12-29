@@ -59,16 +59,27 @@ main .clear:hover { background: none; color: #fff; }
 .after { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 12px 2px 0; color: #858a9c; font-size: 11px; white-space: nowrap; }
 .after button { color: var(--text); }
 #error { position: sticky; bottom: 0; margin-top: 14px; padding: 9px 12px; border-radius: 7px; background: #3f2830; color: #ffb3bb; user-select: text; -webkit-user-select: text; }
+#count { margin-left: auto; min-width: 18px; padding: 1px 5px; border-radius: 9px; background: #ffffff1a; font-size: 11px; font-style: normal; text-align: center; }
+#count:empty { display: none; }
+.empty { padding: 70px 20px; text-align: center; color: #9da2b3; }
+.empty b { display: block; margin-bottom: 12px; font: 26px/1 Symbols; color: #4b4f5e; }
+#mutes .row > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#mutes select { width: 190px; }
+#after_mutes span { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.hero { gap: 14px; padding: 14px 13px; font-size: 15px; }
+.row.hero > :first-child { flex: none; }
+.big #logo { display: block; width: 38px; }
 .bad { color: var(--warn); }
 [hidden] { display: none !important; }
 </style>
 <nav>
   <div class="brand"><svg id="logo" viewBox="0 0 16 16"><path d="M5 .9 8 3.9 11 .9M4.3 4.2h7.4a2.6 2.6 0 0 1 2.6 2.6v4.8a2.6 2.6 0 0 1-2.6 2.6H4.3a2.6 2.6 0 0 1-2.6-2.6V6.8a2.6 2.6 0 0 1 2.6-2.6z"/><path class="line" d="M5 11h6"/></svg>Chyron</div>
   <button data-page="general" data-icon="&#xf013;">General</button>
-  <button data-page="colours" data-icon="&#xf1fc;">Colours</button>
+  <button data-page="colors" data-icon="&#xf1fc;">Colors</button>
   <button data-page="shortcuts" data-icon="&#xf11c;">Shortcuts</button>
   <button data-page="connection" data-icon="&#xf0ac;">Connection</button>
-  <button data-page="advanced" data-icon="&#xf120;">Advanced</button>
+  <button data-page="muted" data-icon="&#xf1f6;">Muted<i id="count"></i></button>
+  <button data-page="about" data-icon="&#xf05a;">About</button>
 </nav>
 <main>
   <section id="general"><h1>General</h1>
@@ -79,15 +90,17 @@ main .clear:hover { background: none; color: #fff; }
       <label class="row"><span>Height</span><input id="height" type="number" min="20" max="80" data-steps></label>
       <label class="row"><span>Text size</span><input id="text_size" type="number" min="9" max="56" step="0.5" data-steps></label>
     </div>
-    <h2>Behaviour</h2>
+    <h2>Behavior</h2>
     <div class="card">
       <label class="row"><span>Show over full-screen apps</span><input id="over_full_screen" type="checkbox"></label>
       <label class="row"><span>Start at login</span><input id="start_at_login" type="checkbox"></label>
     </div>
+    <h2>Files</h2>
+    <div class="card"><div class="row"><span>Settings, topics and log</span><button id="folder">Open folder</button><button id="log">Open log</button></div></div>
   </section>
-  <section id="colours"><h1>Colours</h1>
+  <section id="colors"><h1>Colors</h1>
     <div class="card" id="levels"></div>
-    <div class="after"><span>The dot of a new topic has the colour of its level.</span><button id="own">Restore defaults</button></div>
+    <div class="after"><span>The dot of a new topic has the color of its level.</span><button id="own">Restore defaults</button></div>
   </section>
   <section id="shortcuts"><h1>Shortcuts</h1>
     <div class="card" id="actions"></div>
@@ -105,13 +118,21 @@ main .clear:hover { background: none; color: #fff; }
       <div class="row"><span>Test topic<small>Puts a sample on the bar for ten minutes</small></span><button id="test">Send</button></div>
     </div>
   </section>
-  <section id="advanced"><h1>Advanced</h1>
-    <h2>Updates</h2>
-    <div class="card"><div class="row"><span><span id="version"></span><small id="latest"></small></span><button id="check">Check for updates</button><button id="update" class="primary" hidden>Update and restart</button></div></div>
-    <h2>Muted</h2>
-    <div class="card" id="muted"></div>
-    <h2>Files</h2>
-    <div class="card"><div class="row"><span>Settings, topics and log</span><button id="folder">Open folder</button><button id="log">Open log</button></div></div>
+  <section id="muted"><h1>Muted</h1>
+    <div class="card" id="mutes"></div>
+    <div class="empty" id="no_mutes"><b>&#xf0f3;</b>Nothing is muted<small class="wrap">To mute something, right-click a topic on the bar, or a row of a list.</small></div>
+    <div class="after" id="after_mutes"><span id="undo_text"></span><button id="undo">Undo</button><button id="unmute_all">Unmute all</button></div>
+  </section>
+  <section id="about"><h1>About</h1>
+    <div class="card">
+      <div class="row hero"><span class="big"></span><span><span id="version"></span><small>A thin bar for whatever your scripts have to say</small></span></div>
+      <div class="row"><span>Updates<small id="latest">Checked only when you ask</small></span><button id="check">Check for updates</button><button id="update" class="primary" hidden>Update and restart</button></div>
+    </div>
+    <h2>Developer</h2>
+    <div class="card">
+      <div class="row"><span>Gabriel Lima<small>gvclima@gmail.com</small></span><button id="mail">Send email</button></div>
+      <div class="row"><span>Source code<small>github.com/ewilazarus/chyron, under the MIT license</small></span><button id="repository">Open on GitHub</button></div>
+    </div>
   </section>
   <div id="error" role="alert" hidden></div>
 </main>
@@ -123,7 +144,7 @@ const numbers = ['height', 'text_size', 'port'], checks = ['over_full_screen', '
 const actions = { shortcut: 'Hide or show the bar', shortcut_settings: 'Open the settings', shortcut_seen: 'Mark all as seen' };
 let mac = true, last = null, recording = '', drawing = false;
 
-const levels = { info: ['Info', 'Something to know'], good: ['Good', 'It worked'], warn: ['Warning', 'Needs attention, but not now'], urgent: ['Urgent', 'You must act now; also the colour of its text'] };
+const levels = { info: ['Info', 'Something to know'], good: ['Good', 'It worked'], warn: ['Warning', 'Needs attention, but not now'], urgent: ['Urgent', 'You must act now; also the color of its text'] };
 const own = name => getComputedStyle(document.documentElement).getPropertyValue('--' + name).trim();
 $('levels').append(...Object.entries(levels).map(([name, [label, about]]) => {
   const input = (type, id) => Object.assign(document.createElement('input'), { type, id });
@@ -135,14 +156,14 @@ $('levels').append(...Object.entries(levels).map(([name, [label, about]]) => {
   pick.setAttribute('aria-label', label);
   hex.setAttribute('aria-label', label + ', as #rrggbb');
   reset.setAttribute('aria-label', 'Default for ' + label);
-  const set = value => change({ colours: { [name]: value } });
+  const set = value => change({ colors: { [name]: value } });
   let soon = 0;
   pick.oninput = () => { hex.value = pick.value; clearTimeout(soon); soon = setTimeout(() => set(pick.value), 100); };
   hex.onchange = () => set(hex.value.trim() && hex.value.trim().replace(/^#?/, '#'));
   reset.onclick = () => set('');
   return el('div', 'row', el('span', '', label, el('small', '', about)), reset, hex, pick);
 }));
-$('own').onclick = () => change({ colours: { info: '', good: '', warn: '', urgent: '' } });
+$('own').onclick = () => change({ colors: { info: '', good: '', warn: '', urgent: '' } });
 
 // The arrows beside a number. Holding one down keeps going.
 for (const field of document.querySelectorAll('[data-steps]')) {
@@ -162,7 +183,75 @@ for (const field of document.querySelectorAll('[data-steps]')) {
   box.append(field, el('span', 'steps', arrow('\uf077', 'More', () => field.stepUp()), arrow('\uf078', 'Less', () => field.stepDown())));
 }
 
+// Muted: what ends first is on top, and its menu both shows the end and changes it.
+let drawn = '', undone = null;
+const minute = 60e3, hour = 60 * minute, day = 24 * hour;
+const clock = at => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+function ends(until) {
+  if (!until) return 'Until I unmute';
+  const midnight = new Date().setHours(0, 0, 0, 0), days = Math.round((new Date(until).setHours(0, 0, 0, 0) - midnight) / day);
+  return 'Until ' + (days === 0 ? '' : days === 1 ? 'tomorrow, ' : days < 7 ? new Date(until).toLocaleDateString('en-US', { weekday: 'long' }) + ', '
+    : new Date(until).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ', ') + clock(until);
+}
+function left(until) {
+  if (!until) return 'No end';
+  const m = Math.ceil((until - Date.now()) / minute), h = Math.floor(m / 60);
+  return m <= 1 ? 'Less than a minute left' : m < 60 ? m + ' min left' : h < 24 ? h + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : '') + ' left'
+    : Math.round(h / 24) === 1 ? '1 day left' : Math.round(h / 24) + ' days left';
+}
+const mute = (m, until) => ask('mute', { id: m.id, row: m.row, text: m.text, until }).then(fill);
+const unmute = async list => {
+  let s;
+  for (const m of list) s = await ask('unmute', { id: m.id, row: m.row });
+  undone = list;
+  fill(s);
+};
+function drawMutes() {
+  const mutes = last.muted, now = JSON.stringify(mutes);
+  $('count').textContent = mutes.length || '';
+  $('mutes').hidden = !mutes.length;
+  $('no_mutes').hidden = !!mutes.length;
+  $('unmute_all').hidden = mutes.length < 2;
+  $('undo').hidden = !undone;
+  $('undo_text').textContent = !undone ? '' : undone.length > 1 ? undone.length + ' unmuted' : `“${undone[0].text || undone[0].id}” unmuted`;
+  if (now !== drawn) { // or an open menu would close
+    drawn = now;
+    $('mutes').replaceChildren(...mutes.map(m => {
+      const name = m.text || m.id, about = el('small'), menu = document.createElement('select'), button = el('button', '', 'Unmute');
+      about.mute = m;
+      menu.setAttribute('aria-label', 'When the mute of ' + name + ' ends');
+      const current = new Option(ends(m.until), 'now', true, true), group = document.createElement('optgroup');
+      current.hidden = true;
+      group.label = 'Mute for, from now';
+      group.append(...[['15 minutes', 15 * minute], ['1 hour', hour], ['4 hours', 4 * hour], ['1 week', 7 * day]].map(([label, ms]) => new Option(label, ms)));
+      group.lastChild.before(new Option('Until tomorrow, ' + clock(last.tomorrow), 'tomorrow'));
+      if (m.until) group.append(new Option('Until I unmute', 'never'));
+      menu.append(current, group);
+      menu.onchange = () => {
+        const v = menu.value;
+        undone = null;
+        if (v !== 'now') mute(m, v === 'never' ? 0 : v === 'tomorrow' ? last.tomorrow : Date.now() + Number(v));
+      };
+      button.onclick = () => unmute([m]);
+      return el('div', 'row', el('span', '', name, about), menu, button);
+    }));
+  }
+  for (const small of $('mutes').querySelectorAll('small')) {
+    const m = small.mute;
+    small.textContent = [m.row ? 'Row of ' + m.id : m.text && m.id, left(m.until)].filter(Boolean).join(' · ');
+  }
+}
+$('unmute_all').onclick = () => unmute(last.muted);
+$('undo').onclick = async () => {
+  const list = undone.filter(m => !m.until || m.until > Date.now());
+  undone = null;
+  for (const m of list) await mute(m, m.until);
+  drawMutes();
+};
+setInterval(() => { if (!$('muted').hidden && !document.hidden && !waiting) ask('settings').then(fill); }, 10e3);
+
 function turn(page) {
+  undone = null;
   for (const s of document.querySelectorAll('section')) s.hidden = s.id !== page;
   for (const b of document.querySelectorAll('nav button')) b.toggleAttribute('aria-current', b.dataset.page === page);
   document.querySelector('main').scrollTop = 0;
@@ -195,19 +284,14 @@ function fill(s) {
   $('token').textContent = '•'.repeat(16) + s.token.slice(-4);
   $('example').textContent = s.example;
   $('version').textContent = s.version ? 'Chyron ' + s.version : 'Chyron, built from source';
-  $('muted').replaceChildren(...s.muted.map(m => {
-    const button = el('button', '', 'Unmute');
-    button.onclick = async () => fill(await ask('unmute', { id: m.id, row: m.row }));
-    return el('div', 'row', m.row ? el('span', '', m.text, el('small', '', 'A row of ' + m.id)) : el('span', '', m.id), button);
-  }));
-  if (!s.muted.length) $('muted').append(el('div', 'row', el('span', 'none', 'Nothing is muted')));
+  drawMutes();
   $('text_size').max = Math.floor(v.height * 1.4) / 2; // as the app checks it
   for (const name in levels) {
-    const value = v.colours[name] || own(name);
+    const value = v.colors[name] || own(name);
     $('pick_' + name).value = $('hex_' + name).value = value;
-    $('reset_' + name).style.visibility = v.colours[name] ? '' : 'hidden';
+    $('reset_' + name).style.visibility = v.colors[name] ? '' : 'hidden';
   }
-  $('own').disabled = !Object.values(v.colours).some(Boolean);
+  $('own').disabled = !Object.values(v.colors).some(Boolean);
   say(s.error);
 }
 // One change after the other. Only the last answer is shown, or it would undo what was entered since.
@@ -243,6 +327,10 @@ does('copy_example', 'example/copy', {}, 'Copied');
 does('test', 'topic/test', {}, 'Sent');
 does('folder', 'files/open', { what: 'folder' });
 does('log', 'files/open', { what: 'log' });
+
+$('mail').onclick = () => ask('author/mail');
+$('repository').onclick = () => ask('repository/open');
+document.querySelector('.big').append($('logo').cloneNode(true));
 
 $('check').onclick = async () => {
   $('check').disabled = true;

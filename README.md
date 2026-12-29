@@ -45,7 +45,7 @@ With `chyron` they share one quiet line that is always in sight. What's new is b
 - 📋 **Lists** — "3 PRs for review" opens into the three, each with its own link
 - ✨ **New or seen** — new topics are bright and have a dot until you click them
 - 🔗 **Links and commands** — a click opens a page, or runs a command on your computer
-- 🎨 **Icons and levels** — any [Nerd Font](https://www.nerdfonts.com/cheat-sheet) icon, and colours from info to urgent
+- 🎨 **Icons and levels** — any [Nerd Font](https://www.nerdfonts.com/cheat-sheet) icon, and colors from info to urgent
 - 🤫 **Out of your way** — it doesn't scroll, never takes the keyboard, and hides when there is nothing to show
 - 🔒 **Private by default** — only your own computer can post, unless you open it to your network
 
@@ -65,7 +65,7 @@ curl -fsSL https://raw.githubusercontent.com/ewilazarus/chyron/main/install.sh |
 irm https://raw.githubusercontent.com/ewilazarus/chyron/main/install.ps1 | iex
 ```
 
-To update, run `chyron update`, or use Settings → Advanced. Version 0.1.0 doesn't have that yet: run the same line again instead.
+To update, run `chyron update`, or use Settings → About. Version 0.1.0 doesn't have that yet: run the same line again instead.
 
 ---
 
@@ -92,7 +92,7 @@ Posting to the same name replaces what was there. `chyron list` shows what is on
 
 - **Click** a topic to open it, or to open its list. What doesn't fit is behind **+N** at the right end.
 - **Right-click** to dismiss or mute a topic or a single row of a list, or to hide the bar.
-- **The gear** at the right end opens the settings, where you can also change the colours and unmute things. The icon at the left end opens
+- **The gear** at the right end opens the settings, where you can also change the colors, and see what is muted and for how long. The icon at the left end opens
   this page.
 - **⌃⌥⇧T** (Ctrl+Alt+Shift+T) hides and shows the bar. Settings → Shortcuts changes it, and has more.
 

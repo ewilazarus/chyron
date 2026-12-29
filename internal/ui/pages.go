@@ -12,6 +12,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/ewilazarus/chyron/internal/bar"
 	"github.com/ewilazarus/chyron/internal/settings"
@@ -133,6 +134,27 @@ func (a *app) pages() http.Handler {
 		}
 		return a.state(nil)
 	})
+	// The page keeps the text of a row, because the row may not be in the list now. until is in milliseconds; 0 is no end.
+	on("mute", func(get func(string) string) any {
+		until := time.Time{}
+		if ms := number(get("until")); ms > 0 {
+			until = time.UnixMilli(int64(ms))
+		}
+		if row := get("row"); row != "" {
+			it := topics.Item{Text: get("text")}
+			if row != it.Text { // then it is known by its link
+				it.URL = row
+			}
+			a.Store.MuteRow(get("id"), it, until)
+		} else {
+			a.Store.Mute(get("id"), until)
+		}
+		return a.state(nil)
+	})
+	on("author/mail", func(get func(string) string) any {
+		a.win.OpenLink("mailto:gvclima@gmail.com?subject=Chyron")
+		return nil
+	})
 	on("files/open", func(get func(string) string) any {
 		path := filepath.Dir(a.Path)
 		if get("what") == "log" {
@@ -170,12 +192,20 @@ func (a *app) example(token string) string {
 	return fmt.Sprintf(`curl -X PUT http://%s:%d/topics/hello%s -d '{"text": "Hello"}'`, host, s.Port, header)
 }
 
+type muted struct {
+	ID    string `json:"id"`
+	Row   string `json:"row"`
+	Text  string `json:"text"`
+	Until int64  `json:"until"` // in milliseconds; 0 is no end
+}
+
 type state struct {
 	Settings settings.Settings            `json:"settings"`
 	Keys     map[settings.Action][]string `json:"keys"` // what is written on them
 	Defaults map[settings.Action]string   `json:"defaults"`
 	Version  string                       `json:"version"`
-	Muted    []topics.RowMute             `json:"muted"` // whole topics have no row
+	Muted    []muted                      `json:"muted"`
+	Tomorrow int64                        `json:"tomorrow"` // when a mute until tomorrow ends
 	Example  string                       `json:"example"`
 	Screens  []string                     `json:"screens"`
 	Token    string                       `json:"token"`
@@ -186,9 +216,13 @@ type state struct {
 
 func (a *app) state(err error) state {
 	s := state{Settings: a.live.Get(), Token: a.Token(), Mac: runtime.GOOS == "darwin", Open: a.Listening(),
-		Keys: map[settings.Action][]string{}, Defaults: map[settings.Action]string{}, Version: a.Version, Muted: a.Store.MutedRows(), Example: a.example("…")}
-	for _, id := range a.Store.Muted() {
-		s.Muted = append(s.Muted, topics.RowMute{ID: id})
+		Keys: map[settings.Action][]string{}, Defaults: map[settings.Action]string{}, Version: a.Version, Muted: []muted{}, Tomorrow: bar.Tomorrow(time.Now()).UnixMilli(), Example: a.example("…")}
+	for _, m := range a.Store.Mutes() {
+		until := int64(0)
+		if !m.Until.IsZero() {
+			until = m.Until.UnixMilli()
+		}
+		s.Muted = append(s.Muted, muted{m.ID, m.Row, m.Text, until})
 	}
 	defaults := settings.Default()
 	for _, action := range settings.Actions {

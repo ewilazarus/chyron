@@ -18,7 +18,7 @@ function look(s) {
   document.documentElement.style.setProperty('--size', s.size + 'px');
   document.documentElement.style.setProperty('--row', s.row + 'px');
   document.documentElement.style.setProperty('--radius', s.radius + 'px');
-  for (const [name, value] of Object.entries(s.colours)) document.documentElement.style.setProperty('--' + name, value); // empty removes it
+  for (const [name, value] of Object.entries(s.colors)) document.documentElement.style.setProperty('--' + name, value); // empty removes it
 }
 // Go sends the pointer, because hovering doesn't reach a window without focus. x is -1 when it left.
 let hot = null, hand = false, px = -1, py = -1;

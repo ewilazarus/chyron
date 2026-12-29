@@ -86,7 +86,7 @@ opening Chyron again.
 
 ## Settings window
 
-A normal window with a sidebar: General, Colours, Shortcuts, Connection and Advanced. On a Mac the sidebar reaches up behind the window's
+A normal window with a sidebar: General, Colors, Shortcuts, Connection, Muted and About. On a Mac the sidebar reaches up behind the window's
 buttons; Windows keeps its title bar, with Chyron's icon. Changes apply at once, with no Save button (call).
 
 | Setting | Default |
@@ -103,7 +103,9 @@ buttons; Windows keeps its title bar, with Chyron's icon. Changes apply at once,
 | **Who can post** | only this computer / also other machines, with the token |
 | Token | shown only when the network is on, its end only: Copy, and Replace |
 
-It can also copy an example request, send a test topic, unmute topics and rows, and open the settings folder and the log. It looks for an
+It can also copy an example request, send a test topic, and open the settings folder and the log. Muted lists
+what is muted, what ends soonest first, with a menu that shows when it ends and changes that. Unmuting can be undone. About has the
+version, the developer and the repository. It looks for an
 update only when asked, and installs it the way `chyron update` does.
 
 Settings are a readable JSON file in the user's config folder (`chyron/settings.json`). A broken file is kept aside, and the

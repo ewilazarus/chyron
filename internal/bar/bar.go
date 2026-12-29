@@ -37,7 +37,7 @@ type Look struct {
 	TextSize float64
 }
 
-// Cell is a topic on the bar. Arrived is true once, when it becomes new.
+// Cell is a topic on the bar. Arrived is true once, when it becomes new, and Grew when a list that was here gets a new row.
 type Cell struct {
 	ID      string `json:"id"`
 	Text    string `json:"text"`
@@ -48,7 +48,8 @@ type Cell struct {
 	New     bool   `json:"new"`
 	Stale   bool   `json:"stale"`
 	Arrived bool   `json:"arrived"`
-	Quiet   bool   `json:"quiet"` // true once, when the user made it new
+	Grew    bool   `json:"grew"`
+	Quiet   bool   `json:"-"` // true once, when the user made it new
 	Running bool   `json:"running"`
 	Rows    string `json:"rows"` // the line under a list: a piece for each row, "1" if it is new, or else "0"
 }
@@ -91,7 +92,9 @@ type Windows interface {
 	DrawTip(Tip)
 	PlaceTip(Rect)
 	HideTip()
-	DrawBar(Frame)
+	DrawBar(Frame)               // what arrived glows
+	Glow()                       // so does everything that is new
+	Ripple(level string, r Rect) // from the dot, which is in the middle of r
 	// ShowList opens a list, or brings the open one up to date: then it must not jump.
 	ShowList(r Rect, rows []Row, opened bool)
 	HideList()
@@ -152,6 +155,11 @@ type Bar struct {
 	tip     *Tip      // the label there is
 	peeks   []string  // urgent topics that just came
 	peekEnd time.Time
+
+	lit     map[string][]string // the new rows of each list, when last drawn
+	again   time.Time           // when what is new asks for attention again; zero if nothing is
+	rippled time.Time
+	ripple  string // the level of the last one
 }
 
 func New(s *topics.Store, w Windows, now func() time.Time) *Bar {
@@ -201,7 +209,7 @@ func (b *Bar) Tick(pointer func() (x, y int)) time.Duration {
 		b.point(pointer, now)
 		wait = b.pointerWait(now)
 	}
-	wait = min(wait, b.label(now))
+	wait = min(wait, b.label(now), b.remind(now))
 	if len(b.changed) > 0 {
 		wait = min(wait, drawEvery)
 	}
@@ -227,7 +235,7 @@ func (b *Bar) draw(now time.Time) {
 	b.drawn = now
 	b.views, b.next = b.store.State()
 	slices.SortStableFunc(b.views, func(p, q topics.View) int { return rank(p) - rank(q) })
-	force := b.force
+	force, news := b.force, ""
 	b.force = false
 	defer func() { b.unseen = "" }()
 
@@ -250,12 +258,15 @@ func (b *Bar) draw(now time.Time) {
 		cells = append(cells, Cell{Running: running, ID: v.ID, Text: v.Text, Icon: v.Icon, Level: v.Level, URL: v.URL, List: v.Items != nil,
 			New: v.New, Stale: v.Stale, Rows: pieces(v)})
 	}
-	if force || !slices.Equal(cells, b.cells) {
+	grew := b.grew()
+	if force || len(grew) > 0 || !slices.Equal(cells, b.cells) {
 		b.cells = slices.Clone(cells)
 		for i := range cells {
 			cells[i].Quiet = cells[i].ID == b.unseen
+			cells[i].Grew = slices.Contains(grew, cells[i].ID)
 			cells[i].Arrived = cells[i].New && !wasNew[cells[i].ID] && !cells[i].Quiet
 		}
+		news = worst(cells, func(c Cell) bool { return c.Arrived || c.Grew })
 		b.arrived(cells, now)
 		b.serial++
 		b.frame = b.serial
@@ -279,6 +290,10 @@ func (b *Bar) draw(now time.Time) {
 		} else {
 			b.win.ShowBar(rect)
 		}
+	}
+	if news != "" {
+		b.again = now.Add(again)
+		b.rippleFor(news, now)
 	}
 	if b.open != "" && b.open != More {
 		b.showList(b.open, b.openAt)

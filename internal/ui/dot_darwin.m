@@ -39,12 +39,12 @@ static void follow(NSWindow *dot) {
 		}];
 }
 
-void dotPrepare(void *dot, void *bar, void *tip) {
-	NSWindow *d = (NSWindow *)dot, *b = (NSWindow *)bar, *t = (NSWindow *)tip;
+void dotPrepare(void *dot, void *bar, void *tip, void *ripple) {
+	NSWindow *d = (NSWindow *)dot, *b = (NSWindow *)bar, *t = (NSWindow *)tip, *r = (NSWindow *)ripple;
 	dispatch_async(dispatch_get_main_queue(), ^{
-		for (NSWindow *w in @[d, b, t]) seeThrough(w.contentView);
+		for (NSWindow *w in @[d, b, t, r]) seeThrough(w.contentView);
 		d.level = t.level = NSFloatingWindowLevel + 1; // the bar unrolls from under it
-		t.ignoresMouseEvents = YES;
+		t.ignoresMouseEvents = r.ignoresMouseEvents = YES;
 		follow(d);
 	});
 }

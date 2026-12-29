@@ -95,6 +95,7 @@ Posting to the same name replaces what was there. `chyron list` shows what is on
   mark everything as seen, or to fold or hide the bar.
 - **The TV** at the end of the bar folds it into a dot, and a click on the dot opens it again. The ring around the dot has a piece for each
   topic: lit ones are new. Point at it to read what they are, and drag it to any corner of any screen. Urgent topics slide out for a moment.
+- **What's new** glows on the bar when it arrives, and sends a ripple out of the dot. It does so again every 30 seconds, until you've seen it.
 - **The gear** at the other end opens the settings, where you can also pick a light or dark theme, change the colors, and see what is muted and for how long.
 - **⌃⌥⇧T** (Ctrl+Alt+Shift+T) hides and shows the bar. Settings → Shortcuts changes it, and has more.
 

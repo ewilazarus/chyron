@@ -24,7 +24,7 @@ func (a *app) fold(on bool) { a.edit(func(s *settings.Settings) { s.Folded = on 
 
 func (a *app) toggleFold() { a.edit(func(s *settings.Settings) { s.Folded = !s.Folded }) }
 
-func (a *app) dotPressed() { a.run(a.bar.PressDot) }
+func (a *app) dotPressed() { a.run(func() { a.bar.PressDot(); a.win.stopRipple() }) }
 
 func (a *app) dotClicked() {
 	a.run(a.bar.ReleaseDot)

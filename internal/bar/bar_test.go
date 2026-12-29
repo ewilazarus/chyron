@@ -22,6 +22,9 @@ type screen struct {
 	rows      []Row
 	open      string
 	marked    []string
+	glows     int
+	ripples   []string
+	rippleAt  Rect
 	opened    bool // the last ShowList was for a list that just opened
 	links     []string
 	runs      []string
@@ -29,13 +32,15 @@ type screen struct {
 	onList    [2]int
 }
 
-func (s *screen) ShowBar(r Rect)       { s.bar, s.dot = r, Rect{} }
-func (s *screen) ShowDot(r, full Rect) { s.bar, s.dot, s.full = Rect{}, r, full }
-func (s *screen) HideBar()             { s.bar, s.dot = Rect{}, Rect{} }
-func (s *screen) DrawTip(t Tip)        { s.tip = &t }
-func (s *screen) PlaceTip(r Rect)      { s.tipAt = r }
-func (s *screen) HideTip()             { s.tip, s.tipAt = nil, Rect{} }
-func (s *screen) DrawBar(f Frame)      { s.frames = append(s.frames, f) }
+func (s *screen) ShowBar(r Rect)              { s.bar, s.dot = r, Rect{} }
+func (s *screen) ShowDot(r, full Rect)        { s.bar, s.dot, s.full = Rect{}, r, full }
+func (s *screen) HideBar()                    { s.bar, s.dot = Rect{}, Rect{} }
+func (s *screen) Glow()                       { s.glows++ }
+func (s *screen) Ripple(level string, r Rect) { s.ripples, s.rippleAt = append(s.ripples, level), r }
+func (s *screen) DrawTip(t Tip)               { s.tip = &t }
+func (s *screen) PlaceTip(r Rect)             { s.tipAt = r }
+func (s *screen) HideTip()                    { s.tip, s.tipAt = nil, Rect{} }
+func (s *screen) DrawBar(f Frame)             { s.frames = append(s.frames, f) }
 func (s *screen) ShowList(r Rect, rows []Row, opened bool) {
 	s.list, s.rows, s.opened = r, rows, opened
 }

@@ -24,11 +24,6 @@
 .item.warn:not(.new) > .icon:empty + .text { color: color-mix(in srgb, var(--c) 60%, var(--seen)); }
 .item.stale { opacity: .45; }
 .item.hot, .item.open { background: rgb(var(--ink) / 8%); }
-/* The only movement there is. Anything that kept running would make the system redraw all the time. */
-@keyframes arrive { from { background-color: color-mix(in srgb, var(--c) 40%, transparent); } }
-.arrived { animation: arrive 1s ease-out; }
-@keyframes light { from { filter: brightness(2.2); } }
-.grew > .rows > .on { animation: light 1s ease-out; }
 /* The icon sits where it is in the dot. */
 #home { margin: 0 3px 0 calc(var(--dot) / 2 - 1.1em * 1.08); }
 .right #all { flex-direction: row-reverse; }
@@ -48,11 +43,10 @@ const bar = document.getElementById('bar'), ruler = document.getElementById('rul
 let frame = null, open = '', asked = 0;
 
 const line = rows => el('span', 'rows', ...[...rows].map(r => el('i', r === '1' ? 'on' : '')));
-const lit = t => t.rows.split('1').length;
 function cell(t) {
   const e = el('div', `item ${level(t.level)}`, ...(t.new && !t.rows ? [el('span', 'dot')] : []), icon(t.running ? 'f252' : t.icon), el('span', 'text', t.text));
   if (t.rows) e.append(line(t.rows));
-  for (const name of ['new', 'stale', 'arrived', 'grew']) e.classList.toggle(name, !!t[name]);
+  for (const name of ['new', 'stale']) e.classList.toggle(name, !!t[name]);
   e.topic = t;
   return e;
 }
@@ -61,6 +55,20 @@ const more = (n, isNew) => {
   e.id = 'more';
   return e;
 };
+// What is new glows, one after the other from the TV on. It only lasts a moment: anything that kept moving would make
+// the system redraw all the time. When the topics are drawn again meanwhile, it goes on where it was.
+const glows = new Map(), glowTime = 1600;
+function shine(items) {
+  if (end.right) items.reverse();
+  items.forEach((e, i) => glows.set(e.topic.id, performance.now() + i * 140));
+  for (const e of bar.children) {
+    const wait = glows.get(e.topic.id) - performance.now();
+    if (!(wait > -glowTime)) { glows.delete(e.topic.id); continue; }
+    e.getAnimations().forEach(a => a.cancel());
+    e.animate({ backgroundColor: ['transparent', 'color-mix(in srgb, var(--c) 40%, transparent)', 'transparent'], offset: [0, .15, 1] }, { duration: glowTime, delay: wait });
+  }
+}
+const glow = () => shine([...bar.children].filter(e => e.topic.new)); // called from Go
 async function layout() {
   const f = frame, cells = f.topics.map(cell), last = more(888, true);
   ruler.replaceChildren(...cells, last);
@@ -70,6 +78,7 @@ async function layout() {
   if (!l || mine !== asked) return; // a newer frame or size is on its way
   ruler.replaceChildren();
   bar.replaceChildren(...(l.shown ?? []).map(i => cells[i]), ...(l.hidden ? [more(l.hidden, l.hidden_new)] : []));
+  shine([...bar.children].filter(e => e.id === 'more' ? l.shown && f.topics.some((t, i) => (t.arrived || t.grew) && !l.shown.includes(i)) : e.topic.arrived || e.topic.grew));
   f.topics.forEach(t => t.arrived = t.grew = false); // a resize is no news
   markOpen(open);
   hot = null;
@@ -77,8 +86,6 @@ async function layout() {
 }
 // Called from Go.
 function render(f) {
-  const before = new Map(frame?.topics.map(t => [t.id, lit(t)]));
-  for (const t of f.topics) t.grew = !t.quiet && lit(t) > (before.get(t.id) ?? Infinity); // a new row in a list that was here
   frame = f;
   layout();
 }

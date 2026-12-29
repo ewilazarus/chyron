@@ -1,0 +1,89 @@
+package bar
+
+import (
+	"testing"
+	"time"
+
+	"github.com/ewilazarus/chyron/internal/topics"
+)
+
+func (w *world) news() (out string) {
+	for _, c := range w.win.frames[len(w.win.frames)-1].Topics {
+		if c.Arrived || c.Grew {
+			out += c.ID + " "
+		}
+	}
+	return out
+}
+
+func TestWhatIsNewGlowsAgainUntilSeen(t *testing.T) {
+	w := start(t)
+	w.put(link)
+	w.pass(time.Second)
+	want(t, "arrives", w.news(), "log ")
+	want(t, "that was enough", w.win.glows, 0)
+	w.pass(28 * time.Second)
+	want(t, "not yet", w.win.glows, 0)
+	w.pass(2 * time.Second)
+	want(t, "again", w.win.glows, 1)
+	w.pass(time.Minute)
+	want(t, "and again", w.win.glows, 3)
+	w.point(100, 1680)
+	w.pass(5 * time.Minute)
+	want(t, "not under the pointer", w.win.glows, 3)
+	w.point(100, 100)
+	w.pass(3 * time.Second)
+	want(t, "after it left", w.win.glows, 4)
+	w.store.Seen("log")
+	w.pass(5 * time.Minute)
+	want(t, "seen", w.win.glows, 4)
+	want(t, "no dot, no ripple", len(w.win.ripples), 0)
+}
+
+func TestOnlyNewRowsAreNews(t *testing.T) {
+	w := start(t)
+	one, two, three := topics.Item{Text: "one"}, topics.Item{Text: "two"}, topics.Item{Text: "three"}
+	post := func(quiet bool, items ...topics.Item) string {
+		w.put(topics.Topic{ID: "l", Text: "L", Items: items, Quiet: quiet})
+		w.pass(time.Second)
+		return w.news()
+	}
+	want(t, "a new list", post(false, one, two), "l ")
+	want(t, "a new row", post(false, one, two, three), "l ")
+	want(t, "one fewer", post(false, one, three), "")
+	want(t, "another instead", post(false, one, two), "l ")
+	want(t, "quiet", post(true, one, two, three), "")
+	w.store.SeenAll()
+	w.pass(time.Second)
+	w.bar.Mark("l", true)
+	w.pass(time.Second)
+	want(t, "marked by the user", w.news(), "")
+}
+
+func TestTheDotRipples(t *testing.T) {
+	w := start(t)
+	w.bar.SetLook(folded)
+	w.put(topics.Topic{ID: "a", Text: "A", Level: "good"})
+	w.pass(300 * time.Millisecond)
+	want(t, "arrives", w.win.ripples, []string{"good"})
+	want(t, "around the dot", w.win.rippleAt, Rect{2925, 1625, 86, 86})
+	w.put(topics.Topic{ID: "b", Text: "B", Level: "good"})
+	w.pass(300 * time.Millisecond)
+	want(t, "still going", w.win.ripples, []string{"good"})
+	w.put(topics.Topic{ID: "c", Text: "C", Level: "warn"})
+	w.pass(300 * time.Millisecond)
+	want(t, "worse", w.win.ripples, []string{"good", "warn"})
+	w.pass(30 * time.Second)
+	want(t, "again, in the worst color", w.win.ripples, []string{"good", "warn", "warn"})
+	w.store.Seen("c")
+	w.pass(30 * time.Second)
+	want(t, "of what is left", w.win.ripples, []string{"good", "warn", "warn", "good"})
+	w.bar.Toggle()
+	w.pass(5 * time.Minute)
+	want(t, "hidden", len(w.win.ripples), 4)
+	w.bar.Toggle()
+	w.store.SeenAll()
+	w.pass(5 * time.Minute)
+	want(t, "seen", len(w.win.ripples), 4)
+	want(t, "no bar, no glow", w.win.glows, 0)
+}

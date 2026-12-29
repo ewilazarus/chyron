@@ -14,12 +14,14 @@ import (
 // windows draws what package bar decides. The pages answer through /ui/... in pages.go.
 type windows struct {
 	bar, list, dot, tip *application.WebviewWindow
+	ripple              *application.WebviewWindow // nil where windows can't be transparent
 	run                 func(id, command string)
 
 	barHand, listHand, dotHand atomic.Bool // the pointer is on something to click
 
 	// what is on the screen; only used on the goroutine of loop
 	barUp, dotUp, tipUp bool
+	rippleEnd           *time.Timer
 }
 
 func call(w *application.WebviewWindow, f string, args ...any) {
@@ -94,6 +96,27 @@ func (w *windows) hideDot() {
 	call(w.dot, "pointer", -1, -1)
 	w.dot.Hide()
 	w.dotUp = false
+	w.stopRipple()
+}
+
+func (w *windows) Glow() { call(w.bar, "glow") }
+
+// Ripple uses a window of its own, below the dot, because nothing can be drawn outside of a window.
+func (w *windows) Ripple(level string, r bar.Rect) {
+	if w.ripple == nil {
+		call(w.dot, "glow", level)
+		return
+	}
+	w.stopRipple()
+	place(w.ripple, r)
+	call(w.ripple, "ripple", level)
+	w.rippleEnd = time.AfterFunc(2*time.Second, func() { w.ripple.Hide() })
+}
+
+func (w *windows) stopRipple() {
+	if w.rippleEnd != nil && w.rippleEnd.Stop() {
+		w.ripple.Hide()
+	}
 }
 
 func (w *windows) DrawBar(f bar.Frame) {

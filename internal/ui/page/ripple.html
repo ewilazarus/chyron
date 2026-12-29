@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><title>Chyron</title><link rel="stylesheet" href="style.css">
+<style>
+#ripple { position: absolute; inset: 0; border-radius: 50%; background: color-mix(in srgb, var(--c) 22%, transparent); box-shadow: inset 0 0 0 1.5px var(--c); opacity: 0; }
+</style>
+<div id="ripple"></div>
+<script type="module" src="/wails/runtime.js"></script>
+<script src="common.js"></script>
+<script>
+const drop = document.getElementById('ripple'), calm = matchMedia('(prefers-reduced-motion: reduce)');
+// Called from Go, with the window just big enough for the end of it.
+async function ripple(level) {
+  drop.className = level;
+  drop.getAnimations().forEach(a => a.cancel());
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); // the window has just come up
+  if (calm.matches) return drop.animate({ opacity: [0, 1, 0], transform: ['scale(.6)', 'scale(.6)'] }, { duration: 1600, easing: 'ease-in-out' });
+  drop.animate({ transform: [`scale(${1 / 2.4})`, 'none'] }, { duration: 1600, easing: 'cubic-bezier(.2,.6,.4,1)' });
+  drop.animate({ opacity: [1, 1, 0], offset: [0, .45, 1] }, 1600);
+}
+start('ripple');
+</script>

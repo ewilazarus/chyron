@@ -38,6 +38,11 @@ function side(s) {
   document.documentElement.style.setProperty('--bar', s.bar + 'px');
   document.documentElement.style.setProperty('--round', s.rolls ? '999px' : '8px');
 }
+// Called from Go, where windows can't be transparent and nothing can come out of the dot.
+function glow(l) {
+  const c = `var(--${l})`;
+  home.animate({ backgroundColor: ['var(--bg)', `color-mix(in srgb, ${c} 40%, var(--bg))`, 'var(--bg)'], offset: [0, .15, 1] }, 1600);
+}
 const small = on => document.body.classList.toggle('small', on);
 addEventListener('pointerdown', event => { if (!event.button) ask('drag'); }); // a Mac doesn't send it
 addEventListener('contextmenu', event => { event.preventDefault(); ask('menu', { from: 'dot', id: '', x: event.clientX, y: event.clientY }); });

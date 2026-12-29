@@ -39,7 +39,7 @@ func (a *app) pages() http.Handler {
 	number := func(s string) int { n, _ := strconv.Atoi(s); return n }
 
 	on("ready", func(get func(string) string) any {
-		map[string]*atomic.Bool{"bar": &a.barReady, "list": &a.listReady, "dot": &a.dotReady, "tip": &a.tipReady}[get("page")].Store(true)
+		map[string]*atomic.Bool{"bar": &a.barReady, "list": &a.listReady, "dot": &a.dotReady, "tip": &a.tipReady, "ripple": &a.rippleReady}[get("page")].Store(true)
 		if a.running.Load() { // the page had to reload and is empty, which happens after sleep
 			a.run(func() { a.show(a.live.Get()) })
 		}

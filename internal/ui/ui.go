@@ -46,18 +46,19 @@ type app struct {
 	win   *windows
 	bar   *bar.Bar // only used on the goroutine of loop
 
-	before    uintptr     // the window that had the keyboard when the app started
-	opening   atomic.Bool // the settings window is on its way
-	do        chan func()
-	wake      chan struct{}
-	barReady  atomic.Bool // the pages can be drawn on
-	listReady atomic.Bool
-	dotReady  atomic.Bool
-	tipReady  atomic.Bool
-	dragging  atomic.Bool
-	running   atomic.Bool
-	updating  atomic.Bool
-	settings  atomic.Pointer[application.WebviewWindow]
+	before      uintptr     // the window that had the keyboard when the app started
+	opening     atomic.Bool // the settings window is on its way
+	do          chan func()
+	wake        chan struct{}
+	barReady    atomic.Bool // the pages can be drawn on
+	listReady   atomic.Bool
+	dotReady    atomic.Bool
+	tipReady    atomic.Bool
+	rippleReady atomic.Bool
+	dragging    atomic.Bool
+	running     atomic.Bool
+	updating    atomic.Bool
+	settings    atomic.Pointer[application.WebviewWindow]
 }
 
 // Run shows the bar until the user quits.
@@ -77,6 +78,11 @@ func Run(c Config) error {
 		return a.wails.Window.NewWithOptions(panel(name, "/"+name+".html"))
 	}
 	a.win = &windows{bar: window("bar"), list: window("list"), dot: window("dot"), tip: window("tip")}
+	if rolls {
+		a.win.ripple = window("ripple")
+	} else {
+		a.rippleReady.Store(true)
+	}
 	a.win.run = func(id, command string) {
 		go func() {
 			err := runShell(id, command)
@@ -125,7 +131,7 @@ func (a *app) run(f func()) {
 }
 
 func (a *app) loop() {
-	for !a.barReady.Load() || !a.listReady.Load() || !a.dotReady.Load() || !a.tipReady.Load() || len(a.wails.Screen.GetAll()) == 0 {
+	for !a.barReady.Load() || !a.listReady.Load() || !a.dotReady.Load() || !a.tipReady.Load() || !a.rippleReady.Load() || len(a.wails.Screen.GetAll()) == 0 {
 		time.Sleep(20 * time.Millisecond)
 		a.win.giveBack(a.before) // on Windows, a new web view takes the keyboard
 	}
@@ -213,6 +219,10 @@ func (a *app) show(s settings.Settings) {
 			call(w, "side", end)
 		}
 		prepare(w, s.OverFullScreen, radius)
+	}
+	if w := a.win.ripple; w != nil {
+		call(w, "look", style(0))
+		prepare(w, s.OverFullScreen, 0)
 	}
 	if w := a.settings.Load(); w != nil {
 		frame(w, s.Theme, a.dark(s.Theme))

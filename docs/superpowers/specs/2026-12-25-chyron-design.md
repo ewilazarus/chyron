@@ -42,6 +42,7 @@ Built with Wails v3 (3.2.0 in the prototype), one HTML/CSS page per window.
 - **Nothing scrolls.** Topics sit side by side from the left, and each keeps its place while it exists. The one under the pointer is
   highlighted.
 - A topic is a Nerd Font icon, if it has one, and its text. The font is built in.
+- Chyron's own icon, a small TV, is at the left end, and a gear that opens the settings at the right end.
 - Urgent topics come first, with red text.
 - **When they don't all fit**, some collapse into "+N" at the right end, which opens as a list. Seen topics collapse before new ones,
   oldest first; urgent ones last. If a new topic is in there, "+N" is marked as new.
@@ -78,11 +79,10 @@ On a topic:
 
 Always:
 
-- **Mark all as seen**, **Hide bar** (with its shortcut), **Muted topics ▸** (click one to unmute), **Settings…** `⌘,`,
-  **Quit**
+- **Mark all as seen**, **Hide bar** (with its shortcut), **Muted topics ▸** (click one to unmute), **Quit**
 
-It is the system's own menu, so it looks native on each (call). Because the bar never has focus, `⌘,` (`Ctrl+,` on Windows)
-works only while a Chyron window does; the menu is the way in.
+It is the system's own menu, so it looks native on each (call). The settings are not in it: the gear on the bar opens them, and so does
+opening Chyron again.
 
 ## Settings window
 

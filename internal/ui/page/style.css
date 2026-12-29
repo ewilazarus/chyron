@@ -13,6 +13,8 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(-
 .new > .icon { color: #c9cddb; }
 .item.warn:not(.new) > .icon { color: var(--c); }
 .item.urgent > .icon { color: inherit; }
+#logo { flex: none; fill: none; stroke: #c9cddb; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+#logo .line { stroke: var(--info); stroke-width: 2; }
 /* The dot says "new", and its colour says how bad it is. It keeps its place when a click makes the topic seen. */
 .dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--c); box-shadow: 0 0 6px color-mix(in srgb, var(--c) 60%, transparent); }
 .item:not(.new) > .dot { visibility: hidden; }

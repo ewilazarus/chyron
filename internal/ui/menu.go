@@ -46,7 +46,6 @@ func (a *app) openMenu(window *application.WebviewWindow, id string, row *bar.Ro
 		}
 	}
 	menu.AddSeparator()
-	item(menu.Menu, "Settings…", a.openSettings).SetAccelerator("CmdOrCtrl+,")
 	item(menu.Menu, "Quit", a.wails.Quit)
 	a.wails.ContextMenu.Add("bar", menu)
 	had := front()

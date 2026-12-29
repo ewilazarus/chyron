@@ -91,7 +91,8 @@ Posting to the same name replaces what was there. `chyron list` shows what is on
 ## Using the bar
 
 - **Click** a topic to open it, or to open its list. What doesn't fit is behind **+N** at the right end.
-- **Right-click** to dismiss or mute a topic, dismiss a single row of a list, hide the bar, or open the settings.
+- **Right-click** to dismiss or mute a topic, dismiss a single row of a list, or hide the bar.
+- **The gear** at the right end opens the settings.
 - **⌃⌥⇧T** (Ctrl+Alt+Shift+T) hides and shows the bar.
 
 Opening Chyron again always brings up its settings.

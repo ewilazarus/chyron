@@ -23,7 +23,7 @@ function look(s) {
 let hot = null, px = -1, py = -1;
 function pointer(x, y) {
   [px, py] = [x, y];
-  const hit = x >= 0 ? document.elementFromPoint(x, y)?.closest('.item') ?? null : null;
+  const hit = x >= 0 ? document.elementFromPoint(x, y)?.closest('.item, #gear') ?? null : null;
   if (hit === hot) return;
   hot?.classList.remove('hot');
   hit?.classList.add('hot');

@@ -80,6 +80,7 @@ func (a *app) pages() http.Handler {
 		return nil
 	})
 
+	on("settings/open", func(get func(string) string) any { go a.openSettings(); return nil })
 	on("settings", func(get func(string) string) any { return a.state(nil) })
 	on("settings/change", func(get func(string) string) any {
 		return a.state(a.live.Edit(func(s *settings.Settings) error {

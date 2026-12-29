@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chyron: one line for everything you're waiting on</title>
+<meta name="description" content="A thin bar on the edge of your screen. Your scripts, servers and AI agents put a line on it with one command. For macOS and Windows.">
+<meta property="og:title" content="Chyron">
+<meta property="og:description" content="One line for everything you're waiting on. A thin bar for your scripts, servers and AI agents.">
+<meta property="og:image" content="https://raw.githubusercontent.com/ewilazarus/chyron/main/.github/banner.png">
+<meta property="og:url" content="https://ewilazarus.github.io/chyron/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg">
+<style>
+/* The bar's own colors are those of the app: internal/ui/page/style.css */
+:root { --bar: #17181f; --text: #e9ebf2; --seen: #8d92a4; --info: #6ea8fe; --good: #5fd08a; --warn: #f5b94c; --urgent: #ff6b78; --edge: rgb(255 255 255 / 10%);
+  --mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace; color-scheme: dark; }
+* { box-sizing: border-box; margin: 0; }
+html { scroll-behavior: smooth; background: #14193a; }
+/* The sun goes down in the project's picture, and here as you scroll. */
+body { background: linear-gradient(#14193a, #2b2757 30%, #5b3670 65%, #8a4552 92%, #94493f); color: #f4f2f8; font: 18px/1.6 -apple-system, "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  padding-bottom: 110px; -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-underline-offset: 3px; }
+button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+:focus-visible { outline: 2px solid var(--info); outline-offset: 3px; }
+.info { --c: var(--info); } .good { --c: var(--good); } .warn { --c: var(--warn); } .urgent { --c: var(--urgent); }
+[hidden] { display: none !important; }
+.wrap { width: min(1080px, 100% - 48px); margin: 0 auto; }
+header { display: flex; align-items: center; gap: 12px; padding: 26px 0; font-weight: 600; }
+header a { text-decoration: none; } header nav { margin-left: auto; display: flex; gap: 26px; font-weight: 500; font-size: 16px; }
+header nav a:hover { text-decoration: underline; }
+.tv { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; } .tv .line { stroke: var(--info); stroke-width: 2; }
+h1 { font-size: clamp(42px, 7.6vw, 92px); line-height: 1; letter-spacing: -.035em; font-weight: 700; max-width: 12em; text-wrap: balance; }
+h2 { font-size: clamp(30px, 4.4vw, 50px); line-height: 1.08; letter-spacing: -.025em; font-weight: 700; max-width: 17em; text-wrap: balance; }
+h3 { font-size: 20px; line-height: 1.3; }
+.lead { font-size: clamp(18px, 2vw, 22px); line-height: 1.5; max-width: 35em; color: #d9d6e6; margin-top: 24px; }
+section { padding: clamp(64px, 10vw, 120px) 0 0; } .hero { padding-top: clamp(36px, 7vw, 84px); }
+.panel { background: var(--bar); border-radius: 14px; box-shadow: inset 0 0 0 1px var(--edge), 0 24px 60px rgb(0 0 0 / 25%); }
+code, pre, .prompt input { font-family: var(--mono); }
+.term { margin-top: 44px; }
+.prompt { display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 20px; }
+.prompt > b { color: var(--good); font-family: var(--mono); }
+.prompt input { flex: 1; min-width: 0; height: 40px; border: 0; outline: 0; background: none; color: var(--text); font-size: 16px; }
+.prompt:focus-within { box-shadow: inset 0 0 0 2px var(--info); border-radius: 14px; }
+.go { flex: none; padding: 9px 20px; border-radius: 9px; background: #f4f2f8; color: #17181f; font-weight: 600; font-size: 16px; } .go:hover { background: #fff; }
+#said { min-height: 1.7em; padding: 0 20px 14px; font: 14px/1.6 var(--mono); color: var(--seen); white-space: pre-wrap; } #said:empty { display: none; }
+.chips { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; font-size: 16px; color: #cfcbe0; }
+.chips button { padding: 6px 14px; border-radius: 99px; background: rgb(255 255 255 / 10%); color: #fff; } .chips button:hover { background: rgb(255 255 255 / 18%); }
+.versus { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 44px; }
+.versus > div { min-width: 0; } .versus h3 { margin-bottom: 14px; } .versus p { margin-top: 14px; color: #dcd6e6; font-size: 17px; }
+.stage { height: 336px; border-radius: 14px; background: rgb(0 0 0 / 22%); padding: 18px; position: relative; overflow: hidden; }
+.note { position: absolute; right: 18px; left: 18px; margin-left: auto; max-width: 330px; padding: 10px 14px; border-radius: 13px; background: #ecebf2; color: #222; font-size: 14px; line-height: 1.4; transition: transform .35s cubic-bezier(.2,.8,.3,1); }
+.note b { display: block; }
+.stage .mini { position: absolute; left: 18px; right: 18px; bottom: 18px; height: 46px; border-radius: 23px; background: var(--bar); box-shadow: inset 0 0 0 1px var(--edge); display: flex; align-items: center; padding: 0 16px; gap: 12px; font-size: 15px; font-weight: 500; }
+.again { margin-top: 22px; padding: 9px 20px; border-radius: 9px; background: rgb(255 255 255 / 12%); font-weight: 600; font-size: 16px; } .again:hover { background: rgb(255 255 255 / 20%); }
+.recipes { margin-top: 44px; display: grid; gap: 20px; }
+.recipe { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 32px; padding: 26px; align-items: start; }
+.recipe p { color: #b9bccb; font-size: 16px; margin-top: 8px; } .recipe .again { margin-top: 16px; padding: 7px 16px; }
+pre { overflow-x: auto; padding: 18px 20px; border-radius: 10px; background: #0e0f15; color: #d6d9e6; font-size: 14px; line-height: 1.65; }
+.facts { margin-top: 40px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; } .facts p { margin-top: 6px; color: #eadfe6; font-size: 17px; }
+.os { display: flex; gap: 6px; margin: 36px 0 12px; } .os button { padding: 7px 16px; border-radius: 9px; font-weight: 600; font-size: 16px; } .os [aria-pressed=true] { background: rgb(0 0 0 / 32%); }
+.copy { display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 20px; } .copy code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; font-size: 15px; color: var(--text); padding: 8px 0; }
+.small { font-size: 16px; margin-top: 16px; color: #f0e2e0; max-width: 44em; }
+footer { padding: 90px 0 30px; display: flex; flex-wrap: wrap; gap: 8px 26px; font-size: 16px; } footer span { margin-right: auto; }
+
+/* The bar */
+#chyron { position: fixed; z-index: 5; left: 14px; right: 14px; bottom: 14px; height: 50px; font-size: 15px; font-weight: 500; line-height: 1.35; user-select: none; -webkit-user-select: none; }
+#bar { position: absolute; inset: 0; display: flex; align-items: center; border-radius: 25px; background: var(--bar); color: var(--seen); box-shadow: inset 0 0 0 1px var(--edge); filter: drop-shadow(0 8px 24px rgb(0 0 0 / 35%)); overflow: hidden; }
+#fold, #open { width: 50px; height: 50px; flex: none; display: grid; place-items: center; color: #c9cddb; }
+#topics { flex: 1; min-width: 0; display: flex; align-items: center; gap: 5px; height: 100%; padding-right: 14px; }
+.topic { position: relative; flex: none; display: flex; align-items: center; gap: 9px; height: 42px; padding: 0 12px; border-radius: 7px; white-space: nowrap; max-width: 80vw; } .topic span { overflow: hidden; text-overflow: ellipsis; }
+.topic:hover, .topic[aria-expanded=true] { background: rgb(255 255 255 / 8%); }
+.topic.new { color: var(--text); } .topic.urgent { color: #ff9aa3; }
+.dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--c); } .topic:not(.new) > .dot, .row:not(.new) > .dot { visibility: hidden; }
+.rows { position: absolute; left: 12px; right: 12px; bottom: 0; height: 2px; display: flex; gap: 2px; } .rows i { flex: 1; background: rgb(255 255 255 / 15%); } .rows .on { background: var(--c); }
+#more { margin-left: auto; }
+#list { position: absolute; bottom: 58px; width: min(400px, 100%); padding: 5px; border-radius: 12px; background: var(--bar); box-shadow: inset 0 0 0 1px var(--edge), 0 18px 50px rgb(0 0 0 / 45%); }
+.row { display: flex; align-items: center; gap: 11px; width: 100%; padding: 9px 12px; border-radius: 8px; text-align: left; color: var(--seen); } .row.new { color: var(--text); } .row:hover { background: rgb(255 255 255 / 8%); }
+#open { position: absolute; left: 0; top: 0; border-radius: 50%; background: var(--bar); } #ring { position: absolute; inset: 0; fill: none; stroke-width: 2.2; stroke-linecap: round; } #ring circle { stroke: rgb(255 255 255 / 20%); } #ring .on { stroke: var(--c); }
+#ripple { position: absolute; left: 0; top: 0; width: 50px; height: 50px; border-radius: 50%; pointer-events: none; opacity: 0; background: color-mix(in srgb, var(--c) 22%, transparent); box-shadow: inset 0 0 0 1px var(--c); }
+#tip { position: absolute; left: 58px; top: 5px; height: 40px; padding: 0 15px; border-radius: 12px; background: var(--bar); color: #ff9aa3; display: flex; align-items: center; gap: 9px; box-shadow: inset 0 0 0 1px var(--edge); white-space: nowrap; }
+/* The other corners. Only what can be seen takes clicks: the box around it is as wide as the page. */
+#chyron { pointer-events: none; } #chyron > :not(#ripple) { pointer-events: auto; }
+#open { touch-action: none; cursor: grab; } #open.dragged { cursor: grabbing; }
+#chyron.top { top: 14px; bottom: auto; } .top #list { bottom: auto; top: 58px; }
+.right #open, .right #ripple { left: auto; right: 0; } .right #tip { left: auto; right: 58px; }
+.right #bar { flex-direction: row-reverse; } .right #topics { justify-content: flex-end; padding: 0 0 0 14px; } .right #more { order: -1; margin: 0 auto 0 0; }
+@media (max-width: 760px) { .versus, .recipe, .facts { grid-template-columns: minmax(0, 1fr); } .recipe { gap: 18px; padding: 20px; } header nav { gap: 18px; } .prompt { flex-wrap: wrap; } .prompt .go { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .note { transition: none; } }
+</style>
+
+<div class="wrap">
+<header><svg class="tv" width="28" height="28" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 .9 8 3.9 11 .9M4.3 4.2h7.4a2.6 2.6 0 0 1 2.6 2.6v4.8a2.6 2.6 0 0 1-2.6 2.6H4.3a2.6 2.6 0 0 1-2.6-2.6V6.8a2.6 2.6 0 0 1 2.6-2.6z"/><path class="line" d="M5 11h6"/></svg>Chyron
+<nav><a href="#install">Install</a><a href="https://github.com/ewilazarus/chyron">GitHub</a></nav></header>
+
+<main>
+<section class="hero">
+  <h1>One line for everything you’re waiting on.</h1>
+  <p class="lead">Chyron is a thin bar on the edge of your screen. Your scripts, servers and AI agents put a line on it with one command. It stays there, and changes when things change.</p>
+  <form class="term panel" id="term"><div class="prompt"><b aria-hidden="true">$</b><input id="cmd" aria-label="A chyron command" autocomplete="off" autocapitalize="off" spellcheck="false" value='chyron set tests --text "Tests passed" --level good'><button class="go">Run</button></div><div id="said" role="status"></div></form>
+  <div class="chips"><span>Run it, and look at the bottom of this page. Or try:</span>
+    <button data-cmd='chyron set agent --text "Agent needs you" --level warn'>An agent is stuck</button>
+    <button data-cmd='chyron set prs --text "PRs for review" --item "#114 Fix token refresh" --item "#117 Add export" --item "#121 Update docs"'>Pull requests</button>
+    <button data-cmd='chyron set backup --text "Backup failed" --level urgent'>Something urgent</button></div>
+</section>
+
+<section id="why">
+  <h2>Notifications tell you what happened. Chyron shows how things are now.</h2>
+  <div class="versus">
+    <div><h3>A deploy, as notifications</h3><div class="stage" id="notes"></div><p>Five pop-ups, and four are out of date when you read them.</p></div>
+    <div><h3>The same deploy, on Chyron</h3><div class="stage"><div class="mini good" id="mini"><svg class="tv" width="19" height="19" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 .9 8 3.9 11 .9M4.3 4.2h7.4a2.6 2.6 0 0 1 2.6 2.6v4.8a2.6 2.6 0 0 1-2.6 2.6H4.3a2.6 2.6 0 0 1-2.6-2.6V6.8a2.6 2.6 0 0 1 2.6-2.6z"/></svg><div class="topic" id="step"><i class="dot"></i><span>Deploying</span></div></div></div><p>One line that keeps up, and lights up once: when it’s done.</p></div>
+  </div>
+  <button class="again" id="deploy">Deploy again</button>
+</section>
+
+<section id="recipes">
+  <h2>If it can run a command, it can post.</h2>
+  <div class="recipes">
+    <div class="recipe panel"><div><h3>Walk away from a long command</h3><p>The result waits for you. Posting to the same name replaces the last one, so they never pile up.</p><button class="again" data-cmd='chyron set tests --text "Tests failed" --level warn'>Fail the tests</button></div>
+<pre><code>make test &amp;&amp;
+  chyron set tests --text "Tests passed" --level good ||
+  chyron set tests --text "Tests failed" --level warn</code></pre></div>
+    <div class="recipe panel"><div><h3>See which agent needs you</h3><p>The repository has a skill that teaches AI agents to use the bar well. This adds it to Claude Code. Then just ask for it.</p><button class="again" data-cmd='chyron set migration --text "Migration: which database?" --level warn'>Get stuck</button></div>
+<pre><code>mkdir -p ~/.claude/skills/chyron
+curl -fsSL -o ~/.claude/skills/chyron/SKILL.md \
+  https://raw.githubusercontent.com/ewilazarus/chyron/main/SKILL.md</code></pre></div>
+    <div class="recipe panel"><div><h3>Keep your reviews in sight</h3><p>One topic, with a row for each pull request. The line under it shows how many are new. Click it to open the list.</p><button class="again" data-cmd='chyron set prs --text "PRs for review" --item "#114 Fix token refresh" --item "#117 Add export" --item "#121 Update docs" --item "#130 Faster startup"'>Open a pull request</button></div>
+<pre><code>chyron set prs --text "PRs for review" \
+  --item "#114 Fix token refresh|https://example.com/114" \
+  --item "#117 Add export|https://example.com/117"</code></pre></div>
+    <div class="recipe panel"><div><h3>Fix it with a click</h3><p>A topic can open a link, or run a command on your computer.</p><button class="again" data-cmd='chyron set nightly --text "Nightly job failed" --level warn'>Break the nightly job</button></div>
+<pre><code>chyron set nightly --text "Nightly job failed" \
+  --level warn --run "my-jobs retry nightly"</code></pre></div>
+  </div>
+</section>
+
+<section id="quiet">
+  <h2>Out of your way, until there’s news.</h2>
+  <p class="lead">Fold the bar into a dot, and drag it to any corner of your screen. Each topic is a piece of its ring. When something new comes in, it sends out a ripple.</p>
+  <button class="again" id="show_dot">Fold it, and send some news</button>
+  <div class="facts">
+    <div><h3>Only real news lights up</h3><p>Seen topics turn grey. A list lights up for a new row, not because one went away.</p></div>
+    <div><h3>You decide what stays</h3><p>Dismiss or mute a topic, or a single row. Dismissed ones come back only when they have something new to say.</p></div>
+    <div><h3>It stays on your computer</h3><p>No account and no cloud. Only your own machine can post, unless you open it to your network.</p></div>
+  </div>
+</section>
+
+<section id="install">
+  <h2>Install it with one line.</h2>
+  <div class="os"><button data-os="mac" aria-pressed="true">Mac</button><button data-os="win" aria-pressed="false">Windows</button></div>
+  <div class="copy panel"><code id="line"></code><button class="go" id="copy">Copy</button></div>
+  <p class="small"><span id="where"></span> The bar hides while it has nothing to show, so give it something: <code>chyron set hello --text "Hello"</code></p>
+</section>
+</main>
+<footer><span>Free and open source, under the MIT license.</span><a href="https://github.com/ewilazarus/chyron#readme">Documentation</a><a href="https://github.com/ewilazarus/chyron/releases/latest">Latest release</a><a href="https://github.com/ewilazarus/chyron">Source code</a></footer>
+</div>
+
+<aside id="chyron" aria-label="A copy of Chyron, running in this page">
+  <div id="ripple"></div>
+  <div id="bar"><button id="fold" aria-label="Fold the bar into a dot"><svg class="tv" width="20" height="20" viewBox="0 0 16 16"><path d="M5 .9 8 3.9 11 .9M4.3 4.2h7.4a2.6 2.6 0 0 1 2.6 2.6v4.8a2.6 2.6 0 0 1-2.6 2.6H4.3a2.6 2.6 0 0 1-2.6-2.6V6.8a2.6 2.6 0 0 1 2.6-2.6z"/><path class="line" d="M5 11h6"/></svg></button><div id="topics"></div></div>
+  <button id="open" aria-label="Open the bar" hidden><svg id="ring" viewBox="0 0 44 44"></svg><svg class="tv" width="22" height="22" viewBox="0 0 16 16"><path d="M5 .9 8 3.9 11 .9M4.3 4.2h7.4a2.6 2.6 0 0 1 2.6 2.6v4.8a2.6 2.6 0 0 1-2.6 2.6H4.3a2.6 2.6 0 0 1-2.6-2.6V6.8a2.6 2.6 0 0 1 2.6-2.6z"/><path class="line" d="M5 11h6"/></svg></button>
+  <div id="tip" hidden><i class="dot urgent"></i><span></span></div>
+  <div id="list" hidden></div>
+</aside>
+
+<script>
+const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)');
+const el = (tag, cls, ...kids) => { const e = document.createElement(tag); e.className = cls; e.append(...kids); return e; };
+
+// A small copy of the app's rules: what is new, what glows, and what doesn't fit.
+let topics = [], folded = false, opened = '', tipTimer = 0;
+const ranks = ['urgent', 'warn', 'info', 'good'], worst = ts => ranks.find(l => ts.some(t => t.new && t.level === l));
+function put(t) {
+  const old = topics.find(o => o.id === t.id), had = new Set(old?.rows?.map(r => r.text));
+  if (t.rows) {
+    for (const r of t.rows) r.new = old?.rows ? had.has(r.text) ? old.rows.find(o => o.text === r.text).new : !t.quiet : !t.quiet;
+    t.news = t.rows.some(r => r.new && !had.has(r.text)); t.new = t.rows.some(r => r.new);
+  } else {
+    t.news = !t.quiet && (!old || old.text !== t.text || old.level !== t.level); t.new = t.news || !!old?.new;
+  }
+  if (old) topics[topics.indexOf(old)] = t; else topics.push(t);
+  draw();
+  if (t.news) announce([t]);
+}
+function announce(ts) {
+  if (!folded) {
+    const shown = ts.map(t => [...$('topics').children].find(e => e.dataset.id === t.id) ?? $('more')).filter(Boolean);
+    [...new Set(shown)].forEach((e, i) => e.animate({ backgroundColor: ['transparent', 'color-mix(in srgb, var(--c) 40%, transparent)', 'transparent'], offset: [0, .15, 1] }, { duration: 1600, delay: i * 140 }));
+    return;
+  }
+  $('ripple').className = worst(ts) ?? 'info';
+  if (calm.matches) $('ripple').animate({ opacity: [0, 1, 0], transform: ['scale(1.4)', 'scale(1.4)'] }, 1600);
+  else { $('ripple').animate({ transform: ['none', 'scale(2.4)'] }, { duration: 1600, easing: 'cubic-bezier(.2,.6,.4,1)' }); $('ripple').animate({ opacity: [1, 1, 0], offset: [0, .45, 1] }, 1600); }
+  const urgent = ts.find(t => t.news && t.level === 'urgent');
+  if (urgent) { $('tip').lastChild.textContent = urgent.text; $('tip').hidden = false; clearTimeout(tipTimer); tipTimer = setTimeout(() => $('tip').hidden = true, 4000); }
+}
+setInterval(() => { const ts = topics.filter(t => t.new); if (ts.length && !opened && !$('chyron').matches(':hover')) announce(ts.map(t => ({ ...t, news: false }))); }, 30000);
+function button(t) {
+  const e = el('button', `topic ${t.level} ${t.new ? 'new' : ''}`, ...(t.rows || !t.new ? [] : [el('i', 'dot')]), el('span', '', t.text));
+  if (t.rows) { e.append(el('i', 'rows', ...t.rows.map(r => el('i', r.new ? 'on' : '')))); e.setAttribute('aria-expanded', opened === t.id); }
+  e.dataset.id = t.id;
+  e.onclick = () => { if (t.rows) opened = opened === t.id ? '' : t.id; else { t.new = false; opened = ''; } draw(); };
+  return e;
+}
+function draw() {
+  const box = $('topics'), all = [...topics].sort((a, b) => (b.level === 'urgent') - (a.level === 'urgent')), hidden = [];
+  const fill = () => {
+    box.replaceChildren(...all.map(button));
+    if (hidden.length) { const m = el('button', 'topic info ' + (hidden.some(t => t.new) ? 'new' : ''), el('span', '', '+' + hidden.length)); m.id = 'more'; m.onclick = () => { opened = opened === '+' ? '' : '+'; draw(); }; box.append(m); }
+  };
+  if (!folded) for (fill(); all.length > 1 && box.scrollWidth > box.clientWidth; fill()) {
+    const i = Math.max(all.findIndex(t => !t.new && t.level !== 'urgent'), 0); // seen ones go first
+    hidden.push(...all.splice(all[i].new && all[i].level === 'urgent' ? all.length - 1 : i, 1));
+  }
+  const t = topics.find(t => t.id === opened), rows = opened === '+' ? hidden : t?.rows;
+  $('list').hidden = folded || !rows?.length;
+  if (!$('list').hidden) {
+    $('list').replaceChildren(...rows.map(r => { const e = el('button', `row ${r.level ?? 'info'} ${r.new ? 'new' : ''}`, el('i', 'dot'), r.text); e.onclick = () => { r.new = false; r.rows?.forEach(x => x.new = false); if (t) t.new = t.rows.some(x => x.new); draw(); }; return e; }));
+    const from = opened === '+' ? $('more') : [...box.children].find(e => e.dataset.id === opened), w = $('chyron').clientWidth;
+    $('list').style.left = Math.max(0, Math.min(from ? from.offsetLeft : 50, w - Math.min(400, w))) + 'px';
+  } else opened = '';
+  $('bar').hidden = folded; $('open').hidden = !folded; if (!folded) $('tip').hidden = true;
+  const n = topics.length, L = 2 * Math.PI * 18.8, gap = n > 1 ? 5 : 0;
+  $('ring').replaceChildren(...topics.map((t, i) => { const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    for (const [k, v] of Object.entries({ cx: 22, cy: 22, r: 18.8, class: t.new ? 'on ' + t.level : '', 'stroke-dasharray': `${L / n - gap} ${L - L / n + gap}`, transform: `rotate(${-90 + 360 * i / n + gap / 2 / L * 360} 22 22)` })) c.setAttribute(k, v); return c; }));
+}
+async function fold(on) {
+  if (on === folded) return;
+  const w = $('bar').clientWidth || $('chyron').clientWidth, rest = w - 50 + 'px', clip = [`inset(0 ${right() ? 0 : rest} 0 ${right() ? rest : 0} round 25px)`, 'inset(0 0 0 0 round 25px)'];
+  opened = ''; if (!on) { folded = false; draw(); }
+  if (!calm.matches) await $('bar').animate({ clipPath: on ? clip.reverse() : clip }, { duration: on ? 440 : 600, easing: 'cubic-bezier(.35,.6,.2,1)' }).finished;
+  folded = on; draw();
+}
+const right = () => $('chyron').classList.contains('right');
+$('fold').onclick = () => fold(true);
+// Dragging the dot sends it to the nearest corner, and the bar opens from there.
+let from = null, moved = false;
+$('open').onpointerdown = e => { if (e.button) return; from = [e.clientX, e.clientY]; moved = false; $('open').setPointerCapture(e.pointerId); };
+$('open').onpointermove = e => {
+  if (!from) return;
+  const x = e.clientX - from[0], y = e.clientY - from[1];
+  if (!moved && Math.hypot(x, y) < 5) return;
+  moved = true; $('tip').hidden = true; $('open').classList.add('dragged'); $('open').style.transform = `translate(${x}px, ${y}px)`;
+};
+const drop = () => {
+  from = null; if (!moved) return;
+  const dot = $('open'), a = dot.getBoundingClientRect();
+  dot.classList.remove('dragged'); dot.style.transform = '';
+  $('chyron').classList.toggle('top', a.y + 25 < innerHeight / 2); $('chyron').classList.toggle('right', a.x + 25 >= innerWidth / 2);
+  const b = dot.getBoundingClientRect();
+  if (!calm.matches) dot.animate({ transform: [`translate(${a.x - b.x}px, ${a.y - b.y}px)`, 'none'] }, { duration: 260, easing: 'cubic-bezier(.2,.9,.3,1)' });
+};
+$('open').onpointerup = $('open').onpointercancel = drop;
+$('open').onclick = () => { if (moved) moved = false; else fold(false); };
+addEventListener('resize', draw);
+addEventListener('click', e => { if (opened && !e.composedPath().includes($('chyron'))) { opened = ''; draw(); } });
+
+// The terminal understands what the real command does: set, rm and list.
+function run(line) {
+  const words = [...line.matchAll(/"((?:\\.|[^"\\])*)"|'([^']*)'|(\S+)/g)].map(m => m[1]?.replace(/\\(.)/g, '$1') ?? m[2] ?? m[3]);
+  const [name, verb, id, ...rest] = words;
+  if (name !== 'chyron') return 'This terminal only knows chyron.';
+  if (verb === 'list') return topics.map(t => (t.new ? '* ' : '  ') + t.id + '  ' + t.text).join('\n') || 'Nothing is on the bar.';
+  if (verb === 'rm') { const n = topics.length; topics = topics.filter(t => t.id !== id); draw(); return topics.length < n ? '' : 'chyron: no such topic'; }
+  if (verb !== 'set' || !id || id.startsWith('--')) return 'Try: chyron set hello --text "Hello"';
+  const t = { id, level: 'info' }, items = [];
+  for (let i = 0; i < rest.length; i++) {
+    if (rest[i] === '--quiet') t.quiet = true;
+    else if (['--text', '--level', '--item', '--icon', '--url', '--run', '--ttl', '--stale-after'].includes(rest[i]) && i + 1 < rest.length) { const v = rest[++i]; if (rest[i - 1] === '--item') items.push({ text: v.split('|')[0] }); else t[rest[i - 1].slice(2)] = v; }
+    else return `chyron: ${rest[i]}: not an option, or its value is missing`;
+  }
+  if (!t.text) return 'chyron: text is required';
+  if (!ranks.includes(t.level)) return `chyron: unknown level "${t.level}": use info, good, warn or urgent`;
+  if (!topics.some(o => o.id === id) && topics.length >= 40) return 'chyron: that’s enough topics for this page';
+  if (items.length) t.rows = items.slice(0, 10);
+  put(t); return '';
+}
+const runs = line => { $('cmd').value = line; $('said').textContent = run(line); };
+$('term').onsubmit = e => { e.preventDefault(); runs($('cmd').value); };
+document.querySelectorAll('.chips [data-cmd]').forEach(b => b.onclick = () => runs(b.dataset.cmd));
+// A recipe can be tried more than once.
+document.querySelectorAll('.recipe [data-cmd]').forEach(b => b.onclick = () => { const id = b.dataset.cmd.split(' ')[2], old = topics.find(t => t.id === id); if (old) { if (old.rows) old.rows = old.rows.slice(0, 3); else old.text = ''; } run(b.dataset.cmd); });
+
+$('show_dot').onclick = async () => { await fold(true); topics = topics.filter(t => t.id !== 'backup'); setTimeout(() => put({ id: 'backup', text: 'Backup failed', level: 'urgent' }), 700); };
+
+// The same deploy, twice.
+let deploying = 0;
+async function deploy() {
+  const mine = ++deploying, steps = ['Deploying: 1 of 5', 'Deploying: 2 of 5', 'Deploying: 3 of 5', 'Deploying: 4 of 5', 'Deployed'], box = $('notes'), step = $('step');
+  box.replaceChildren(); step.className = 'topic';
+  for (const [i, text] of steps.entries()) {
+    const n = el('div', 'note', el('b', '', 'deploy.sh'), text); n.style.transform = 'translateY(-80px)'; box.append(n); n.offsetTop;
+    [...box.children].forEach((e, j) => e.style.transform = `translateY(${(i - j) * 60}px)`);
+    step.lastChild.textContent = text;
+    if (i === 4) { step.classList.add('new'); step.animate({ backgroundColor: ['transparent', 'color-mix(in srgb, var(--c) 40%, transparent)', 'transparent'], offset: [0, .15, 1] }, 1600); return; }
+    await new Promise(r => setTimeout(r, 1300)); if (mine !== deploying) return;
+  }
+}
+$('deploy').onclick = deploy;
+new IntersectionObserver((seen, me) => { if (seen.some(s => s.isIntersecting)) { me.disconnect(); deploy(); } }, { threshold: .4 }).observe($('notes'));
+
+const lines = { mac: ['curl -fsSL https://raw.githubusercontent.com/ewilazarus/chyron/main/install.sh | sh', 'For Macs with Apple silicon.'], win: ['irm https://raw.githubusercontent.com/ewilazarus/chyron/main/install.ps1 | iex', 'Run it in PowerShell.'] };
+function os(name) { [$('line').textContent, $('where').textContent] = lines[name]; document.querySelectorAll('[data-os]').forEach(b => b.setAttribute('aria-pressed', b.dataset.os === name)); }
+document.querySelectorAll('[data-os]').forEach(b => b.onclick = () => os(b.dataset.os)); os(/Windows/.test(navigator.userAgent) ? 'win' : 'mac');
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText($('line').textContent); $('copy').textContent = 'Copied'; } catch { getSelection().selectAllChildren($('line')); $('copy').textContent = 'Selected'; } setTimeout(() => $('copy').textContent = 'Copy', 1600); };
+
+put({ id: 'deployed', text: 'Deployed', level: 'good', quiet: true });
+setTimeout(() => put({ id: 'hello', text: 'Click me, I’m new', level: 'info' }), 900);
+</script>
+</html>

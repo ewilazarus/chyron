@@ -9,10 +9,7 @@ import (
 
 // After "Dismiss all seen", the TV is an "Undo" for a while, with a circle around it that runs out. That is where the dot
 // has its ring, so it is the same when the bar is folded.
-const (
-	sweptFor  = 4 * time.Second
-	sweptOnly = 500 * time.Millisecond // a click this early was meant to fold the bar, or to open it
-)
+const sweptFor = 4 * time.Second
 
 type swept struct {
 	all  []topics.View // to bring back
@@ -48,9 +45,6 @@ func (b *Bar) UndoSeen() bool {
 	s := b.swept
 	if s == nil {
 		return false
-	}
-	if sweptFor-s.left < sweptOnly && b.now().Sub(s.last) < sweptOnly {
-		return true
 	}
 	for _, v := range s.all {
 		b.store.Undismiss(v)

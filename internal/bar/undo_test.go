@@ -144,9 +144,8 @@ func TestDismissAllSeen(t *testing.T) {
 	want(t, "what is new", w.win.texts(), "2 PRs, End")
 	want(t, "also in a topic", w.cell("prs").Rows, "i")
 	want(t, "the page is told", []any{w.win.frames[len(w.win.frames)-1].Swept, w.win.undo}, []any{true, sweptFor})
-	want(t, "a click that was meant to fold", w.bar.UndoSeen(), true)
+	w.x, w.y = 10, 1680 // still on the TV, after its menu
 	w.pass(time.Second)
-	want(t, "does nothing", w.win.texts(), "2 PRs, End")
 	want(t, "a click", w.bar.UndoSeen(), true)
 	w.pass(50 * time.Millisecond)
 	want(t, "all back", w.win.texts(), "Log, 2 PRs, End")

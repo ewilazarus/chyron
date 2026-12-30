@@ -292,7 +292,7 @@ let swept = null;
 async function sweep() {
   const gone = every.flatMap(t => t.all ? t.all : [t]).filter(r => !r.gone && !r.new && !ghosts.has(r)); if (!gone.length) return;
   gone.forEach(r => r.gone = true); opened = '';
-  const mine = swept = { gone, at: Date.now() }, L = 2 * Math.PI * 18.8;
+  const mine = swept = { gone }, L = 2 * Math.PI * 18.8;
   for (const id of ['fold', 'open']) {
     const b = $(id); b.querySelector('.turn')?.remove(); const a = el('span', 'turn'); b.append(a); a.offsetWidth; b.classList.add('undoing');
     a.innerHTML = arrow + `<svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18.8"/><circle cx="22" cy="22" r="18.8" stroke-dasharray="${L}"/></svg>`;
@@ -309,7 +309,7 @@ async function sweep() {
 function endSweep() { swept = null; $('fold').classList.remove('undoing'); $('open').classList.remove('undoing'); }
 function undoSwept() { // true if the click was for this
   if (!swept) return false;
-  if (Date.now() - swept.at >= 500) { swept.gone.forEach(r => r.gone = false); endSweep(); draw(); }
+  swept.gone.forEach(r => r.gone = false); endSweep(); draw();
   return true;
 }
 function announce(ts) {

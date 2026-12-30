@@ -55,7 +55,9 @@ type Cell struct {
 	Grew    bool   `json:"grew"`
 	Quiet   bool   `json:"-"` // true once, when the user made it new
 	Running bool   `json:"running"`
-	Rows    string `json:"rows"` // the line under a list: a piece for each row, "1" if it is new, or else "0"
+	Rows    string `json:"rows"`    // the line under a list: a piece for each row, "1" if it is new, or else "0"
+	Buttons string `json:"buttons"` // the names of its actions, one on each line
+	does    string // the actions, which stay here
 }
 
 type Frame struct {
@@ -65,17 +67,19 @@ type Frame struct {
 
 // Row is a line of an open list: an item of a topic, or a whole topic in the list behind "+N".
 type Row struct {
-	ID    string `json:"id"`
-	Text  string `json:"text"`
-	URL   string `json:"url"`
-	Icon  string `json:"icon"`
-	Note  string `json:"note"`
-	Level string `json:"level"`
-	New   bool   `json:"new"`
-	Topic bool   `json:"topic"`
-	List  bool   `json:"list"`
-	Index int    `json:"index"`
-	run   string // stays here: the page says which row was clicked, never what to run
+	ID      string `json:"id"`
+	Text    string `json:"text"`
+	URL     string `json:"url"`
+	Icon    string `json:"icon"`
+	Note    string `json:"note"`
+	Level   string `json:"level"`
+	New     bool   `json:"new"`
+	Topic   bool   `json:"topic"`
+	List    bool   `json:"list"`
+	Index   int    `json:"index"`
+	Buttons string `json:"buttons"` // the names of its actions, one on each line
+	does    string // the actions, which stay here too
+	run     string // stays here: the page says which row was clicked, never what to run
 }
 
 // Layout answers the page's measurements: which topics to show, by index, and how many are behind "+N".
@@ -272,6 +276,8 @@ func (b *Bar) draw(now time.Time) {
 		_, running := b.running[v.ID]
 		cells = append(cells, Cell{Running: running, ID: v.ID, Text: v.Text, Icon: v.Icon, Level: v.Level, URL: v.URL, List: v.Items != nil,
 			New: v.New, Stale: v.Stale, Rows: pieces(v)})
+		c := &cells[len(cells)-1]
+		c.Buttons, c.does = buttons(v.Actions, v.URL, v.Run)
 	}
 	grew := b.grew()
 	if force || len(grew) > 0 || !slices.Equal(cells, b.cells) {
@@ -443,7 +449,7 @@ func (b *Bar) Click(id, url string, x int) {
 		b.run(id, v.Text, v.Run)
 	}
 	b.store.Seen(id)
-	if v.Level == "urgent" {
+	if v.Level == "urgent" && len(v.Actions) < 2 { // or the others would be gone too
 		b.store.Dismiss(id)
 	}
 }
@@ -578,14 +584,14 @@ func (b *Bar) rowsOf(id string) []Row {
 		for _, id := range behind {
 			if v, ok := find(views, id); ok {
 				rows = append(rows, Row{ID: id, Text: v.Text, URL: v.URL, Icon: v.Icon, Level: v.Level, New: v.New,
-					Topic: true, List: v.Items != nil})
+					Topic: true, List: v.Items != nil}.with(v.Topic.Actions, v.URL, v.Run))
 			}
 		}
 		return rows
 	}
 	v, _ := find(views, id)
 	for i, it := range v.Items {
-		rows = append(rows, Row{Index: i, run: it.Run, ID: id, Text: it.Text, URL: it.URL, Icon: it.Icon, Note: it.Note, New: slices.Contains(v.NewItems, i)})
+		rows = append(rows, Row{Index: i, run: it.Run, ID: id, Text: it.Text, URL: it.URL, Icon: it.Icon, Note: it.Note, New: slices.Contains(v.NewItems, i)}.with(it.Actions, it.URL, it.Run))
 	}
 	return rows
 }

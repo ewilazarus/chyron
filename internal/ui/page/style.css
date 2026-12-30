@@ -32,6 +32,22 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(-
 .rows { position: absolute; left: .8em; right: .8em; bottom: 0; display: flex; gap: 2px; height: 2px; }
 .rows > i { flex: 1; border-radius: 1px; background: rgb(var(--ink) / 15%); transition: background .3s; }
 .rows > .on { background: var(--c); }
+/* The buttons of what the pointer is on. */
+.acts { display: flex; gap: 5px; }
+.act { display: flex; align-items: center; height: calc(var(--row) - 10px); padding: 0 .85em; border-radius: max(3px, var(--radius) - 5px); background: rgb(var(--ink) / 9%);
+  color: var(--text); font-size: .94em; white-space: nowrap; cursor: pointer; }
+.act.on { background: var(--brand); color: var(--bg); }
+#bar .acts, #ruler .acts, .tail .acts { position: absolute; right: 4px; top: 4px; bottom: 4px; align-items: center; visibility: hidden; opacity: 0; }
+#bar .act, #ruler .act, .tail .act { height: 100%; max-height: calc(var(--row) - 10px); border-radius: 4px; }
+#bar > .item, .tail > .item { transition: width .18s ease-out, padding .18s ease-out; }
+#bar > .grown, .tail > .grown { max-width: none; padding-right: calc(var(--acts) + 4px + .8em); }
+#bar > .still, .tail > .still { transition: none; }
+.grown > .acts { visibility: visible !important; opacity: 1 !important; transition: opacity .12s .08s, visibility 0s .14s; } /* no click before they can be seen */
+/* First the buttons fade, and then the topic closes. */
+#bar > .closing, .tail > .closing { transition: width .28s cubic-bezier(.45,0,.15,1) calc(var(--wait) + .08s), padding .28s cubic-bezier(.45,0,.15,1) calc(var(--wait) + .08s); }
+.closing > .acts { visibility: hidden; pointer-events: none; transition: opacity .14s var(--wait), visibility 0s calc(var(--wait) + .14s); }
+/* When the bar is full, the others get shorter. */
+#bar:has(> .grown) > .item:not(.grown, #more), .tail:has(> .grown) > .item:not(.grown) { flex-shrink: 1; min-width: 0; }
 /* The strip beside the dot. It lies below the dot, and its topics are where they are on the bar: see #home in bar.html. */
 .tail { display: flex; align-items: center; gap: 5px; width: max-content; height: var(--dot); padding: 0 8px 0 calc(var(--dot) / 2 + var(--home) / 2 + 8px + var(--gap)); background: var(--bg);
   border-radius: calc(var(--dot) / 2); box-shadow: inset 0 0 0 1px rgb(var(--ink) / 9%); }
@@ -46,3 +62,6 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(-
 .right .tail > .item + .item::after { left: auto; right: -3px; }
 /* Without transparent windows the dot is a square, and the strip is beside it. */
 :root:not(.see-through) .tail { padding: 0 5px; border-radius: var(--radius); }
+/* On the right the topics grow to the left, so the buttons come there: the text stays where the pointer is. */
+.right #bar .acts, .right .tail .acts { right: auto; left: 4px; }
+.right #bar > .grown, .right .tail > .grown { padding-right: .8em; padding-left: calc(var(--acts) + 4px + .8em); }

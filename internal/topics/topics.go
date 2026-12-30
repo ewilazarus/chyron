@@ -15,6 +15,7 @@ import (
 const (
 	maxTopics  = 200
 	maxItems   = 200
+	maxActions = 8
 	maxID      = 200
 	maxSeconds = 10 * 365 * 24 * 60 * 60
 	defaultTTL = 24 * time.Hour
@@ -26,26 +27,36 @@ const (
 // ranks orders levels by how bad they are.
 var ranks = map[string]int{"": 0, "info": 0, "good": 0, "warn": 1, "urgent": 2}
 
+// Action is one of several things to do with a topic or a row, each with a button of its own.
+type Action struct {
+	Name string `json:"name"`
+	URL  string `json:"url,omitempty"`
+	Run  string `json:"run,omitempty"`
+}
+
 type Item struct {
 	Text string `json:"text"`
 	URL  string `json:"url,omitempty"`
 	Run  string `json:"run,omitempty"` // a shell command, instead of a link
 	Icon string `json:"icon,omitempty"`
 	Note string `json:"note,omitempty"`
+
+	Actions []Action `json:"actions,omitempty"` // a click does the first one, unless there is a link or command too
 }
 
 // Topic is what a source sends. Items nil means a plain topic; an empty list removes the topic.
 type Topic struct {
-	ID         string `json:"id"`
-	Text       string `json:"text"`
-	Icon       string `json:"icon,omitempty"`
-	Level      string `json:"level,omitempty"`
-	URL        string `json:"url,omitempty"`
-	Run        string `json:"run,omitempty"` // a shell command, instead of a link
-	Items      []Item `json:"items,omitempty"`
-	TTL        int    `json:"ttl,omitempty"`
-	StaleAfter int    `json:"stale_after,omitempty"`
-	Quiet      bool   `json:"quiet,omitempty"`
+	ID         string   `json:"id"`
+	Text       string   `json:"text"`
+	Icon       string   `json:"icon,omitempty"`
+	Level      string   `json:"level,omitempty"`
+	URL        string   `json:"url,omitempty"`
+	Run        string   `json:"run,omitempty"` // a shell command, instead of a link
+	Items      []Item   `json:"items,omitempty"`
+	Actions    []Action `json:"actions,omitempty"` // not for a list: its rows have their own
+	TTL        int      `json:"ttl,omitempty"`
+	StaleAfter int      `json:"stale_after,omitempty"`
+	Quiet      bool     `json:"quiet,omitempty"`
 }
 
 // View is a topic as the bar shows it.
@@ -543,6 +554,13 @@ func clean(t Topic) (Topic, error) {
 	case t.URL != "" && t.Run != "":
 		return t, errors.New("use url or run, not both")
 	}
+	if t.Items != nil && t.Actions != nil {
+		return t, errors.New("the actions of a list belong to its items")
+	}
+	var err error
+	if t.Actions, err = cleanActions(t.Actions, &t.URL, &t.Run); err != nil {
+		return t, err
+	}
 	if err := CheckLink(t.URL); err != nil {
 		return t, err
 	}
@@ -556,11 +574,39 @@ func clean(t Topic) (Topic, error) {
 		if it.URL != "" && it.Run != "" {
 			return t, fmt.Errorf("item %d: use url or run, not both", i+1)
 		}
+		if it.Actions, err = cleanActions(it.Actions, &it.URL, &it.Run); err != nil {
+			return t, fmt.Errorf("item %d: %w", i+1, err)
+		}
 		if err := CheckLink(it.URL); err != nil {
 			return t, fmt.Errorf("item %d: %w", i+1, err)
 		}
 	}
 	return t, nil
+}
+
+// cleanActions also makes the first action what a click does, if nothing else is.
+func cleanActions(actions []Action, link, run *string) ([]Action, error) {
+	actions = slices.Clone(actions)
+	if len(actions) > maxActions {
+		return nil, fmt.Errorf("more than %d actions", maxActions)
+	}
+	for i := range actions {
+		a := &actions[i]
+		a.Name = strings.Join(strings.Fields(a.Name), " ")
+		if a.Name == "" {
+			return nil, fmt.Errorf("action %d: name is required", i+1)
+		}
+		if (a.URL == "") == (a.Run == "") {
+			return nil, fmt.Errorf("action %q: use either url or run", a.Name)
+		}
+		if err := CheckLink(a.URL); err != nil {
+			return nil, fmt.Errorf("action %q: %w", a.Name, err)
+		}
+	}
+	if len(actions) > 0 && *link == "" && *run == "" {
+		*link, *run = actions[0].URL, actions[0].Run
+	}
+	return actions, nil
 }
 
 // CheckLink refuses links that could run something or open a local file. No link is fine.
@@ -584,5 +630,8 @@ func CheckLink(link string) error {
 
 // HasCommand says whether the topic or one of its rows can run something.
 func (t Topic) HasCommand() bool {
-	return t.Run != "" || slices.ContainsFunc(t.Items, func(i Item) bool { return i.Run != "" })
+	runs := func(actions []Action) bool {
+		return slices.ContainsFunc(actions, func(a Action) bool { return a.Run != "" })
+	}
+	return t.Run != "" || runs(t.Actions) || slices.ContainsFunc(t.Items, func(i Item) bool { return i.Run != "" || runs(i.Actions) })
 }

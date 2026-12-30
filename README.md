@@ -53,7 +53,8 @@ things change. What's new is bright, what you've seen turns grey, and a click ta
 
 - **Lines** with an icon, a link and a level, from *good* to *urgent*, each with its own color
 - **Lists:** "PRs for review" opens into the pull requests, each with its own link
-- **Buttons:** a click can run a command, so "Nightly job failed" can also be the way to retry it
+- **Commands:** a click can run one, so "Nightly job failed" can also be the way to retry it
+- **Buttons:** point at a topic or a row and it shows what you can do with it, such as opening the agent *or* the pull request
 - **Progress** that updates quietly, and dims by itself if the script behind it dies
 
 **👀 Notice what matters**
@@ -149,6 +150,19 @@ chyron set nightly --text "Nightly job failed" --level warn --run "my-jobs retry
 
 A click runs the command. The icon is an hourglass meanwhile, and if it fails, the reason goes on the bar.
 
+#### Give it more than one button
+
+An agent has reviewed a pull request. Do you want to talk to the agent, or see the pull request?
+
+```sh
+chyron set review-114 --text "Review of #114 done" --level good \
+  --action "Agent|run:my-agent open 114" \
+  --action "PR|https://github.com/me/app/pull/114"
+```
+
+Point at the topic and it grows to show the buttons. Clicking the topic itself does the first one. Rows of a list can have them too: an
+`--action` belongs to the `--item` before it.
+
 #### Show progress without the noise
 
 ```sh
@@ -175,6 +189,7 @@ curl -X PUT http://my-mac:7788/topics/backup \
 | | |
 |---|---|
 | **Click a topic** | Opens its link, runs its command, or opens its list |
+| **Point at a topic or a row** | Shows its buttons, if it has any. They're in the right-click menu too |
 | **The line under a list** | Has a piece for each row. Lit ones are new |
 | **Right-click a topic or a row** | Mark it as unseen, dismiss it or mute it |
 | **The TV** | Folds the bar into a dot. Click the dot to open it again |
@@ -202,6 +217,9 @@ chyron set ID --text TEXT   put a topic on the bar, or replace it
     --run COMMAND           a shell command, run by a click instead of a link
     --item "TEXT|LINK"      a row of the topic's list; repeat it for more
     --item "TEXT|run:CMD"   a row that runs a command
+    --action "NAME|LINK"    a button; repeat it for more. After an --item, it
+                            belongs to that row
+    --action "NAME|run:CMD" a button that runs a command
     --ttl SECONDS           when it disappears (default: a day; urgent stays)
     --stale-after SECONDS   when it is dimmed as out of date
     --quiet                 this change is not news
@@ -235,7 +253,8 @@ curl -X DELETE http://127.0.0.1:7788/topics/prs
 | `level` | `info` (default), `good`, `warn` or `urgent` |
 | `url` | opened by a click, when there is no list |
 | `run` | a shell command, run by a click instead of opening a link |
-| `items` | `[{"text", "url" or "run", "icon", "note"}]`; an empty list removes the topic |
+| `items` | `[{"text", "url" or "run", "icon", "note", "actions"}]`; an empty list removes the topic |
+| `actions` | buttons: `[{"name", "url" or "run"}]`, at most 8. In a list, they belong to the rows. Without a `url` or `run`, a click does the first one |
 | `quiet` | `true` if this change is not news, such as progress |
 | `ttl` | seconds until it disappears; a day by default, never for `urgent` |
 | `stale_after` | seconds until it is dimmed as out of date |
@@ -252,7 +271,7 @@ chyron set jobs --text "2 failed jobs" --item "Retry import|run:my-jobs retry im
 ```
 
 A click runs it in your login shell (`cmd` on Windows), in your home folder, with the topic's id in `CHYRON_TOPIC`. The icon
-is an hourglass while it runs. If it fails, the last line it printed goes on the bar.
+is an hourglass while it runs. If it fails, the last line it printed goes on the bar. Buttons (`--action "Retry|run:my-jobs retry"`) work the same way.
 
 **Commands are accepted only from this computer**, whatever the settings say. Other machines can't post them, with or without the token,
 and don't see them in the list of topics.
@@ -282,6 +301,8 @@ A topic turns grey once you click it. A list stays new until every new row in it
 
 A topic is new when it first arrives, and when its text, level or link changes. A list is new when a row is added or its level gets worse, so a
 count that goes down is not news.
+
+Clicking an urgent topic also takes it off the bar, unless it has two or more buttons: then it stays, so you can use the others.
 
 A dismissed topic stays away until it has something new to say, or nothing was posted to it for a month.
 Dismissing a list dismisses all its rows too: when a row is added, the list comes back with only what wasn't dismissed. If only its level

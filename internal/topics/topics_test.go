@@ -518,3 +518,37 @@ func TestUnseen(t *testing.T) {
 	want(t, "not what was muted", view(t, s, "l").NewItems, []int{0, 2})
 	s.Unseen("nothing")
 }
+
+func TestActions(t *testing.T) {
+	s := New(time.Now)
+	agent, pr := Action{Name: " Open\nagent ", Run: "agent"}, Action{Name: "PR", URL: "https://x.test/1"}
+	if err := s.Put(Topic{ID: "a", Text: "A", Actions: []Action{agent, pr}}); err != nil {
+		t.Fatal(err)
+	}
+	if v := s.Views()[0]; v.Run != "agent" || v.URL != "" || v.Actions[0].Name != "Open agent" {
+		t.Errorf("a click does the first one: %+v", v)
+	}
+	s.Put(Topic{ID: "a", Text: "A", URL: "https://x.test/2", Actions: []Action{agent, pr}})
+	if v := s.Views()[0]; v.Run != "" || v.URL != "https://x.test/2" {
+		t.Errorf("unless there is a link: %+v", v)
+	}
+	s.Seen("a")
+	s.Put(Topic{ID: "a", Text: "A", URL: "https://x.test/2", Actions: []Action{pr}})
+	if v := s.Views()[0]; v.New || len(v.Actions) != 1 {
+		t.Errorf("other buttons are no news: %+v", v)
+	}
+	for what, bad := range map[string]Topic{
+		"no name":        {Actions: []Action{{URL: "https://x.test"}}},
+		"nothing to do":  {Actions: []Action{{Name: "a"}}},
+		"both":           {Actions: []Action{{Name: "a", URL: "https://x.test", Run: "b"}}},
+		"file":           {Actions: []Action{{Name: "a", URL: "file:///etc/hosts"}}},
+		"too many":       {Actions: make([]Action, maxActions+1)},
+		"list":           {Items: []Item{{Text: "a"}}, Actions: []Action{pr}},
+		"file, in a row": {Items: []Item{{Text: "a", Actions: []Action{{Name: "a", URL: "file:///etc/hosts"}}}}},
+	} {
+		bad.ID, bad.Text = "bad", "Bad"
+		if s.Put(bad) == nil {
+			t.Errorf("%s: accepted", what)
+		}
+	}
+}

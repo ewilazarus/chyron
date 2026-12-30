@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"slices"
 	"strings"
 
 	"github.com/ewilazarus/chyron/internal/topics"
@@ -27,10 +28,18 @@ func Handler(s *topics.Store, token func() string, show func()) http.Handler {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		views := s.Views()
 		if !local(r) { // commands can hold passwords, and this is not encrypted
+			without := func(actions []topics.Action) []topics.Action {
+				actions = slices.Clone(actions) // the store has the same ones
+				for i := range actions {
+					actions[i].Run = ""
+				}
+				return actions
+			}
 			for i := range views {
-				views[i].Run = ""
+				views[i].Run, views[i].Actions = "", without(views[i].Actions)
 				for j := range views[i].Items {
-					views[i].Items[j].Run = ""
+					it := &views[i].Items[j]
+					it.Run, it.Actions = "", without(it.Actions)
 				}
 			}
 		}

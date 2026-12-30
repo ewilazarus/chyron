@@ -18,6 +18,7 @@ const through = () => document.documentElement.classList.contains('see-through')
 // Called from Go. The answer is the size, and then the window shows.
 function render(t) {
   settle();
+  tip.style.maxWidth = '';
   const old = [...tip.children], was = isStrip() && up ? tip.offsetWidth : 0, at = new Map(old.map(e => [e.topic.id, e.offsetLeft - (right ? tip.offsetWidth : 0)]));
   if (t.topics.length) strip(tip, t.topics, t.space - (through() ? 0 : dot + 8));
   else {
@@ -27,9 +28,12 @@ function render(t) {
   }
   markOpen(open);
   const r = tip.getBoundingClientRect();
-  ask('tip', { serial: t.serial, w: Math.ceil(r.width), h: Math.ceil(r.height), over: isStrip() && through() ? 1 : '', hidden: tip.tucked.join('\n') });
+  [serial, base, high] = [t.serial, Math.ceil(r.width), Math.ceil(r.height)];
+  tip.style.maxWidth = t.topics.length ? t.space - (through() ? 0 : dot + 8) + 'px' : '';
+  regrow(t.topics.length ? [...tip.children] : []);
+  sized();
   if (was && isStrip() && through()) change(old, was, at);
-  hot = null;
+  hot = button = null;
   pointer(px, py);
 }
 const ease = { duration: 300, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'backwards' };
@@ -54,7 +58,20 @@ function change(old, was, at) {
     if (from) moving.push(e.animate({ transform: [`translateX(${from}px)`, 'none'] }, ease));
   }
 }
-function point(x, y) { pointer(x < 0 ? x : x + tip.getBoundingClientRect().left, y); }
+let serial = 0, base = 0, high = 0, wide = 0;
+// Go gets the width it will have, also while it is still growing.
+// When it gets smaller, that is after the topics have closed: Go cuts off the rest.
+let report = 0;
+function sized(after) {
+  clearTimeout(report);
+  if (after) return void (report = setTimeout(sized, after));
+  wide = Math.min(base + Math.ceil(extra()), parseFloat(tip.style.maxWidth) || Infinity);
+  ask('tip', { serial, w: wide, h: high, over: isStrip() && through() ? 1 : '', hidden: tip.tucked.join('\n') });
+}
+function point(x, y) {
+  const r = tip.getBoundingClientRect();
+  pointer(x < 0 ? x : x + (right ? r.right - wide : r.left), y);
+}
 function markOpen(id) {
   open = id;
   for (const e of tip.children) e.classList.toggle('open', !!id && e.topic.id === id);
@@ -66,8 +83,9 @@ function markRows(id, rows, isNew) {
 }
 const topicAt = event => event.target.closest?.('.tail > .item');
 addEventListener('click', async event => {
-  const e = topicAt(event);
+  const e = topicAt(event), button = event.target.closest?.('.act');
   if (!e) return;
+  if (button) return act(button, { id: e.topic.id, text: e.topic.text, buttons: e.topic.buttons });
   const isNew = await ask('click', { page: 'tip', id: e.topic.id, url: e.topic.url ?? '', x: Math.round(e.getBoundingClientRect().left - tip.getBoundingClientRect().left) });
   if (e.topic.id !== '+') e.classList.toggle('new', e.topic.new &&= isNew);
 });

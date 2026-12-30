@@ -13,11 +13,57 @@ function icon(value) {
 const level = l => ['good', 'warn', 'urgent'].includes(l) ? l : 'info';
 const ask = async (path, args = {}) => (await fetch(`/ui/${path}?` + new URLSearchParams(args))).json();
 
+// The buttons of a topic or a row are at its right end, and show while the pointer is on it.
+const acts = t => el('span', 'acts', ...t.buttons.split('\n').map((name, n) => Object.assign(el('span', 'act', name), { n })));
+const act = (e, row) => ask('act', { page: me, row: JSON.stringify(row), n: e.n });
+// On the bar and the strip, a topic grows to make room for them, and the others move aside. While the pointer is there,
+// none between it and the TV gets smaller again, because that would move what is below the pointer.
+let grown = [], next = null, timer = 0, waiting = false;
+const extra = () => grown.reduce((sum, e) => sum + e.acts + 4, 0);
+function reserve(cells) { // once they can be measured
+  for (const e of cells) {
+    if (!e.topic.buttons) continue;
+    e.acts = e.querySelector('.acts').offsetWidth;
+    e.wide = e.getBoundingClientRect().width;
+    e.style.setProperty('--acts', e.acts + 'px');
+    e.style.width = e.wide + 'px';
+  }
+}
+const closing = 360, apart = 60; // how long a topic takes to get smaller, as in style.css, and how long the next one waits
+function size(e, big, wait = 0) {
+  e.classList.toggle('grown', big);
+  e.classList.toggle('closing', !big);
+  e.style.setProperty('--wait', wait + 'ms');
+  e.style.width = e.wide + (big ? e.acts + 4 : 0) + 'px';
+}
+function grow(e) { // or none
+  const cells = [...e?.parentNode?.children ?? []], stay = grown.filter(g => cells.indexOf(g) >= 0 && cells.indexOf(g) < cells.indexOf(e));
+  const go = grown.filter(g => g !== e && !stay.includes(g)).reverse(); // towards the TV
+  go.forEach((g, i) => size(g, false, i * apart));
+  grown = e ? [...stay, e] : [];
+  if (e) size(e, true);
+  if (me === 'tip') sized(go.length && closing + go.length * apart);
+}
+// The topics were drawn again, and those that had grown are there at once.
+function regrow(cells) {
+  clearTimeout(timer);
+  waiting = false;
+  grown = cells.filter(e => e.topic.buttons && grown.some(g => g.topic.id === e.topic.id));
+  next = grown.at(-1) ?? null;
+  for (const e of grown) {
+    e.classList.add('still');
+    size(e, true);
+    e.offsetWidth;
+    e.classList.remove('still');
+  }
+}
+addEventListener('transitionend', event => { if (event.propertyName === 'width') pointer(px, py); }); // something else may be below it now
 // A topic as it is on the bar.
 const line = rows => el('span', 'rows', ...[...rows].map(r => el('i', r === '1' ? 'on' : '')));
 function cell(t) {
   const e = el('div', `item ${level(t.level)}`, ...(t.new && !t.rows ? [el('span', 'dot')] : []), icon(t.running ? 'f252' : t.icon), el('span', 'text', t.text));
   if (t.rows) e.append(line(t.rows));
+  if (t.buttons) e.append(acts(t));
   for (const name of ['new', 'stale']) e.classList.toggle(name, !!t[name]);
   e.topic = t;
   return e;
@@ -30,6 +76,7 @@ function strip(e, topics, space) {
   e.tucked = [];
   e.classList.add('tail');
   e.replaceChildren(...cells);
+  reserve(cells);
   for (let n = 1; e.offsetWidth > space && cells.length > 1; n++) {
     const i = cells.findLastIndex(c => c.topic.level !== 'urgent');
     const [gone] = cells.splice(Math.max(i, 0), 1);
@@ -64,16 +111,34 @@ function look(s) {
   for (const [name, value] of Object.entries(s.colors)) document.documentElement.style.setProperty('--' + name, value); // empty removes it
 }
 // Go sends the pointer, because hovering doesn't reach a window without focus. x is -1 when it left.
+let button = null; // of an action
 let hot = null, hand = false, px = -1, py = -1;
 function pointer(x, y) {
+  const travels = Math.abs(x - px) > 6; // since the last time, about 30 ms ago
   [px, py] = [x, y];
   const at = x >= 0 ? document.elementFromPoint(x, y) : null, hit = at?.closest('.item') ?? null;
-  const click = !!at?.closest('.item, #gear, #home');
+  const click = !!at?.closest('.item, .act, #gear, #home');
   if (click !== hand) ask('hand', { page: me, on: (hand = click) ? 1 : '' });
-  if (hit === hot) return;
-  hot?.classList.remove('hot');
-  hit?.classList.add('hot');
-  hot = hit;
+  if (me === 'bar' || me === 'tip') {
+    const want = hit && (hit.topic.buttons ? hit : grown.at(-1) ?? null);
+    // On its way to another topic, the pointer must not make this one grow and push that one away: it has to rest first.
+    if (want !== next || waiting && want && travels) {
+      next = want;
+      waiting = true;
+      clearTimeout(timer);
+      timer = setTimeout(() => { waiting = false; grow(want); }, 300);
+    }
+  }
+  if (hit !== hot) {
+    hot?.classList.remove('hot');
+    hit?.classList.add('hot');
+    hot = hit;
+  }
+  const b = x >= 0 ? document.elementFromPoint(x, y)?.closest('.act') ?? null : null; // a row's buttons are only there now
+  if (b === button) return;
+  button?.classList.remove('on');
+  b?.classList.add('on');
+  button = b;
 }
 let me = '';
 const start = page => { me = page; document.fonts.load('16px Symbols', '\uf09b').finally(() => ask('ready', { page })); };

@@ -83,6 +83,15 @@ footer { padding: 90px 0 30px; display: flex; flex-wrap: wrap; gap: 8px 26px; fo
 /* What is left of the bar when it is folded: the dot lies on it, and its topics are where they are on the bar. */
 #tip { position: absolute; left: 0; top: 0; height: var(--h); padding: 0 9px 0 calc(var(--h) + 5px); border-radius: 25px; background: var(--bar); box-shadow: inset 0 0 0 1px var(--edge); display: flex; align-items: center; gap: 5px; }
 #tip .topic { max-width: min(80vw, 100vw - 150px); } #tip .topic + .topic::before { content: ""; position: absolute; left: -3px; top: 25%; bottom: 25%; width: 1px; background: rgb(var(--ink) / 11%); }
+.topic { transition: width .18s ease-out, padding .18s ease-out; } .topic.still { transition: none; }
+/* The buttons of a topic or a row: see grow. */
+.acts { display: flex; gap: 5px; } .act { display: flex; align-items: center; padding: 0 .85em; border-radius: 5px; background: rgb(var(--ink) / 9%); color: var(--text); font-size: .94em; } .act:hover { background: var(--info); color: var(--bar); }
+.topic > .acts { position: absolute; right: 5px; top: 5px; bottom: 5px; align-items: center; visibility: hidden; opacity: 0; } .topic .act { height: 100%; max-height: 2em; }
+.topic.grown, #tip .topic.grown { max-width: none; padding-right: calc(var(--acts) + 17px); } .grown > .acts { visibility: visible; opacity: 1; transition: opacity .12s .08s, visibility 0s .14s; }
+.closing { transition: width .28s cubic-bezier(.45,0,.15,1) calc(var(--wait) + .08s), padding .28s cubic-bezier(.45,0,.15,1) calc(var(--wait) + .08s); } .closing > .acts { pointer-events: none; transition: opacity .14s var(--wait), visibility 0s calc(var(--wait) + .14s); }
+:has(> .grown) > .topic:not(.grown, #more) { flex-shrink: 1; min-width: 0; } #tip { max-width: 100%; }
+.right .topic > .acts { right: auto; left: 5px; } .right .topic.grown, .right #tip .topic.grown { padding-right: 12px; padding-left: calc(var(--acts) + 17px); }
+.row > .acts { display: none; margin: -3px -6px -3px auto; } .row .act { height: 2em; } .row:hover > .acts, .row:focus-visible > .acts { display: flex; }
 #gear { position: relative; flex: none; width: 46px; height: 100%; display: grid; place-items: center; color: var(--seen); } #gear:hover, #gear[aria-expanded=true] { color: var(--text); }
 #gear::before { content: ""; position: absolute; left: 0; top: 28%; bottom: 28%; width: 1px; background: rgb(var(--ink) / 11%); } .right #gear::before { left: auto; right: 0; }
 #gear svg { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
@@ -117,7 +126,7 @@ footer { padding: 90px 0 30px; display: flex; flex-wrap: wrap; gap: 8px 26px; fo
 .right #open, .right #ripple { left: auto; right: 0; } .right #tip { left: auto; right: 0; flex-direction: row-reverse; padding: 0 calc(var(--h) + 5px) 0 9px; } .right #tip .topic + .topic::before { left: auto; right: -3px; }
 .right #bar { flex-direction: row-reverse; } .right #topics { flex-direction: row-reverse; padding: 0 5px 0 14px; } .right #more { margin: 0 auto 0 0; }
 @media (max-width: 760px) { .versus, .recipe, .facts { grid-template-columns: minmax(0, 1fr); } .recipe { gap: 18px; padding: 20px; } header nav { gap: 18px; } .prompt { flex-wrap: wrap; } .prompt .go { width: 100%; } }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .note { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .topic, .topic > .acts { transition: none !important; } html { scroll-behavior: auto; } .note { transition: none; } }
 </style>
 
 <div class="wrap">
@@ -162,6 +171,10 @@ curl -fsSL -o ~/.claude/skills/chyron/SKILL.md \
     <div class="recipe panel"><div><h3>Fix it with a click</h3><p>A topic can open a link, or run a command on your computer.</p><button class="again" data-cmd='chyron set nightly --text "Nightly job failed" --level warn'>Break the nightly job</button></div>
 <pre><code>chyron set nightly --text "Nightly job failed" \
   --level warn --run "my-jobs retry nightly"</code></pre></div>
+    <div class="recipe panel"><div><h3>Give it buttons</h3><p>An agent has reviewed a pull request. One button opens the agent, the other the pull request. Point at the topic and it makes room for them. Rows of a list can have them too.</p><button class="again" data-cmd='chyron set review --text "Review of #114 done" --level good --action "Agent|run:my-agent open 114" --action "PR|https://example.com/114"'>Finish a review</button></div>
+<pre><code>chyron set review --text "Review of #114 done" \
+  --action "Agent|run:my-agent open 114" \
+  --action "PR|https://example.com/114"</code></pre></div>
   </div>
 </section>
 
@@ -256,9 +269,41 @@ setInterval(() => {
   else if (opened || !$('menu').hidden || $('chyron').matches(':hover')) due = Math.max(due, now + 2000);
   else if (now >= due) { due = now + prefs.every; announce(ts.map(t => ({ ...t, news: false }))); }
 }, 500);
+// Buttons show on what the pointer rests on. A topic grows for them, and closes when the pointer leaves the bar: until
+// then none between it and the TV gets smaller, because that would move what is below the pointer.
+const acts = t => t.acts ? [el('span', 'acts', ...t.acts.map(a => el('span', 'act', a)))] : [];
+let grown = [], aimed = null, waiting = false, timer = 0, last = null;
+function measure(cells) {
+  for (const e of cells) {
+    const a = e.querySelector('.acts'); if (!a) continue;
+    e.room = a.offsetWidth + 5; e.wide = e.getBoundingClientRect().width; e.style.setProperty('--acts', a.offsetWidth + 'px'); e.style.width = e.wide + 'px';
+  }
+}
+function resize(e, big, wait = 0) { e.classList.toggle('grown', big); e.classList.toggle('closing', !big); e.style.setProperty('--wait', wait + 'ms'); e.style.width = e.wide + (big ? e.room : 0) + 'px'; }
+const line = () => [...(folded ? $('tip') : $('topics')).children];
+function grow(id) {
+  const cells = line(), at = i => cells.findIndex(e => e.dataset.id === i), stay = grown.filter(g => at(g) >= 0 && at(g) < at(id));
+  grown.filter(g => g !== id && !stay.includes(g) && at(g) >= 0).reverse().forEach((g, i) => resize(cells[at(g)], false, i * 60));
+  grown = at(id) < 0 ? [] : [...stay, id];
+  if (grown.length) resize(cells[at(id)], true);
+}
+function regrow() { // everything was drawn again
+  const cells = line().filter(e => e.wide);
+  grown = grown.filter(g => cells.some(e => e.dataset.id === g));
+  for (const e of cells) if (grown.includes(e.dataset.id)) { e.classList.add('still'); resize(e, true); e.offsetWidth; e.classList.remove('still'); }
+}
+function aim(e) { // the pointer has to rest first, or a topic it only crosses would push the next one away
+  const cell = e?.target.closest?.('#topics > .topic, #tip > .topic'), fast = e && last && Math.abs(e.clientX - last.clientX) > .18 * (e.timeStamp - last.timeStamp); last = e;
+  const want = !cell ? null : cell.wide ? cell.dataset.id : grown.at(-1) ?? null;
+  if (want === aimed && !(waiting && want && fast)) return;
+  aimed = want; waiting = true; clearTimeout(timer); timer = setTimeout(() => { waiting = false; grow(want); }, 300);
+}
+addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !hold && !from) aim(e); });
+document.documentElement.addEventListener('pointerleave', () => aim(null));
 function button(t) {
   const e = el('button', `topic ${t.level} ${t.new ? 'new' : ''}`, ...(t.rows || !t.new ? [] : [el('i', 'dot')]), el('span', '', t.text));
   if (t.rows) { e.append(el('i', 'rows', ...t.rows.map(r => el('i', r.new ? 'on' : '')))); e.setAttribute('aria-expanded', opened === t.id); }
+  e.append(...acts(t));
   e.dataset.id = t.id; e.of = [t];
   e.onclick = () => { if (t.rows) opened = opened === t.id ? '' : t.id; else { t.new = false; opened = ''; } draw(); };
   return e;
@@ -271,20 +316,20 @@ function rest(ts) {
 function draw() {
   sift();
   const box = $('topics'), all = [...topics].sort((a, b) => (b.level === 'urgent') - (a.level === 'urgent')), hidden = [];
+  $('bar').hidden = folded; $('open').hidden = !folded;
   const fill = () => {
-    box.replaceChildren(...all.map(button));
+    box.replaceChildren(...all.map(button)); measure(box.children);
     if (hidden.length) { box.append(rest(hidden)); }
   };
   if (!folded) for (fill(); all.length > 1 && box.scrollWidth > box.clientWidth; fill()) {
     const i = Math.max(all.findIndex(t => !t.new && t.level !== 'urgent'), 0); // seen ones go first
     hidden.push(...all.splice(all[i].new && all[i].level === 'urgent' ? all.length - 1 : i, 1));
   }
-  $('bar').hidden = folded; $('open').hidden = !folded;
-  strip();
+  strip(); regrow();
   const t = topics.find(t => t.id === opened), rows = opened === '+' ? (folded ? tucked : hidden) : t?.rows;
   $('list').hidden = !rows?.length;
   if (!$('list').hidden) {
-    $('list').replaceChildren(...rows.map(r => { const e = el('button', `row ${r.level ?? 'info'} ${r.new ? 'new' : ''}`, el('i', 'dot'), r.text); e.of = t ? [t, r] : [r]; e.onclick = () => { r.new = false; r.rows?.forEach(x => x.new = false); if (t) t.new = t.rows.some(x => x.new); draw(); }; return e; }));
+    $('list').replaceChildren(...rows.map(r => { const e = el('button', `row ${r.level ?? 'info'} ${r.new ? 'new' : ''}`, el('i', 'dot'), r.text, ...acts(r)); e.of = t ? [t, r] : [r]; e.onclick = () => { r.new = false; r.rows?.forEach(x => x.new = false); if (t) t.new = t.rows.some(x => x.new); draw(); }; return e; }));
     const line = folded ? $('tip') : box, from = [...line.children].find(e => opened === '+' ? e.id === 'more' : e.dataset.id === opened), w = $('chyron').clientWidth;
     $('list').style.left = Math.max(0, Math.min(from ? from.offsetLeft + (folded ? line.offsetLeft : 0) : 50, w - Math.min(400, w))) + 'px';
   } else opened = '';
@@ -300,18 +345,18 @@ function strip() {
   const all = there || folded && opened, tip = $('tip'), cells = topics.filter(t => t.new && (all || prefs.urgent && t.level === 'urgent') || all && kept.includes(t.id)).sort((a, b) => (b.level === 'urgent') - (a.level === 'urgent')).map(button);
   kept = all ? cells.map(c => c.dataset.id) : []; tucked = []; // what was clicked keeps its place meanwhile
   if (!cells.length) { tip.hidden = true; return size(); }
-  tip.replaceChildren(...cells); tip.hidden = false;
+  tip.replaceChildren(...cells); tip.hidden = false; tip.style.maxWidth = 'none'; measure(cells);
   while (tip.offsetWidth > $('chyron').clientWidth && cells.length > 1) { // the oldest go first, as on the bar
     const [gone] = cells.splice(Math.max(cells.findLastIndex(c => c.of[0].level !== 'urgent'), 0), 1);
     tucked.push(gone.of[0]); tip.replaceChildren(...cells, rest(tucked));
   }
-  const w = tip.offsetWidth; tip.hidden = !folded || !!from && moved;
+  tip.style.maxWidth = ''; const w = tip.offsetWidth; tip.hidden = !folded || !!from && moved;
   return w;
 }
 const at = () => ['open', 'tip', 'list'].some(id => $(id).matches(':hover'));
 // The pointer went away: what is not urgent is covered, and then it goes.
 function conceal() {
-  const tip = $('tip'), old = [...tip.children], was = tip.hidden ? 0 : tip.offsetWidth; there = false; opened = ''; draw();
+  const tip = $('tip'), old = [...tip.children], was = tip.hidden ? 0 : tip.offsetWidth; there = false; opened = ''; grown = []; draw();
   const now = tip.hidden ? size() : tip.offsetWidth;
   if (was <= now || calm.matches) return;
   tip.replaceChildren(...old); tip.hidden = false;
@@ -331,7 +376,7 @@ for (const id of ['open', 'tip', 'list']) {
 async function fold(on) {
   if (on === folded) return;
   const w = $('bar').clientWidth || $('chyron').clientWidth, cut = Math.max(0, w - strip()) + 'px', clip = [`inset(0 ${right() ? 0 : cut} 0 ${right() ? cut : 0} round 99px)`, 'inset(0 0 0 0 round 99px)'];
-  opened = ''; there = false; if (!on) { folded = false; draw(); }
+  opened = ''; there = false; grown = []; if (!on) { folded = false; draw(); }
   if (!calm.matches) await $('bar').animate({ clipPath: on ? clip.reverse() : clip }, { duration: on ? 440 : 600, easing: 'cubic-bezier(.35,.6,.2,1)' }).finished;
   folded = on; justFolded = on && $('chyron').matches(':hover'); draw(); show(); // the pointer is still where the TV was clicked
 }
@@ -399,7 +444,7 @@ $('chyron').addEventListener('contextmenu', e => {
   const at = e.target.closest('.topic, .row'), box = e.target.getBoundingClientRect(), x = e.clientX || box.x + 10, y = e.clientY || box.y + 10;
   if (!at?.of) return menu(x, y, '', general());
   const [t, r] = at.of, it = r ?? t, rows = r ? [r] : t.all ? t.rows : [t], mute = () => { muted.add(r ? rowKey(t, r) : t.id); };
-  menu(x, y, it.text, [[it.new ? 'Mark as seen' : 'Mark as unseen', () => { const on = !it.new; rows.forEach(r => r.new = on); if (on) due = Date.now() + prefs.every; }], ['Dismiss', () => rows.forEach(r => { r.gone = true; r.new = false; })],
+  menu(x, y, it.text, [...(it.acts ? [...it.acts.map(a => [a, () => rows.forEach(r => r.new = false)]), null] : []), [it.new ? 'Mark as seen' : 'Mark as unseen', () => { const on = !it.new; rows.forEach(r => r.new = on); if (on) due = Date.now() + prefs.every; }], ['Dismiss', () => rows.forEach(r => { r.gone = true; r.new = false; })],
     ['Mute', null, [['For 1 hour', () => { mute(); setTimeout(() => { muted.delete(r ? rowKey(t, r) : t.id); draw(); }, 36e5); }], ['Until tomorrow', mute], ['Until I unmute', mute]]], null, ['Chyron', null, general()]]);
 });
 addEventListener('pointerdown', e => { if (!$('menu').contains(e.target)) $('menu').hidden = true; }, true);
@@ -460,7 +505,7 @@ function run(line) {
   const t = { id, level: 'info' }, items = [];
   for (let i = 0; i < rest.length; i++) {
     if (rest[i] === '--quiet') t.quiet = true;
-    else if (['--text', '--level', '--item', '--icon', '--url', '--run', '--ttl', '--stale-after'].includes(rest[i]) && i + 1 < rest.length) { const v = rest[++i]; if (rest[i - 1] === '--item') items.push({ text: v.split('|')[0] }); else t[rest[i - 1].slice(2)] = v; }
+    else if (['--text', '--level', '--item', '--action', '--icon', '--url', '--run', '--ttl', '--stale-after'].includes(rest[i]) && i + 1 < rest.length) { const v = rest[++i]; if (rest[i - 1] === '--item') items.push({ text: v.split('|')[0] }); else if (rest[i - 1] === '--action') { if (!/^[^|]*\S[^|]*\|./.test(v)) return 'chyron: an action needs a name and a link or command: NAME|LINK or NAME|run:CMD'; ((items.at(-1) ?? t).acts ??= []).push(v.split('|')[0].trim()); } else t[rest[i - 1].slice(2)] = v; }
     else return `chyron: ${rest[i]}: not an option, or its value is missing`;
   }
   if (!t.text) return 'chyron: text is required';

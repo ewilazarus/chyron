@@ -74,6 +74,13 @@ func (a *app) pages() http.Handler {
 		}
 		return nil
 	})
+	on("act", func(get func(string) string) any {
+		var r bar.Row
+		if json.Unmarshal([]byte(get("row")), &r) == nil {
+			a.run(func() { a.bar.ClickAction(r, number(get("n")), get("page") == "list") })
+		}
+		return nil
+	})
 	on("scroll", func(get func(string) string) any { a.run(a.bar.Scrolled); return nil })
 	on("menu", func(get func(string) string) any {
 		window, x := a.win.bar, number(get("x"))

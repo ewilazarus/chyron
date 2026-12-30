@@ -43,12 +43,16 @@ func (a *app) topicMenu(menu *application.Menu, id string, row *bar.Row) bool {
 		return false
 	}
 	v := views[i]
-	title, isNew := v.Text, v.New
+	title, isNew, actions := v.Text, v.New, v.Actions
+	clicked := bar.Row{ID: id, Text: v.Text, URL: v.URL, Topic: true}
 	mark := func(isNew bool) { a.bar.Mark(id, isNew) }
 	dismiss := func() { a.Store.Dismiss(id) }
 	mute := func(until time.Time) { a.Store.Mute(id, until) }
 	if row != nil {
-		title = row.Text
+		title, clicked, actions = row.Text, *row, nil
+		if i := slices.IndexFunc(v.Items, func(it topics.Item) bool { return it.Text == row.Text && it.URL == row.URL }); i >= 0 {
+			actions = v.Items[i].Actions
+		}
 		isNew = slices.ContainsFunc(v.NewItems, func(i int) bool { return v.Items[i].Text == row.Text && v.Items[i].URL == row.URL })
 		mark = func(isNew bool) { a.bar.MarkRow(*row, isNew) }
 		dismiss = func() { a.bar.DismissRow(*row) }
@@ -58,6 +62,12 @@ func (a *app) topicMenu(menu *application.Menu, id string, row *bar.Row) bool {
 		menu.AddSectionHeader(menuTitle(title))
 	} else { // which has no titles
 		menu.Add(menuTitle(title)).SetEnabled(false)
+		menu.AddSeparator()
+	}
+	for _, action := range actions {
+		item(menu, menuTitle(action.Name), func() { a.run(func() { a.bar.Do(clicked, action) }) })
+	}
+	if len(actions) > 0 {
 		menu.AddSeparator()
 	}
 	label := "Mark as unseen"

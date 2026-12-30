@@ -72,6 +72,23 @@ command, not both.
 - Never build the command from text you don't control, such as a pull request's title.
 - Use it only for what the user would expect from the text on the bar.
 
+## Buttons
+
+When there is more than one thing to do with a topic, give it `--action "NAME|LINK"` or `--action "NAME|run:COMMAND"`, once for each. They show
+when the user points at it:
+
+```sh
+chyron set review-114 --text "Review of #114 done" --level good \
+  --action "Agent|run:my-agent open 114" --action "PR|https://github.com/me/app/pull/114"
+```
+
+- In a list, an `--action` belongs to the `--item` before it. The list itself can't have any.
+- A click on the topic or row itself does the first one, unless it has a link or command too. Put what the user most likely wants first.
+- Use one or two words for a name, and two or three buttons. More than 8 are refused.
+- With one thing to do, use `--url` or `--run` instead.
+- The rules for commands above are also for these.
+- A row whose first action is a command, and that has no link, is recognised by its text.
+
 ## HTTP
 
 For rows with an `icon` or a `note`, or where the command isn't installed. The default port is 7788; the user can change it.
@@ -85,10 +102,10 @@ curl -fsS http://127.0.0.1:7788/topics
 curl -fsS -X DELETE http://127.0.0.1:7788/topics/prs
 ```
 
-- The fields are named like the options, except `items` and `stale_after`. An unknown field is an error.
+- The fields are named like the options, except `items`, `actions` (`[{"name", "url" or "run"}]`, also in an item) and `stale_after`. An unknown field is an error.
 - `"items": []` removes the topic, so a script can send its list as it is.
 - Write a `/` in an id as `%2F` in the address. The command does this for you.
-- From another machine, the user must allow it in the settings, and you must send `Authorization: Bearer TOKEN`. Commands (`run`) are refused.
+- From another machine, the user must allow it in the settings, and you must send `Authorization: Bearer TOKEN`. Commands (`run`) are refused, also in actions.
 
 ## When something is wrong
 

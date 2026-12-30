@@ -25,6 +25,9 @@ const Usage = `usage:
       --run COMMAND           a shell command, run by a click instead of a link
       --item "TEXT|LINK"      a row of the topic's list; repeat it for more
       --item "TEXT|run:CMD"   a row that runs a command
+      --action "NAME|LINK"    a button; repeat it for more. After an --item, it
+                              belongs to that row
+      --action "NAME|run:CMD" a button that runs a command
       --ttl SECONDS           when it disappears (default: a day; urgent stays)
       --stale-after SECONDS   when it is dimmed as out of date
       --quiet                 this change is not news
@@ -82,6 +85,22 @@ func parse(id string, args []string) (topics.Topic, error) {
 			}
 		}
 		t.Items = append(t.Items, it)
+		return nil
+	})
+	f.Func("action", "", func(s string) error {
+		name, do, ok := strings.Cut(s, "|")
+		if !ok {
+			return errors.New("an action needs a name and a link or command: NAME|LINK or NAME|run:CMD")
+		}
+		a := topics.Action{Name: name, URL: strings.TrimSpace(do)}
+		if run, ok := strings.CutPrefix(a.URL, "run:"); ok {
+			a.URL, a.Run = "", strings.TrimSpace(run)
+		}
+		if n := len(t.Items); n > 0 {
+			t.Items[n-1].Actions = append(t.Items[n-1].Actions, a)
+		} else {
+			t.Actions = append(t.Actions, a)
+		}
 		return nil
 	})
 	if err := f.Parse(args); err != nil {

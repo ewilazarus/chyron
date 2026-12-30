@@ -158,7 +158,9 @@ func TestCommandsOnlyFromThisComputer(t *testing.T) {
 		r.RemoteAddr = "10.0.0.33:5000"
 		r.Header.Set("Authorization", "Bearer "+secret)
 	}
-	for _, body := range []string{`{"text":"x","run":"open -a Notes"}`, `{"text":"x","items":[{"text":"a"},{"text":"b","run":"true"}]}`} {
+	for _, body := range []string{`{"text":"x","run":"open -a Notes"}`, `{"text":"x","items":[{"text":"a"},{"text":"b","run":"true"}]}`,
+		`{"text":"x","url":"https://x.test","actions":[{"name":"a","run":"true"}]}`,
+		`{"text":"x","items":[{"text":"a","url":"https://x.test","actions":[{"name":"a","run":"true"}]}]}`} {
 		s, h := handler()
 		if w := send(h, "PUT", "/topics/a", body, remote); w.Code != 403 || !strings.Contains(w.Body.String(), "command") || len(s.Views()) != 0 {
 			t.Errorf("other machine: %d %s", w.Code, w.Body)
@@ -172,6 +174,9 @@ func TestCommandsOnlyFromThisComputer(t *testing.T) {
 		// A command can hold a password, and the way to other machines is not encrypted.
 		if w := send(h, "GET", "/topics", "", remote); w.Code != 200 || strings.Contains(w.Body.String(), `"run"`) {
 			t.Errorf("list for another machine: %s", w.Body)
+		}
+		if w := send(h, "GET", "/topics", "", nil); !strings.Contains(w.Body.String(), `"run"`) {
+			t.Errorf("that must not take them away here: %s", w.Body)
 		}
 	}
 }

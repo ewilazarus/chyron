@@ -65,16 +65,18 @@ const glow = () => shine([...bar.children].filter(e => e.topic.new)); // called 
 async function layout() {
   const f = frame, cells = f.topics.map(cell), last = more(888, true);
   ruler.replaceChildren(...cells, last);
+  reserve(cells);
   const gap = 5, width = e => Math.ceil(e.getBoundingClientRect().width) + gap;
   const mine = ++asked;
   const l = await ask('fit', { serial: f.serial, widths: cells.map(width).join(), more: width(last), space: bar.clientWidth - gap });
   if (!l || mine !== asked) return; // a newer frame or size is on its way
   ruler.replaceChildren();
   bar.replaceChildren(...(l.shown ?? []).map(i => cells[i]), ...(l.hidden ? [more(l.hidden, l.hidden_new)] : []));
+  regrow([...bar.children]);
   shine([...bar.children].filter(e => e.id === 'more' ? l.shown && f.topics.some((t, i) => (t.arrived || t.grew) && !l.shown.includes(i)) : e.topic.arrived || e.topic.grew));
   f.topics.forEach(t => t.arrived = t.grew = false); // a resize is no news
   markOpen(open);
-  hot = null;
+  hot = button = null;
   pointer(px, py);
 }
 // Called from Go.
@@ -105,8 +107,9 @@ addEventListener('click', async event => {
   if (down && Math.hypot(event.screenX - down.screenX, event.screenY - down.screenY) >= 5) return;
   if (event.target.closest?.('#gear')) return ask('settings/open');
   if (event.target.closest?.('#home')) return ask('fold');
-  const e = topicAt(event);
+  const e = topicAt(event), button = event.target.closest?.('.act');
   if (!e) return;
+  if (button) return act(button, { id: e.topic.id, text: e.topic.text, buttons: e.topic.buttons });
   const isNew = await ask('click', { id: e.topic.id, url: e.topic.url ?? '', x: Math.round(e.getBoundingClientRect().left) });
   // At once, because the bar holds still while the pointer moves.
   if (e.topic.id !== '+') e.classList.toggle('new', e.topic.new &&= isNew);

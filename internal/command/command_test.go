@@ -46,8 +46,27 @@ func TestSetCommands(t *testing.T) {
 	if got := s.Views()[0].Run; got != "echo hi | wc" {
 		t.Errorf("topic: %q", got)
 	}
-	if got, want := s.Views()[1].Items[0], (topics.Item{Text: "Restart a|b", Run: "ps | grep x|wc"}); got != want {
+	if got, want := s.Views()[1].Items[0], (topics.Item{Text: "Restart a|b", Run: "ps | grep x|wc"}); !reflect.DeepEqual(got, want) {
 		t.Errorf("row: %+v", got)
+	}
+}
+
+func TestSetActions(t *testing.T) {
+	s, port := start(t)
+	actions := []string{"--action", "Agent|run: a | b", "--action", "PR|https://x.test/1"}
+	if err := Run(append([]string{"set", "a", "--text", "A"}, actions...), port, &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := Run(append([]string{"set", "b", "--text", "B", "--item", "one", "--item", "two"}, actions...), port, &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	want := []topics.Action{{Name: "Agent", Run: "a | b"}, {Name: "PR", URL: "https://x.test/1"}}
+	a, b := s.Views()[0], s.Views()[1]
+	if !reflect.DeepEqual(a.Actions, want) || a.Run != "a | b" {
+		t.Errorf("topic: %+v", a)
+	}
+	if b.Actions != nil || b.Items[0].Actions != nil || !reflect.DeepEqual(b.Items[1].Actions, want) {
+		t.Errorf("list: %+v", b)
 	}
 }
 

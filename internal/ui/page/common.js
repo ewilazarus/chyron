@@ -18,7 +18,7 @@ const acts = t => el('span', 'acts', ...t.buttons.split('\n').map((name, n) => O
 const act = (e, row) => ask('act', { page: me, row: JSON.stringify(row), n: e.n });
 // On the bar and the strip, a topic grows to make room for them, and the others move aside. While the pointer is there,
 // none between it and the TV gets smaller again, because that would move what is below the pointer.
-let grown = [], next = null, timer = 0, waiting = false;
+let grown = [], next = null, timer = 0, settling = false;
 const extra = () => grown.reduce((sum, e) => sum + e.acts + 4, 0);
 function reserve(cells) { // once they can be measured
   for (const e of cells) {
@@ -47,7 +47,7 @@ function grow(e) { // or none
 // The topics were drawn again, and those that had grown are there at once.
 function regrow(cells) {
   clearTimeout(timer);
-  waiting = false;
+  settling = false;
   grown = cells.filter(e => e.topic.buttons && grown.some(g => g.topic.id === e.topic.id));
   next = grown.at(-1) ?? null;
   for (const e of grown) {
@@ -122,11 +122,11 @@ function pointer(x, y) {
   if (me === 'bar' || me === 'tip') {
     const want = hit && (hit.topic.buttons ? hit : grown.at(-1) ?? null);
     // On its way to another topic, the pointer must not make this one grow and push that one away: it has to rest first.
-    if (want !== next || waiting && want && travels) {
+    if (want !== next || settling && want && travels) {
       next = want;
-      waiting = true;
+      settling = true;
       clearTimeout(timer);
-      timer = setTimeout(() => { waiting = false; grow(want); }, 300);
+      timer = setTimeout(() => { settling = false; grow(want); }, 300);
     }
   }
   if (hit !== hot) {

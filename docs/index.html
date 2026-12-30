@@ -143,10 +143,10 @@ footer { padding: 90px 0 30px; display: flex; flex-wrap: wrap; gap: 8px 26px; fo
   <h1>One line for everything you’re waiting on.</h1>
   <p class="lead">Chyron is a thin bar on the edge of your screen. Your scripts, servers and AI agents put a line on it with one command. It stays there, and changes when things change.</p>
   <form class="term panel" id="term"><div class="prompt"><b aria-hidden="true">$</b><input id="cmd" aria-label="A chyron command" autocomplete="off" autocapitalize="off" spellcheck="false" value='chyron set tests --text "Tests passed" --level good'><button class="go">Run</button></div><div id="said" role="status"></div></form>
-  <div class="chips"><span>Run it, and point at what shows up at the bottom of this page. Or try:</span>
-    <button data-cmd='chyron set agent --text "Agent needs you" --level warn --detail "Which database should I migrate: **staging** or **production**?"'>An agent is stuck</button>
-    <button data-cmd='chyron topic prs --text "PRs for review" && chyron set 114 --topic prs --text "#114 Fix token refresh" --level warn --detail "2 comments, **1 blocking**" && chyron set 117 --topic prs --text "#117 Add export" --level good --detail "Looks good, with **one suggestion** for a name" && chyron set 121 --topic prs --text "#121 Update docs" --detail "Only the README changed. It waits for your review"'>Pull requests</button>
-    <button data-cmd='chyron set backup --text "Backup failed" --level urgent --detail "The disk is full. The last good backup is **2 days old**"'>Something urgent</button></div>
+  <div class="chips"><span>Run it, and look at the bar below. Or try:</span>
+    <button data-cmd='chyron set agent --text "Agent: where to deploy?" --level warn --detail "Version 2.5 is ready, and **all tests pass**.\n- **Staging** is free\n- **Production** has 312 people online" --action Staging --run "my-agent deploy staging" --action Production --run "my-agent deploy production"'>An agent has a question</button>
+    <button data-cmd='chyron topic prs --text "PRs for review" && chyron set 114 --topic prs --text "#114 Fix token refresh" --level warn --detail "2 comments, **1 blocking**: a 401 is ignored" --action Fix --run "my-agent fix 114" --action Open --url https://example.com/114 && chyron set 117 --topic prs --text "#117 Add export" --level good --detail "Approved, and **all checks passed**" --action Merge --run "gh pr merge 117" --action Open --url https://example.com/117 && chyron set 121 --topic prs --text "#121 Update docs" --detail "Only the README changed. It waits for your review" --action Approve --run "gh pr review 121 --approve" --action Open --url https://example.com/121'>Pull requests</button>
+    <button data-cmd='chyron set backup --text "Backup failed" --level urgent --detail "The disk is full. The last good backup is **2 days old**" --action "Make room" --run "my-backup clean" --action Log --url https://example.com/log'>Something urgent</button></div>
 </section>
 
 <section id="why">
@@ -165,15 +165,15 @@ footer { padding: 90px 0 30px; display: flex; flex-wrap: wrap; gap: 8px 26px; fo
 <pre><code>make test &amp;&amp;
   chyron set tests --text "Tests passed" --level good ||
   chyron set tests --text "Tests failed" --level warn</code></pre></div>
-    <div class="recipe panel"><div><h3>See which agent needs you</h3><p>The repository has a skill that teaches AI agents to use the bar well. This adds it to Claude Code. Then just ask for it.</p><button class="again" data-cmd='chyron set migration --text "Migration: go on?" --level warn --detail "The next step drops the `sessions` table.\n- **Users are signed out** once\n- It can’t be undone"'>Get stuck</button></div>
+    <div class="recipe panel"><div><h3>See which agent needs you</h3><p>The repository has a skill that teaches AI agents to use the bar well, also to ask you things. This adds it to Claude Code. Then just ask for it.</p><button class="again" data-cmd='chyron set migration --text "Migration: go on?" --level warn --detail "The next step drops the `sessions` table.\n- **Everyone is signed out** once\n- It can’t be undone" --action "Go on" --run "my-agent migrate" --action Stop --run "my-agent stop"'>Get stuck</button></div>
 <pre><code>mkdir -p ~/.claude/skills/chyron
 curl -fsSL -o ~/.claude/skills/chyron/SKILL.md \
   https://raw.githubusercontent.com/ewilazarus/chyron/main/SKILL.md</code></pre></div>
-    <div class="recipe panel"><div><h3>Keep your reviews in sight</h3><p>A topic collects items of the same kind. The line under it has a piece for each, in the color of its level until you’ve seen it. Click it to open the list. When it’s empty, it hides.</p><button class="again" data-cmd='chyron topic prs --text "PRs for review" && chyron set 114 --topic prs --text "#114 Fix token refresh" --level warn --detail "2 comments, **1 blocking**" && chyron set 117 --topic prs --text "#117 Add export" --level good --detail "Looks good, with **one suggestion** for a name" && chyron set 121 --topic prs --text "#121 Update docs" --detail "Only the README changed. It waits for your review" && chyron set 130 --topic prs --text "#130 Faster startup" --level warn --detail "**Tests fail** on Windows: TestStart times out after 30 s"'>Open a pull request</button></div>
+    <div class="recipe panel"><div><h3>Keep your reviews in sight</h3><p>A topic collects items of the same kind. The line under it has a piece for each, in the color of its level until you’ve seen it. Click it to open the list, and deal with them one by one. When it’s empty, it hides.</p><button class="again" data-cmd='chyron topic prs --text "PRs for review" && chyron set 114 --topic prs --text "#114 Fix token refresh" --level warn --detail "2 comments, **1 blocking**: a 401 is ignored" --action Fix --run "my-agent fix 114" --action Open --url https://example.com/114 && chyron set 117 --topic prs --text "#117 Add export" --level good --detail "Approved, and **all checks passed**" --action Merge --run "gh pr merge 117" --action Open --url https://example.com/117 && chyron set 121 --topic prs --text "#121 Update docs" --detail "Only the README changed. It waits for your review" --action Approve --run "gh pr review 121 --approve" --action Open --url https://example.com/121 && chyron set 130 --topic prs --text "#130 Faster startup" --level warn --detail "**Tests fail** on Windows: TestStart times out after 30 s" --action Fix --run "my-agent fix 130" --action Open --url https://example.com/130'>Open a pull request</button></div>
 <pre><code>chyron topic prs --text "PRs for review"
 chyron set 114 --topic prs --text "#114 Fix token refresh"
 chyron set 117 --topic prs --text "#117 Add export"</code></pre></div>
-    <div class="recipe panel"><div><h3>Fix it with a click</h3><p>An item can open a link, or run a command on your computer.</p><button class="again" data-cmd='chyron set nightly --text "Nightly job failed" --level warn --detail "The import stopped at row **1,204**. A click tries again"'>Break the nightly job</button></div>
+    <div class="recipe panel"><div><h3>Fix it with a click</h3><p>An item can open a link, or run a command on your computer. Break the job, then click it on the bar.</p><button class="again" data-cmd='chyron set nightly --text "Nightly job failed" --level warn --detail "The import stopped at row **1,204**. A click tries again" --run "my-jobs retry nightly"'>Break the nightly job</button></div>
 <pre><code>chyron set nightly --text "Nightly job failed" \
   --level warn --run "my-jobs retry nightly"</code></pre></div>
     <div class="recipe panel"><div><h3>Say more, for when you ask</h3><p>The bar only has the outcome. Point at the item, and a card has the details, with how long ago it changed. Bold, code and lists work.</p><button class="again" data-cmd='chyron set tests --text "Tests failed" --level warn --detail "**2 of 214** failed in 38 s\n- `TestLogin` timed out\n- `TestExport` got an empty file"'>Fail with details</button></div>
@@ -181,17 +181,17 @@ chyron set 117 --topic prs --text "#117 Add export"</code></pre></div>
   --detail '**2 of 214** failed in 38 s
 - `TestLogin` timed out
 - `TestExport` got an empty file'</code></pre></div>
-    <div class="recipe panel"><div><h3>Give it buttons</h3><p>An agent has reviewed a pull request. One button opens the agent, the other the pull request. Point at the item and it makes room for them. It’s the same for an item in a topic.</p><button class="again" data-cmd='chyron set review --text "Review of #114 done" --level good --detail "2 comments, **1 blocking**" --action Agent --run "my-agent open 114" --action PR --url https://example.com/114'>Finish a review</button></div>
-<pre><code>chyron set review --text "Review of #114 done" \
-  --detail "2 comments, **1 blocking**" \
-  --action Agent --run "my-agent open 114" \
-  --action PR --url https://example.com/114</code></pre></div>
+    <div class="recipe panel"><div><h3>Answer from the bar</h3><p>Your agent asks, and you press a button. Then the same line shows how it goes. Buttons can run commands or open links, and they work the same in a topic.</p><button class="again" data-cmd='chyron set agent --text "Agent: where to deploy?" --level warn --detail "Version 2.5 is ready, and **all tests pass**.\n- **Staging** is free\n- **Production** has 312 people online" --action Staging --run "my-agent deploy staging" --action Production --run "my-agent deploy production"'>Ask me</button></div>
+<pre><code>chyron set agent --text "Agent: where to deploy?" --level warn \
+  --detail "Version 2.5 is ready, and **all tests pass**" \
+  --action Staging --run "my-agent deploy staging" \
+  --action Production --run "my-agent deploy production"</code></pre></div>
   </div>
 </section>
 
 <section id="quiet">
   <h2>Out of your way, until there’s news.</h2>
-  <p class="lead">Fold the bar into a dot, and drag it to any corner of your screen. The bar moves too: drag it to the top or the bottom. Everything on it is a piece of its ring. When something new comes in, it sends out a ripple, and what’s urgent stays beside it until you’ve seen it.</p>
+  <p class="lead">Fold the bar into a dot, and drag it to any corner of your screen. The bar moves too: drag it to the top or the bottom. Everything on it is a piece of its ring. When something new comes in, it sends out a ripple, and what’s urgent stays beside it until you’ve seen it, with its buttons.</p>
   <p class="lead">Point at the dot to see everything new, and click it right there.</p>
   <button class="again" id="show_dot">Fold it, and send some news</button>
   <div class="facts">
@@ -279,7 +279,7 @@ setInterval(() => {
 }, 500);
 // Buttons show on what the pointer rests on. A topic grows for them, and closes when the pointer leaves the bar: until
 // then none between it and the TV gets smaller, because that would move what is below the pointer.
-const acts = t => t.acts ? [el('span', 'acts', ...t.acts.map(a => el('span', 'act', a)))] : [];
+const acts = t => t.acts ? [el('span', 'acts', ...t.acts.map((a, i) => { const b = el('span', 'act', a.name); b.dataset.i = i; return b; }))] : [];
 let grown = [], aimed = null, waiting = false, timer = 0, last = null;
 function measure(cells) {
   for (const e of cells) {
@@ -313,13 +313,49 @@ function button(t) {
   if (t.rows) { e.append(el('i', 'rows', ...t.rows.map(r => el('i', r.new ? 'on ' + r.level : '')))); e.setAttribute('aria-expanded', opened === t.id); }
   e.append(...acts(t));
   e.dataset.id = t.id; e.of = [t];
-  e.onclick = () => { spoken = true; if (t.rows) opened = opened === t.id ? '' : t.id; else { t.new = false; opened = ''; } draw(); };
+  e.onclick = c => { spoken = true; if (t.rows) { opened = opened === t.id ? '' : t.id; draw(); } else { opened = ''; use(t, null, c.target.closest('.act')?.dataset.i); } };
   return e;
 }
 function rest(ts) {
   const m = el('button', 'topic info ' + (ts.some(t => t.new) ? 'new' : ''), el('span', '', '+' + ts.length)); m.id = 'more';
   m.onclick = () => { opened = opened === '+' ? '' : '+'; draw(); };
   return m;
+}
+// Using an item: a click does what it is for, which is the first button if there is nothing else. This page has no computer
+// to run commands on, so it plays what those of its examples would post.
+const playing = new Map(), keyOf = (id, topic) => (topic ?? '') + '\n' + id;
+const quick = (id, ...texts) => texts.map(t => `set ${id} --text "${t}" --quiet`);
+const plays = [
+  [/^my-agent deploy staging$/, () => [...quick('agent', 'Deploying to staging: 1 of 3', 'Deploying to staging: 2 of 3', 'Deploying to staging: 3 of 3'),
+    'set agent --text "On staging. Production too?" --level good --detail "Version 2.5 runs on staging, and **all checks passed**" --action Production --run "my-agent deploy production" --action Look --url https://staging.example.com']],
+  [/^my-agent deploy production$/, () => [...quick('agent', 'Deploying to production: 1 of 3', 'Deploying to production: 2 of 3', 'Deploying to production: 3 of 3'),
+    'set agent --text "Version 2.5 is live" --level good --detail "It runs on **production**. No errors so far" --url https://example.com']],
+  [/^my-backup clean$/, () => [...quick('backup', 'Making room', 'Backing up: 30%', 'Backing up: 80%'), 'set backup --text "Backup done" --level good --detail "**12 GB** saved, with 40 GB to spare"']],
+  [/^my-jobs retry nightly$/, () => [...quick('nightly', 'Nightly job: 35%', 'Nightly job: 80%'), 'set nightly --text "Nightly job done" --level good --detail "All **3,480 rows** are in"']],
+  [/^my-agent migrate$/, () => [...quick('migration', 'Migrating: 1 of 2', 'Migrating: 2 of 2'), 'set migration --text "Migration done" --level good --detail "Everyone has to sign in again"']],
+  [/^my-agent stop$/, () => ['set migration --text "Migration stopped" --quiet --detail "The `sessions` table is as it was"']],
+  [/^my-agent fix (\d+)$/, n => [`set ${n} --topic prs --text "#${n} Agent is fixing it" --quiet`, `set ${n} --topic prs --text "#${n} Agent is testing it" --quiet`,
+    `set ${n} --topic prs --text "#${n} Fixed. Merge it?" --level good --detail "**All checks pass** now" --action Merge --run "gh pr merge ${n}" --action Open --url https://example.com/${n}`]],
+  [/^gh pr merge (\d+)$/, n => [`set ${n} --topic prs --text "#${n} Merging" --quiet`, `set ${n} --topic prs --text "#${n} Merged" --level good --quiet`, `rm ${n} --topic prs`]],
+  [/^gh pr review (\d+) --approve$/, n => [`set ${n} --topic prs --text "#${n} Approved" --level good --quiet`, `rm ${n} --topic prs`]],
+];
+function use(it, topic, i) {
+  const a = i != null ? it.acts[i] : it.url || it.run ? it : it.acts?.[0], key = keyOf(it.id, topic?.id);
+  it.new = false; if (it.level === 'urgent' && !topic && !(it.acts?.length > 1)) it.gone = true;
+  draw();
+  if (!a) return;
+  for (const [what, steps] of plays) { const m = what.exec(a.run ?? ''); if (m) { play(key, steps(m[1])); return; } }
+  const e = [...document.querySelectorAll('#chyron .topic, #chyron .row')].find(e => e.of?.at(-1) === it);
+  if (e) say(e, a.url ? `On your own bar, this opens \`${a.url}\`` : `On your own bar, this runs \`${a.run}\``);
+}
+async function play(key, steps) {
+  const mine = {}; playing.set(key, mine);
+  for (const [i, s] of steps.entries()) {
+    if (i) await new Promise(r => setTimeout(r, 1200));
+    if (playing.get(key) !== mine) return; // it was started again
+    run('chyron ' + s);
+  }
+  playing.delete(key);
 }
 // A card says more about an item, once the pointer rests on it for a while.
 let about = null, spoken = false, speak = 0, hushed = 0;
@@ -331,10 +367,10 @@ function inline(text) {
 }
 function age(since) { const m = Math.floor((Date.now() - since) / 6e4); return m < 1 ? 'Just now' : m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} h ago`; }
 const clock = '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.3"/><path d="M8 4.5V8l2.3 1.5"/></svg>';
-function say(e) {
+function say(e, told) {
   const it = e.of.at(-1), row = e.classList.contains('row'), card = $('card'), foot = el('p', ''), tip = el('i', '');
   foot.insertAdjacentHTML('beforeend', clock); foot.append(age(it.since));
-  card.replaceChildren(tip, ...(it.detail ? it.detail.split('\n').slice(0, 10).map(l => { const p = /^\s*[-*]\s+(.+)/.exec(l); return el('div', p ? 'point' : '', ...inline(p ? p[1] : l)); }) : []), foot);
+  card.replaceChildren(tip, ...(told || it.detail ? (told || it.detail).split('\n').slice(0, 10).map(l => { const p = /^\s*[-*]\s+(.+)/.exec(l); return el('div', p ? 'point' : '', ...inline(p ? p[1] : l)); }) : []), ...(told ? [] : [foot]));
   card.hidden = false;
   const all = $('chyron').getBoundingClientRect(), b = e.getBoundingClientRect(), l = $('list').getBoundingClientRect(), w = card.offsetWidth, h = card.offsetHeight, top = $('chyron').classList.contains('top');
   const middle = (a, n, c, m) => Math.max(Math.min(18, n / 2), Math.min((Math.max(a, c) + Math.min(a + n, c + m)) / 2 - a, n - Math.min(18, n / 2)));
@@ -372,7 +408,7 @@ function draw() {
   const t = topics.find(t => t.id === opened), rows = opened === '+' ? (folded ? tucked : hidden) : t?.rows;
   $('list').hidden = !rows?.length;
   if (!$('list').hidden) {
-    $('list').replaceChildren(...rows.map(r => { const e = el('button', `row ${r.level ?? 'info'} ${r.new ? 'new' : ''}`, el('i', 'dot'), r.text, ...acts(r)); e.of = t ? [t, r] : [r]; e.onclick = () => { spoken = true; r.new = false; r.rows?.forEach(x => x.new = false); if (t) t.new = t.rows.some(x => x.new); draw(); }; return e; }));
+    $('list').replaceChildren(...rows.map(r => { const e = el('button', `row ${r.level ?? 'info'} ${r.new ? 'new' : ''}`, el('i', 'dot'), r.text, ...acts(r)); e.of = t ? [t, r] : [r]; e.onclick = c => { spoken = true; if (r.rows) { r.rows.forEach(x => x.new = false); draw(); } else use(r, t, c.target.closest('.act')?.dataset.i); }; return e; }));
     const line = folded ? $('tip') : box, from = [...line.children].find(e => opened === '+' ? e.id === 'more' : e.dataset.id === opened), w = $('chyron').clientWidth;
     $('list').style.left = Math.max(0, Math.min(from ? from.offsetLeft + (folded ? line.offsetLeft : 0) : 50, w - Math.min(400, w))) + 'px';
   } else opened = '';
@@ -488,7 +524,7 @@ $('chyron').addEventListener('contextmenu', e => {
   const at = e.target.closest('.topic, .row'), box = e.target.getBoundingClientRect(), x = e.clientX || box.x + 10, y = e.clientY || box.y + 10;
   if (!at?.of) return menu(x, y, '', general());
   const [t, r] = at.of, it = r ?? t, rows = r ? [r] : t.all ? t.rows : [t], mute = () => { muted.add(r ? rowKey(t, r) : t.id); };
-  menu(x, y, it.text, [...(it.acts ? [...it.acts.map(a => [a, () => rows.forEach(r => r.new = false)]), null] : []), [it.new ? 'Mark as seen' : 'Mark as unseen', () => { const on = !it.new; rows.forEach(r => r.new = on); if (on) due = Date.now() + prefs.every; }], ['Dismiss', () => rows.forEach(r => { r.gone = true; r.new = false; })],
+  menu(x, y, it.text, [...(it.acts ? [...it.acts.map((a, i) => [a.name, () => setTimeout(() => use(it, r && t, i))]), null] : []), [it.new ? 'Mark as seen' : 'Mark as unseen', () => { const on = !it.new; rows.forEach(r => r.new = on); if (on) due = Date.now() + prefs.every; }], ['Dismiss', () => rows.forEach(r => { r.gone = true; r.new = false; })],
     ['Mute', null, [['For 1 hour', () => { mute(); setTimeout(() => { muted.delete(r ? rowKey(t, r) : t.id); draw(); }, 36e5); }], ['Until tomorrow', mute], ['Until I unmute', mute]]], null, ['Chyron', null, general()]]);
 });
 addEventListener('pointerdown', e => { if (!$('menu').contains(e.target)) $('menu').hidden = true; }, true);
@@ -580,7 +616,7 @@ function one([name, verb, ...rest]) {
   const bad = acts.find(a => !a.url === !a.run); if (bad) return `chyron: action "${bad.name}" needs a --url or a --run after it`;
   if (topic ? there && !there.all : there?.all?.length) return `chyron: ${topic || id} is ${topic ? 'an item on the bar, so a topic' : 'a topic, so an item on the bar'} needs another name`;
   if (topic && there?.all.length >= 10 && !there.all.some(r => r.id === id)) return 'chyron: that’s enough items for this page';
-  put({ ...it, id, ...(acts.length ? { acts: acts.map(a => a.name) } : {}) }, topic);
+  put({ ...it, id, ...(acts.length ? { acts } : {}) }, topic);
   const t = topics.find(t => t.id === (topic || id));
   if (t && (!topic || t.rows.some(r => r.id === id))) return '';
   return muted.has(topic || id) || topic && muted.has(topic + '\n' + id) ? '# You muted this, so it doesn’t show. Right-click the TV to unmute it.' : '# You dismissed this, and it has nothing new to say, so it stays away.';
@@ -588,11 +624,11 @@ function one([name, verb, ...rest]) {
 const runs = line => { $('cmd').value = line; $('said').textContent = run(line); };
 $('term').onsubmit = e => { e.preventDefault(); runs($('cmd').value); };
 // The buttons can be used more than once: each time, the last item is news again.
-const anew = line => { const c = each(line).at(-1), at = c.indexOf('--topic'); forget(c[2], at > 0 ? c[at + 1] : ''); };
+const anew = line => { let last; for (const c of each(line)) { const at = c.indexOf('--topic'); last = [c[2], at > 0 ? c[at + 1] : undefined]; playing.delete(keyOf(...last)); } forget(...last); };
 document.querySelectorAll('.chips [data-cmd]').forEach(b => b.onclick = () => { anew(b.dataset.cmd); runs(b.dataset.cmd); });
 document.querySelectorAll('.recipe [data-cmd]').forEach(b => b.onclick = () => { anew(b.dataset.cmd); run(b.dataset.cmd); });
 
-$('show_dot').onclick = async () => { await fold(true); forget('backup'); setTimeout(() => put({ id: 'backup', text: 'Backup failed', level: 'urgent', detail: 'The disk is full. The last good backup is **2 days old**' }), 700); };
+$('show_dot').onclick = async () => { const line = [...document.querySelectorAll('.chips [data-cmd]')].find(b => b.dataset.cmd.includes('backup')).dataset.cmd; await fold(true); anew(line); setTimeout(() => run(line), 700); };
 
 // The same deploy, twice.
 let deploying = 0;
@@ -616,7 +652,7 @@ document.querySelectorAll('[data-os]').forEach(b => b.onclick = () => os(b.datas
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('line').textContent); $('copy').textContent = 'Copied'; } catch { getSelection().selectAllChildren($('line')); $('copy').textContent = 'Selected'; } setTimeout(() => $('copy').textContent = 'Copy', 1600); };
 
 put({ id: 'deployed', text: 'Deployed', level: 'good', quiet: true, detail: 'Version 2.4.1 is on **production**. It took 4 min', since: Date.now() - 26 * 6e4 });
-setTimeout(() => put({ id: 'hello', text: 'Click me, I’m new', level: 'info', detail: 'This is a card. Point at anything here to know more about it.\n- **Click** an item, and it counts as seen\n- **Right-click** it to dismiss or mute it' }), 900);
+setTimeout(() => put({ id: 'hello', text: 'Click me, I’m new', level: 'info', detail: 'This is a card. Point at anything here to know more about it.\n- **Click** an item to open it, or to run its command\n- **Right-click** it to dismiss or mute it' }), 900);
 choose({});
 </script>
 </html>

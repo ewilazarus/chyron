@@ -44,16 +44,22 @@ func (a *app) topicMenu(menu *application.Menu, id string, row *bar.Row) bool {
 	}
 	v := views[i]
 	title, isNew, actions := v.Text, v.New, v.Actions
+	if v.Items != nil {
+		actions = nil
+	}
 	clicked := bar.Row{ID: id, Text: v.Text, URL: v.URL, Topic: true}
 	mark := func(isNew bool) { a.bar.Mark(id, isNew) }
 	dismiss := func() { a.Store.Dismiss(id) }
 	mute := func(until time.Time) { a.Store.Mute(id, until) }
 	if row != nil {
 		title, clicked, actions = row.Text, *row, nil
-		if i := slices.IndexFunc(v.Items, func(it topics.Item) bool { return it.Text == row.Text && it.URL == row.URL }); i >= 0 {
+		if i := slices.IndexFunc(v.Items, func(it topics.Item) bool { return it.ID == row.Item && it.Text == row.Text && it.URL == row.URL }); i >= 0 {
 			actions = v.Items[i].Actions
 		}
-		isNew = slices.ContainsFunc(v.NewItems, func(i int) bool { return v.Items[i].Text == row.Text && v.Items[i].URL == row.URL })
+		isNew = slices.ContainsFunc(v.NewItems, func(i int) bool {
+			it := v.Items[i]
+			return it.ID == row.Item && it.Text == row.Text && it.URL == row.URL
+		})
 		mark = func(isNew bool) { a.bar.MarkRow(*row, isNew) }
 		dismiss = func() { a.bar.DismissRow(*row) }
 		mute = func(until time.Time) { a.bar.MuteRow(*row, until) }

@@ -1,0 +1,75 @@
+<!doctype html><meta charset="utf-8"><title>Chyron</title><link rel="stylesheet" href="style.css">
+<style>
+body, .see-through #card { border: 1px solid rgb(var(--ink) / 9%); border-radius: var(--radius); }
+.see-through body { border: 0; }
+.see-through #card { background: Canvas; } /* what the system draws behind a list */
+/* Where windows can be transparent, a tip points at the item. It sticks out by 8px, as in card.go. */
+#card.left { left: 8px; } #card.top { top: 8px; }
+#arrow { position: absolute; width: 11px; height: 11px; margin: -6.5px; transform: rotate(45deg); background: inherit; border: solid rgb(var(--ink) / 14%); }
+.bottom > #arrow { left: var(--at); top: calc(100% + 1px); border-width: 0 1px 1px 0; border-bottom-right-radius: 2px; }
+.top > #arrow { left: var(--at); top: 0; border-width: 1px 0 0 1px; border-top-left-radius: 2px; }
+.left > #arrow { top: var(--at); left: 0; border-width: 0 0 1px 1px; border-bottom-left-radius: 2px; }
+.right > #arrow { top: var(--at); left: calc(100% + 1px); border-width: 1px 1px 0 0; border-top-right-radius: 2px; }
+#card:not(.top, .bottom, .left, .right) > #arrow { display: none; }
+#card { position: absolute; left: 0; top: 0; width: max-content; padding: .75em 1em .7em; transition: opacity .12s; }
+#card.off { opacity: 0; }
+#detail { max-height: 13.5em; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 10; }
+#detail div { min-height: .6em; } /* an empty line */
+/* The bullet is no text, or WebKit would give it an ellipsis of its own where a long list is cut off. */
+#detail .point { padding-left: 1em; background: radial-gradient(circle at .3em .68em, var(--dim) .14em, transparent .19em); }
+#detail b { font-weight: 700; }
+#detail code { font: .92em ui-monospace, Consolas, monospace; padding: .08em .35em; border-radius: 4px; background: rgb(var(--ink) / 9%); }
+#detail:empty, #note:empty { display: none; }
+#foot { display: flex; align-items: center; gap: .45em; font-size: .87em; color: var(--dim); }
+#detail:not(:empty) + #foot { margin-top: .45em; }
+#note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#foot > :not(:empty) ~ :not(:empty)::before { content: "·"; margin-right: .45em; }
+#stale { flex: none; } #stale:empty { display: none; }
+#age { flex: none; display: flex; align-items: center; } #age:empty { display: none; }
+#age > svg { width: 1em; height: 1em; margin-right: .38em; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+</style>
+<div id="card" class="off"><div id="arrow"></div><div id="detail"></div><div id="foot"><span id="note"></span><span id="age"></span><span id="stale"></span></div></div>
+<template id="clock"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.3"/><path d="M8 4.5V8l2.3 1.5"/></svg></template>
+<script type="module" src="/wails/runtime.js"></script>
+<script src="common.js"></script>
+<script>
+const card = document.getElementById('card');
+function age(since) {
+  const minutes = Math.floor((Date.now() - since) / 60e3), some = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'} ago`;
+  if (!(since > 0)) return ''; // an older version saved it
+  return minutes < 1 ? 'Just now' : minutes < 60 ? `${minutes} min ago` : minutes < 48 * 60 ? some(Math.floor(minutes / 60), 'hour') : some(Math.floor(minutes / 1440), 'day');
+}
+// A little Markdown, because agents write it anyway: bold, code and lists. A link is only its text, because the card goes
+// before it could be clicked. The rest stays as it is, and nothing becomes HTML.
+function inline(text) {
+  const parts = [];
+  let from = 0;
+  for (const m of text.matchAll(/`([^`]+)`|\*\*(?=\S)(.*?\S)\*\*|\[([^\[\]]+)\]\(https?:[^\s()]+\)/g)) {
+    parts.push(text.slice(from, m.index), m[1] ? el('code', '', m[1]) : m[2] ? el('b', '', ...inline(m[2])) : m[3]);
+    from = m.index + m[0].length;
+  }
+  return [...parts, text.slice(from)];
+}
+const markdown = text => text.split('\n').map(line => {
+  const point = /^\s*[-*]\s+(.+)/.exec(line);
+  return el('div', point ? 'point' : '', ...inline(point ? point[1] : line));
+});
+// Called from Go. The answer is the size, and then the window shows.
+function render(c) {
+  document.getElementById('detail').replaceChildren(...c.detail ? markdown(c.detail) : []);
+  document.getElementById('note').textContent = c.note;
+  document.getElementById('stale').textContent = c.stale ? 'stale' : '';
+  const when = age(c.since);
+  document.getElementById('age').replaceChildren(...(when ? [document.getElementById('clock').content.cloneNode(true), when] : []));
+  const border = document.documentElement.classList.contains('see-through') ? 0 : 2; // else it is around the page
+  card.style.maxWidth = c.width - border + 'px';
+  const r = card.getBoundingClientRect();
+  ask('card', { serial: c.serial, w: Math.ceil(r.width) + border, h: Math.ceil(r.height) + border });
+}
+function appear(side, at) {
+  card.className = side;
+  card.style.setProperty('--at', at + 'px');
+}
+const leave = () => card.classList.add('off');
+start('card');
+</script>

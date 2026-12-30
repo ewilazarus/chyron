@@ -110,6 +110,15 @@ function look(s) {
   document.documentElement.style.setProperty('--radius', s.radius + 'px');
   for (const [name, value] of Object.entries(s.colors)) document.documentElement.style.setProperty('--' + name, value); // empty removes it
 }
+// Go shows a card about what the pointer is on, if there is more to say.
+let told = '';
+function tellSpot(hit) {
+  if (!['bar', 'tip', 'list'].includes(me)) return;
+  const of = hit?.topic ?? hit?.row, r = hit?.getBoundingClientRect(), left = me === 'tip' ? document.getElementById('tip').getBoundingClientRect().left : 0;
+  const spot = JSON.stringify(of ? { id: of.id, text: of.text, index: of.index ?? 0, topic: me !== 'list' || !!of.topic, x: Math.round(r.left - left), w: Math.round(r.width), y: Math.round(r.top) } : {});
+  if (spot === told) return;
+  ask('over', { page: me, spot: told = spot });
+}
 // Go sends the pointer, because hovering doesn't reach a window without focus. x is -1 when it left.
 let button = null; // of an action
 let hot = null, hand = false, px = -1, py = -1;
@@ -134,6 +143,7 @@ function pointer(x, y) {
     hit?.classList.add('hot');
     hot = hit;
   }
+  tellSpot(hit);
   const b = x >= 0 ? document.elementFromPoint(x, y)?.closest('.act') ?? null : null; // a row's buttons are only there now
   if (b === button) return;
   button?.classList.remove('on');

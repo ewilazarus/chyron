@@ -91,7 +91,7 @@ func TestTheLabelOfTheDot(t *testing.T) {
 	w.bar.TipSize(w.win.tip.Serial, 200, 30, false, nil)
 	want(t, "a low one", w.win.tipAt, Rect{2742, 1657, 200, 30})
 
-	w.store.Opened("log")
+	w.store.Seen("log")
 	w.pass(300 * time.Millisecond)
 	want(t, "one was seen, but keeps its place", w.tips(), []string{"prs", "log"})
 	w.store.SeenAll()
@@ -142,7 +142,7 @@ func TestUrgentTopicsStayBesideTheDot(t *testing.T) {
 	w.put(topics.Topic{ID: "flood", Text: "Flood", Level: "urgent"})
 	w.pass(time.Second)
 	want(t, "both", len(w.tips()), 2)
-	w.store.Opened("fire")
+	w.store.Seen("fire")
 	w.pass(time.Second)
 	want(t, "one was seen", w.tips(), []string{"flood"})
 

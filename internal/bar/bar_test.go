@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -28,6 +29,9 @@ type screen struct {
 	rippleAt  Rect
 	opened    bool // the last ShowList was for a list that just opened
 	links     []string
+	card      Card
+	cardAt    Rect
+	arrow     Arrow
 	runs      []string
 	onBar     [2]int
 	onList    [2]int
@@ -46,8 +50,11 @@ func (s *screen) DrawBar(f Frame)             { s.frames = append(s.frames, f) }
 func (s *screen) ShowList(r Rect, rows []Row, opened bool) {
 	s.list, s.rows, s.opened = r, rows, opened
 }
-func (s *screen) HideList()          { s.list, s.rows = Rect{}, nil }
-func (s *screen) MarkOpen(id string) { s.open = id }
+func (s *screen) HideList()                 { s.list, s.rows = Rect{}, nil }
+func (s *screen) DrawCard(c Card)           { s.card = c }
+func (s *screen) PlaceCard(r Rect, a Arrow) { s.cardAt, s.arrow = r, a }
+func (s *screen) HideCard()                 { s.card, s.cardAt = Card{}, Rect{} }
+func (s *screen) MarkOpen(id string)        { s.open = id }
 func (s *screen) MarkRows(id, rows string, isNew bool) {
 	s.marked = append(s.marked, fmt.Sprint(id, " ", rows, " ", isNew))
 }
@@ -349,7 +356,7 @@ func TestNothingOldStaysUnderAParkedPointer(t *testing.T) {
 	w.put(changed)
 	w.pass(5 * time.Second)
 	want(t, "bar", w.win.texts(), "1 PR")
-	want(t, "rows", w.win.rows, []Row{{ID: "prs", Text: "two", URL: "https://x.test/2", New: true}})
+	want(t, "rows", ageless(w.win.rows), []Row{{ID: "prs", Text: "two", URL: "https://x.test/2", New: true}})
 	w.store.Delete("prs")
 	w.pass(5 * time.Second)
 	want(t, "list of a removed topic", w.win.list, Rect{})
@@ -397,7 +404,7 @@ func TestTheRestOpensAsAList(t *testing.T) {
 
 	w.point(170, 1680)
 	w.bar.Click(More, "", 100)
-	want(t, "rows", w.win.rows, []Row{
+	want(t, "rows", ageless(w.win.rows), []Row{
 		{ID: "prs", Text: "2 PRs", New: true, Topic: true, List: true},
 		{ID: "log", Text: "Log", URL: link.URL, New: true, Topic: true}})
 	w.bar.ClickRow(w.win.rows[0])
@@ -683,20 +690,6 @@ func TestClickingARowWithoutALinkClearsItsDotAtOnce(t *testing.T) {
 	want(t, "opened again", w.win.opened, false)
 }
 
-func TestAWorseLevelIsSeenByOpeningTheList(t *testing.T) {
-	w := start(t)
-	quiet := list
-	quiet.Quiet = true
-	w.put(quiet)
-	worse := list
-	worse.Level = "warn"
-	w.put(worse)
-	w.pass(time.Second)
-	want(t, "new", w.bar.IsNew("prs"), true)
-	w.bar.Click("prs", "", 90)
-	want(t, "new after opening", w.bar.IsNew("prs"), false)
-}
-
 func TestDismissingRowsKeepsTheListOpen(t *testing.T) {
 	w := start(t)
 	w.put(list)
@@ -762,13 +755,6 @@ func TestTheLineUnderAList(t *testing.T) {
 	w.pass(5 * time.Second)
 	want(t, "no need to draw it again", len(w.win.frames), drawn)
 
-	worse := list
-	worse.Level = "warn"
-	w.put(worse)
-	w.pass(5 * time.Second)
-	want(t, "worse, without a new row", last().Rows, "1")
-	w.bar.Click("prs", "", 90)
-	want(t, "opened", w.win.marked[2:], []string{"prs 0 false"})
 }
 
 func TestTheLineUnderALongList(t *testing.T) {
@@ -818,4 +804,27 @@ func TestMarkingShowsAtOnceAndQuietly(t *testing.T) {
 	w.pass(time.Second)
 	want(t, "new", cell("fire").New, true)
 	want(t, "beside the dot", w.tips(), []string{"fire"})
+}
+
+func TestATopicIsAsUrgentAsItsWorstItem(t *testing.T) {
+	w := start(t)
+	w.put(link)
+	items := []topics.Item{{Text: "one", Level: "good"}, {Text: "two", Level: "urgent"}}
+	w.put(topics.Topic{ID: "prs", Text: "PRs", Items: items})
+	w.pass(time.Second)
+	first := func() Cell { return w.win.frames[len(w.win.frames)-1].Topics[0] }
+	want(t, "first", first().ID+" "+first().Level, "prs urgent")
+	w.store.SeenRow("prs", items[1])
+	w.pass(time.Second)
+	want(t, "once that was seen", first().ID, "log")
+	want(t, "level", w.win.frames[len(w.win.frames)-1].Topics[1].Level, "good")
+}
+
+// ageless is for tests in which the time doesn't matter.
+func ageless(rows []Row) []Row {
+	rows = slices.Clone(rows)
+	for i := range rows {
+		rows[i].since = 0
+	}
+	return rows
 }

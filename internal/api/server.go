@@ -87,7 +87,7 @@ func (s *Server) Close() {
 // Running says whether chyron, and not some other program, answers on the port of this computer.
 func Running(port int) bool {
 	c := http.Client{Timeout: time.Second}
-	r, err := c.Get(fmt.Sprintf("http://127.0.0.1:%d/topics", port))
+	r, err := c.Get(fmt.Sprintf("http://127.0.0.1:%d/items", port))
 	if err != nil {
 		return false
 	}

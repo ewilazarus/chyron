@@ -5,6 +5,7 @@ body { border: 1px solid rgb(var(--ink) / 9%); border-radius: var(--radius); pad
 .item > .text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item > small { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); font-size: .92em; }
 body.plain .icon { display: none; }
+.item.stale > :not(.acts) { opacity: .45; }
 .item.hot { background: rgb(var(--ink) / 8%); }
 .item.hot > small { color: var(--seen); }
 .item:not(.hot) > .acts { display: none; }
@@ -23,6 +24,7 @@ function render(rows, opened) {
     if (r.buttons) e.append(acts(r));
     if (r.list) e.append(el('small', '', '›'));
     e.classList.toggle('new', r.new);
+    e.classList.toggle('stale', r.stale);
     e.row = r;
     return e;
   }));
@@ -43,10 +45,10 @@ addEventListener('contextmenu', event => {
   ask('menu', { from: 'list', id: row?.id ?? '', row: row ? JSON.stringify(row) : '', x: event.clientX, y: event.clientY });
 });
 document.body.addEventListener('scroll', () => pointer(px, py));
-let told = 0;
+let scrolled = 0;
 addEventListener('wheel', event => {
-  if (event.timeStamp - told < 300) return;
-  told = event.timeStamp;
+  if (event.timeStamp - scrolled < 300) return;
+  scrolled = event.timeStamp;
   ask('scroll');
 }, { passive: true });
 start('list');

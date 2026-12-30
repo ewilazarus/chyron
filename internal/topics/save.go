@@ -22,6 +22,14 @@ func Load(path string, now func() time.Time) (*Store, error) {
 		return s, err
 	}
 	s.entries = slices.DeleteFunc(from.Entries, func(e *entry) bool { return e == nil })
+	for _, e := range s.entries {
+		if e.Empty {
+			e.Topic.Items = []Item{}
+		}
+		if e.RowPosted == nil && !e.Updated.IsZero() { // from before version 3
+			e.posted(e.Topic.Items, e.Updated)
+		}
+	}
 	if from.Mutes != nil {
 		s.mutes = from.Mutes
 	}

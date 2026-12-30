@@ -39,7 +39,7 @@ func (a *app) pages() http.Handler {
 	number := func(s string) int { n, _ := strconv.Atoi(s); return n }
 
 	on("ready", func(get func(string) string) any {
-		map[string]*atomic.Bool{"bar": &a.barReady, "list": &a.listReady, "dot": &a.dotReady, "tip": &a.tipReady, "ripple": &a.rippleReady}[get("page")].Store(true)
+		map[string]*atomic.Bool{"bar": &a.barReady, "list": &a.listReady, "dot": &a.dotReady, "tip": &a.tipReady, "card": &a.cardReady, "ripple": &a.rippleReady}[get("page")].Store(true)
 		if a.running.Load() { // the page had to reload and is empty, which happens after sleep
 			a.run(func() { a.show(a.live.Get()) })
 		}
@@ -81,8 +81,19 @@ func (a *app) pages() http.Handler {
 		}
 		return nil
 	})
+	on("over", func(get func(string) string) any {
+		var s bar.Spot
+		json.Unmarshal([]byte(get("spot")), &s)
+		a.run(func() { a.bar.Over(get("page"), s) })
+		return nil
+	})
+	on("card", func(get func(string) string) any {
+		a.run(func() { a.bar.CardSize(number(get("serial")), number(get("w")), number(get("h"))) })
+		return nil
+	})
 	on("scroll", func(get func(string) string) any { a.run(a.bar.Scrolled); return nil })
 	on("menu", func(get func(string) string) any {
+		a.run(a.bar.NoCard)
 		window, x := a.win.bar, number(get("x"))
 		switch get("from") {
 		case "list":
@@ -163,8 +174,8 @@ func (a *app) pages() http.Handler {
 		}
 		if row := get("row"); row != "" {
 			it := topics.Item{Text: get("text")}
-			if row != it.Text { // then it is known by its link
-				it.URL = row
+			if row != it.Text { // then it is known by its id or link, which are the same here
+				it.ID = row
 			}
 			a.Store.MuteRow(get("id"), it, until)
 		} else {
@@ -214,7 +225,7 @@ func (a *app) example(token string) string {
 		}
 		header = ` -H "Authorization: Bearer ` + token + `"`
 	}
-	return fmt.Sprintf(`curl -X PUT http://%s:%d/topics/hello%s -d '{"text": "Hello"}'`, host, s.Port, header)
+	return fmt.Sprintf(`curl -X PUT http://%s:%d/items/hello%s -d '{"text": "Hello"}'`, host, s.Port, header)
 }
 
 type muted struct {

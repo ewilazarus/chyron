@@ -1,9 +1,13 @@
 package topics
 
 import (
+	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -97,18 +101,17 @@ func TestWhatIsNew(t *testing.T) {
 		"other text":          {plain, with(plain, func(t *Topic) { t.Text = "Backup failed" }), true},
 		"other link":          {plain, with(plain, func(t *Topic) { t.URL = "https://x.test/2" }), true},
 		"other command":       {Topic{ID: "x", Text: "Job", Run: "a"}, Topic{ID: "x", Text: "Job", Run: "b"}, true},
-		"other level":         {plain, with(plain, func(t *Topic) { t.Level = "info" }), true},
+		"worse level":         {plain, with(plain, func(t *Topic) { t.Level = "warn" }), true},
+		"better level":        {with(plain, func(t *Topic) { t.Level = "warn" }), with(plain, func(t *Topic) { t.Level = "good" }), false},
 		"only another icon":   {plain, with(plain, func(t *Topic) { t.Icon = "f09b" }), false},
 		"quiet text":          {plain, with(plain, func(t *Topic) { t.Text = "50%"; t.Quiet = true }), false},
 		"row added":           {list, with(list, func(t *Topic) { t.Text = "3 PRs"; t.Items = rows("a", "b", "c") }), true},
 		"row gone":            {list, with(list, func(t *Topic) { t.Text = "1 PR"; t.Items = rows("b") }), false},
 		"rows reordered":      {list, with(list, func(t *Topic) { t.Items = rows("b", "a") }), false},
 		"row swapped":         {list, with(list, func(t *Topic) { t.Items = rows("a", "c") }), true},
-		"list got worse":      {list, with(list, func(t *Topic) { t.Level = "warn" }), true},
-		"list got better":     {with(list, func(t *Topic) { t.Level = "warn" }), list, false},
 		"quiet row":           {list, with(list, func(t *Topic) { t.Items = rows("a", "b", "c"); t.Quiet = true }), false},
 		"plain became a list": {plain, list, true},
-		"list became plain":   {list, plain, true},
+		"list without items":  {list, plain, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s, _ := newStore()
@@ -253,28 +256,18 @@ func TestDismissingAListDismissesItsRows(t *testing.T) {
 	want(t, "a row that went and came back", shown(t, s), "a")
 }
 
-func TestADismissedListComesBackWhenItGetsWorse(t *testing.T) {
+func TestADismissedTopicComesBackForWhatIsWorse(t *testing.T) {
 	s, _ := newStore()
-	put(t, s, prs("", "a", "b"))
+	two := rows("a", "b")
+	put(t, s, Topic{ID: "prs", Text: "PRs", Items: two})
 	s.Dismiss("prs")
-	put(t, s, prs("urgent", "a", "b"))
-	want(t, "rows", shown(t, s), "a b")
-	want(t, "new", view(t, s, "prs").New, true)
-
-	s.Dismiss("prs")
-	put(t, s, prs("", "a", "b"))
-	put(t, s, prs("warn", "a", "b", "c"))
-	want(t, "rows when a new one explains it", shown(t, s), "c")
-}
-
-func TestADismissedListThatBecomesAPlainTopic(t *testing.T) {
-	s, _ := newStore()
-	put(t, s, prs("", "a"))
-	s.Dismiss("prs")
-	put(t, s, Topic{ID: "prs", Text: "PRs"})
-	want(t, "topics", ids(s), "prs")
-	put(t, s, prs("", "a"))
-	want(t, "rows", shown(t, s), "a")
+	two = rows("a", "b")
+	two[1].Level = "warn"
+	put(t, s, Topic{ID: "prs", Text: "PRs", Items: two})
+	want(t, "rows", shown(t, s), "b")
+	want(t, "level", view(t, s, "prs").Level, "warn")
+	s.Seen("prs")
+	want(t, "level once seen", view(t, s, "prs").Level, "")
 }
 
 func TestMute(t *testing.T) {
@@ -543,7 +536,6 @@ func TestActions(t *testing.T) {
 		"both":           {Actions: []Action{{Name: "a", URL: "https://x.test", Run: "b"}}},
 		"file":           {Actions: []Action{{Name: "a", URL: "file:///etc/hosts"}}},
 		"too many":       {Actions: make([]Action, maxActions+1)},
-		"list":           {Items: []Item{{Text: "a"}}, Actions: []Action{pr}},
 		"file, in a row": {Items: []Item{{Text: "a", Actions: []Action{{Name: "a", URL: "file:///etc/hosts"}}}}},
 	} {
 		bad.ID, bad.Text = "bad", "Bad"
@@ -551,4 +543,264 @@ func TestActions(t *testing.T) {
 			t.Errorf("%s: accepted", what)
 		}
 	}
+}
+
+func TestDetailsAndTheirAge(t *testing.T) {
+	now := time.Date(2026, 12, 30, 9, 0, 0, 0, time.UTC)
+	s := New(func() time.Time { return now })
+	put := func(detail, note, second string) View {
+		t.Helper()
+		err := s.Put(Topic{ID: "a", Text: "A", Detail: " one\r\ntwo ", Items: []Item{{Text: "x", Detail: detail, Note: note}, {Text: "y", Detail: second}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s.Views()[0]
+	}
+	first := now
+	v := put("d", "1h", "")
+	if v.Detail != "one\ntwo" || !v.Since.Equal(first) || !v.ItemSince[0].Equal(first) {
+		t.Errorf("first: %+v", v)
+	}
+	s.Seen("a")
+	now = now.Add(time.Hour)
+	v = put("d", "2h", "new")
+	if v.New || !v.Since.Equal(first) || !v.ItemSince[0].Equal(first) || !v.ItemSince[1].Equal(now) {
+		t.Errorf("only the second row changed, and a detail is no news: %+v", v)
+	}
+	if s.Put(Topic{ID: "b", Text: "B", Detail: strings.Repeat("x", maxDetail+1)}) == nil {
+		t.Error("a very long detail was accepted")
+	}
+}
+
+func TestARowThatGetsWorseIsNews(t *testing.T) {
+	s := New(time.Now)
+	put := func(level string, quiet bool) {
+		t.Helper()
+		if err := s.Put(Topic{ID: "a", Text: "A", Quiet: quiet, Items: []Item{{Text: "x", Level: level}, {Text: "y"}}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	news := func() string { return fmt.Sprint(s.Views()[0].NewItems) }
+	put("warn", false)
+	s.Seen("a")
+	put("good", false)
+	if news() != "[]" {
+		t.Errorf("better: %s", news())
+	}
+	put("warn", true)
+	if news() != "[]" {
+		t.Errorf("quiet: %s", news())
+	}
+	s.DismissRow("a", Item{Text: "x"})
+	put("urgent", false)
+	if news() != "[0]" || len(s.Views()[0].Items) != 2 {
+		t.Errorf("worse, and dismissed before: %+v", s.Views()[0])
+	}
+	if s.Put(Topic{ID: "b", Text: "B", Items: []Item{{Text: "x", Level: "bad"}}}) == nil {
+		t.Error("an unknown level was accepted")
+	}
+}
+
+func putRow(t *testing.T, s *Store, topic string, it Item) {
+	t.Helper()
+	if err := s.PutItem(topic, it); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func names(s *Store) string {
+	out := []string{}
+	for _, v := range s.Views() {
+		for i, it := range v.Items {
+			mark := ""
+			if slices.Contains(v.NewItems, i) {
+				mark = "*"
+			}
+			out = append(out, it.ID+mark)
+		}
+	}
+	return strings.Join(out, " ")
+}
+
+func TestItemsInATopic(t *testing.T) {
+	s, c := newStore()
+	topic := func(text string) {
+		t.Helper()
+		if err := s.PutTopic("prs", text, "f09b"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	topic("PRs")
+	want(t, "without items", ids(s), "")
+	putRow(t, s, "prs", Item{ID: "1", Text: "one", URL: "https://x.test/1"})
+	putRow(t, s, "prs", Item{ID: "2", Text: "two", Quiet: true})
+	want(t, "items, with the new ones", names(s), "1* 2")
+	s.Seen("prs")
+	since := c.t
+	c.forward(time.Hour)
+
+	putRow(t, s, "prs", Item{ID: "1", Text: "one", URL: "https://x.test/1", Detail: "more", Note: "1h"})
+	want(t, "a detail is no news", names(s), "1 2")
+	want(t, "but it is a change", view(t, s, "prs").ItemSince, []time.Time{c.t, since})
+	putRow(t, s, "prs", Item{ID: "1", Text: "one, reworded", Quiet: true})
+	want(t, "quiet", names(s), "1 2")
+	putRow(t, s, "prs", Item{ID: "1", Text: "one, reworded again"})
+	want(t, "another text, in its place", names(s), "1* 2")
+	s.SeenRow("prs", Item{ID: "1"})
+	want(t, "seen by its id", names(s), "1 2")
+	topic("All PRs")
+	want(t, "a renamed topic", view(t, s, "prs").Text+" "+names(s), "All PRs 1 2")
+
+	s.DismissRow("prs", Item{ID: "2"})
+	want(t, "dismissed", names(s), "1")
+	putRow(t, s, "prs", Item{ID: "2", Text: "two"})
+	want(t, "nothing new to say", names(s), "1")
+	putRow(t, s, "prs", Item{ID: "2", Text: "two", Level: "warn"})
+	want(t, "worse", names(s), "1 2*")
+
+	if err := s.PutItems("prs", []Item{{ID: "2", Text: "two", Level: "warn"}, {ID: "3", Text: "three"}}); err != nil {
+		t.Fatal(err)
+	}
+	want(t, "all at once", names(s), "2* 3*")
+	for what, bad := range map[string][]Item{
+		"no id": {{Text: "x"}}, "no text": {{ID: "x"}}, "ttl": {{ID: "x", Text: "x", TTL: -1}}, "file": {{ID: "x", Text: "x", URL: "file:///x"}},
+		"level": {{ID: "x", Text: "x", Level: "loud"}},
+	} {
+		if s.PutItem("prs", bad[0]) == nil || s.PutItem("", bad[0]) == nil || s.PutItems("prs", bad) == nil {
+			t.Errorf("%s: accepted", what)
+		}
+	}
+	if s.PutItems("prs", []Item{{ID: "1", Text: "a"}, {ID: "1", Text: "b"}}) == nil {
+		t.Error("two items with the same id were accepted")
+	}
+	want(t, "after what was refused", names(s), "2* 3*")
+}
+
+func TestAnItemAndATopicNeedDifferentNames(t *testing.T) {
+	s, _ := newStore()
+	putRow(t, s, "", Item{ID: "a", Text: "one", Note: "2h"})
+	want(t, "note", view(t, s, "a").Note, "2h")
+	if s.PutTopic("a", "A", "") == nil || s.PutItem("a", Item{ID: "1", Text: "x"}) == nil || s.RemoveTopic("a") == nil {
+		t.Error("an item was taken for a topic")
+	}
+	s.PutTopic("b", "B", "")
+	putRow(t, s, "b", Item{ID: "a", Text: "the same name, in a topic"})
+	if s.PutItem("", Item{ID: "b", Text: "x"}) == nil || s.RemoveItem("", "b") == nil {
+		t.Error("a topic was taken for an item")
+	}
+	want(t, "both", ids(s), "a b")
+	if err := errors.Join(s.RemoveItem("", "a"), s.RemoveItem("b", "a"), s.RemoveTopic("b")); err != nil {
+		t.Errorf("removing: %v", err)
+	}
+}
+
+func TestATopicStaysKnownWithoutItems(t *testing.T) {
+	s, c := newStore()
+	s.PutTopic("prs", "PRs", "")
+	putRow(t, s, "prs", Item{ID: "1", Text: "one"})
+	if err := s.RemoveItem("prs", "2"); err == nil || err.Error() != "no such item: 2" {
+		t.Errorf("an item that isn't there: %v", err)
+	}
+	if err := s.RemoveItem("prs", "1"); err != nil {
+		t.Fatal(err)
+	}
+	want(t, "hidden", ids(s), "")
+
+	c.forward(500 * 24 * time.Hour)
+	path := filepath.Join(t.TempDir(), "topics.json")
+	if err := s.Save(path); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Load(path, c.now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want(t, "hidden after a restart, much later", ids(s), "")
+	putRow(t, s, "prs", Item{ID: "3", Text: "three", Quiet: true})
+	want(t, "back", ids(s)+" "+names(s), "prs 3")
+}
+
+func TestItemsInATopicGoByThemselves(t *testing.T) {
+	s, c := newStore()
+	s.PutTopic("prs", "PRs", "")
+	putRow(t, s, "prs", Item{ID: "1", Text: "one", TTL: 60, StaleAfter: 20})
+	putRow(t, s, "prs", Item{ID: "2", Text: "two"})
+	putRow(t, s, "prs", Item{ID: "3", Text: "three", Level: "urgent"})
+	if _, next := s.State(); !next.Equal(c.t.Add(20 * time.Second)) {
+		t.Errorf("next change: %v", next)
+	}
+	c.forward(30 * time.Second)
+	want(t, "stale", view(t, s, "prs").ItemStale, []bool{true, false, false})
+	if _, next := s.State(); !next.Equal(c.t.Add(30 * time.Second)) {
+		t.Errorf("next change: %v", next)
+	}
+	c.forward(30 * time.Second)
+	want(t, "after a minute", names(s), "2* 3*")
+	s.PutTopic("prs", "Other", "") // that doesn't renew them
+	c.forward(24 * time.Hour)
+	want(t, "after a day, only what is urgent", names(s), "3*")
+	s.DismissRow("prs", Item{ID: "3"})
+	c.forward(28 * 24 * time.Hour)
+	putRow(t, s, "prs", Item{ID: "3", Text: "three", Level: "urgent"})
+	want(t, "still dismissed after weeks", names(s), "")
+}
+
+func TestListsFromBeforeVersion3(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "topics.json")
+	c := &clock{time.Date(2026, 12, 30, 9, 0, 0, 0, time.UTC)}
+	old := `{"entries":[{"topic":{"id":"prs","text":"PRs","level":"warn","items":[{"text":"a","url":"https://x.test/a"}]},"updated":"2026-12-30T08:00:00Z","new_rows":{"https://x.test/a":true}}],"mutes":{}}`
+	if err := os.WriteFile(path, []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Load(path, c.now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want(t, "rows", shown(t, s), "a")
+	putRow(t, s, "prs", Item{ID: "b", Text: "b"})
+	want(t, "as a topic", shown(t, s), "a b")
+	c.forward(23 * time.Hour)
+	want(t, "a day after it was posted", shown(t, s), "b")
+}
+
+func TestAnItemMakesItsTopic(t *testing.T) {
+	s, _ := newStore()
+	putRow(t, s, "prs", Item{ID: "1", Text: "one", Quiet: true})
+	want(t, "text", view(t, s, "prs").Text, "prs")
+	want(t, "new, with a quiet item", view(t, s, "prs").New, false)
+	s.PutTopic("prs", "PRs for review", "f09b")
+	putRow(t, s, "prs", Item{ID: "2", Text: "two"})
+	want(t, "named later", view(t, s, "prs").Text+" "+names(s), "PRs for review 1 2*")
+
+	s.RemoveItem("prs", "1")
+	s.RemoveItem("prs", "2")
+	want(t, "without items", ids(s), "")
+	putRow(t, s, "prs", Item{ID: "3", Text: "three"})
+	want(t, "its text is remembered", view(t, s, "prs").Text, "PRs for review")
+
+	s.RemoveItem("prs", "3")
+	putRow(t, s, "", Item{ID: "prs", Text: "by itself"})
+	want(t, "an item can have the name of a topic nobody sees", view(t, s, "prs").Text, "by itself")
+}
+
+func TestManyAgentsMakeTheSameTopic(t *testing.T) {
+	s, _ := newStore()
+	var wait sync.WaitGroup
+	for i := range 40 {
+		wait.Go(func() {
+			s.PutTopic("prs", "PRs", "")
+			s.PutItem("prs", Item{ID: fmt.Sprint(i), Text: "x"})
+		})
+	}
+	wait.Wait()
+	want(t, "items", len(view(t, s, "prs").Items), 40)
+}
+
+func TestHiddenTopicsMakeRoom(t *testing.T) {
+	s, _ := newStore()
+	for i := range maxTopics {
+		s.PutTopic(fmt.Sprint(i), "x", "")
+	}
+	putRow(t, s, "prs", Item{ID: "1", Text: "one"})
+	want(t, "topics", ids(s), "prs")
 }

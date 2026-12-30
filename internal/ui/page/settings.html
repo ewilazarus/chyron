@@ -130,13 +130,13 @@ main .link:hover { background: none; text-decoration: underline; }
     </div>
     <h2>Behavior</h2>
     <div class="card">
-      <label class="row"><span>Show urgent topics beside the dot<small id="urgent_about"></small></span><input id="show_urgent" type="checkbox"></label>
+      <label class="row"><span>Show urgent items beside the dot<small id="urgent_about"></small></span><input id="show_urgent" type="checkbox"></label>
       <label class="row"><span>Show over full-screen apps</span><input id="over_full_screen" type="checkbox"></label>
       <label class="row"><span>Start at login</span><input id="start_at_login" type="checkbox"></label>
     </div>
     <h2>Glow</h2>
     <div class="card">
-      <div class="row"><span>New topics glow<small id="glow_about"></small></span><div class="choice"><label><input type="radio" name="glow_repeat" value="">Once</label><label><input type="radio" name="glow_repeat" value="1">Until seen</label></div></div>
+      <div class="row"><span>New items glow<small id="glow_about"></small></span><div class="choice"><label><input type="radio" name="glow_repeat" value="">Once</label><label><input type="radio" name="glow_repeat" value="1">Until seen</label></div></div>
       <label class="row" id="glow_time"><span>Seconds between glows<small>From 5 to 3600, which is an hour</small></span><input id="glow_every" type="number" min="5" max="3600" step="5" data-steps></label>
     </div>
     <h2>Files</h2>
@@ -157,7 +157,7 @@ main .link:hover { background: none; text-decoration: underline; }
     </div>
     <h2>Colors</h2>
     <div class="card" id="levels"></div>
-    <div class="after"><span>The dot of a new topic has the color of its level.</span><button id="own">Restore defaults</button></div>
+    <div class="after"><span>The dot of a new item has the color of its level.</span><button id="own">Restore defaults</button></div>
   </section>
   <section id="shortcuts"><h1>Shortcuts</h1>
     <div class="card" id="actions"></div>
@@ -172,12 +172,12 @@ main .link:hover { background: none; text-decoration: underline; }
     <h2>Try it</h2>
     <div class="card">
       <div class="row"><span>Example request<small><code id="example"></code></small></span><button id="copy_example">Copy</button></div>
-      <div class="row"><span>Test topic<small>Puts a sample on the bar for ten minutes</small></span><button id="test">Send</button></div>
+      <div class="row"><span>Test item<small>Puts a sample on the bar for ten minutes</small></span><button id="test">Send</button></div>
     </div>
   </section>
   <section id="muted"><h1>Muted</h1>
     <div class="card" id="mutes"></div>
-    <div class="empty" id="no_mutes"><b>&#xf0f3;</b>Nothing is muted<small class="wrap">To mute something, right-click a topic on the bar, or a row of a list.</small></div>
+    <div class="empty" id="no_mutes"><b>&#xf0f3;</b>Nothing is muted<small class="wrap">To mute something, right-click an item or a topic.</small></div>
     <div class="after" id="after_mutes"><span id="undo_text"></span><button id="undo">Undo</button><button id="unmute_all">Unmute all</button></div>
   </section>
   <section id="about"><h1>About</h1>

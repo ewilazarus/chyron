@@ -5,14 +5,16 @@ description: Use when something should be shown on the user's chyron bar (the th
 
 # Chyron
 
-Chyron is a thin bar on the edge of the user's screen. You put **topics** on it with a command or an HTTP request.
-Each topic has an id, and posting to the same id replaces the whole topic.
+Chyron is a thin bar on the edge of the user's screen. You put **items** on it with a command or an HTTP request. An item is on the bar by itself,
+or in a **topic**, which is a named list. Each item has an id, and posting to the same id replaces the whole item.
+
+This is for version 3 or later. If `chyron version` says 2, `--topic`, `--detail` and `--note` don't exist: ask the user to run `chyron update`.
 
 ## Quick start
 
 ```sh
 chyron set myapp/build --text "Build failed: 3 tests" --icon f00d --level warn --url https://example.com/run/42
-chyron list               # what is on the bar now; * marks what the user hasn't seen
+chyron list               # what is there now; * marks what the user hasn't seen
 chyron rm myapp/build     # take it off
 ```
 
@@ -25,8 +27,8 @@ Use `chyron list`.
 
 - **One stable id per subject**, such as `myapp/build`. Update it as things change; don't make an id per event.
 - **Send everything every time.** What you leave out is cleared, not kept.
-- **Keep the text short**, with the outcome first. It is put on one line.
-- **Remove a topic when it no longer matters.** Otherwise it goes after a day, or never if it is `urgent`.
+- **Keep the text short**, with the outcome first. It is put on one line. The rest goes in `--detail`.
+- **Remove an item when it no longer matters.** Otherwise it goes after a day, or never if it is `urgent`.
 - **Don't `rm` and then `set` to update.** That forgets that the user saw or dismissed it. Just `set` again.
 
 | Level | For |
@@ -36,37 +38,55 @@ Use `chyron list`.
 | `warn` | needs attention, but not now |
 | `urgent` | the user must act now; stays until removed, unless it has a `--ttl` |
 
+## Details
+
+`--detail` is for what the user wants to know before deciding what to do. It shows in a card when they point at the item:
+
+```sh
+chyron set review-114 --text "Review of #114 done" --level good --url https://github.com/me/app/pull/114 \
+  --detail '2 comments, **1 blocking**
+- `refreshToken()` ignores a 401
+- Rename the test'
+```
+
+- About ten short lines fit. `**bold**`, `` `code` `` and lists with `-` work; other Markdown shows as it is written.
+- In a shell, put it in single quotes, or the backticks run as a command.
+- A link in it can't be clicked. Use `--url` or a button.
+- The card says by itself how long ago the item changed, so leave the time out.
+- `--note` is for a few words, such as `took 38 s`. It is on the card too, and at the end of the row in a topic.
+
 ## Progress
 
-A changed text counts as news and lights the topic up again. Use `--quiet` for the steps, and leave it out for the result:
+A changed text counts as news and lights the item up again. Use `--quiet` for the steps, and leave it out for the result:
 
 ```sh
 chyron set myapp/deploy --text "Deploying: 2 of 5" --quiet --stale-after 600
 chyron set myapp/deploy --text "Deployed" --level good --ttl 3600
 ```
 
-`--stale-after` dims the topic if the updates stop, so a crashed script doesn't look busy.
+`--stale-after` dims the item if the updates stop, so a crashed script doesn't look busy.
 
-## Lists
+## Topics
 
-Repeat `--item "TEXT|LINK"`, once per row:
+Use a topic for several things of the same kind, such as pull requests. Add `--topic` to put an item in one:
 
 ```sh
-chyron set prs --text "PRs for review" --icon f09b \
-  --item "#114 Fix token refresh|https://example.com/114" \
-  --item "#117 Add export|https://example.com/117"
+chyron topic prs --text "PRs for review" --icon f09b     # its name and icon; safe to run again
+chyron set 114 --topic prs --text "#114 Fix token refresh" --url https://example.com/114
+chyron set 117 --topic prs --text "#117 Add export" --url https://example.com/117
+chyron rm 114 --topic prs
 ```
 
-- A row is recognised by its link, or by its text if it has none. Without a link, keep changing details such as ages out of the text, or the
-  row is new each time.
-- Leave the number of rows out of the text: "PRs for review", not "3 PRs for review". The bar draws a piece of a line for each row, and
-  that stays right when the user dismisses one. Above 12 rows the pieces stand for several, so there a number helps.
-- When nothing is left, `chyron rm prs`. A `set` without `--item` makes it a plain topic.
+- **Look at `chyron list` first**, and use a topic that is there if it fits. A name that isn't there makes a new topic, so a typo makes a second list.
+- A new topic shows its id until `chyron topic` gives it a text. If the user has given it one, leave that.
+- An id counts within its topic: `114` in `prs` and `114` in `issues` are two items.
+- Other agents may use the same topic. Change and remove only your own items, and don't run `chyron rm --topic` unless the user asks.
+- Without items, a topic doesn't show. It has no level or link: its color is that of the worst item the user hasn't seen.
+- Leave the number of items out of the topic's text. The bar draws a piece of a line for each.
 
 ## Commands on click
 
-`--run "COMMAND"` on a topic, or `--item "TEXT|run:COMMAND"` on a row, runs a shell command when the user clicks. A topic or row has a link or a
-command, not both.
+`--run "COMMAND"` runs a shell command when the user clicks. An item has a link or a command, not both.
 
 - It runs in the user's home folder, so use absolute paths.
 - Never build the command from text you don't control, such as a pull request's title.
@@ -74,36 +94,34 @@ command, not both.
 
 ## Buttons
 
-When there is more than one thing to do with a topic, give it `--action "NAME|LINK"` or `--action "NAME|run:COMMAND"`, once for each. They show
-when the user points at it:
+When there is more than one thing to do, give the item buttons. Each `--action NAME` is followed by its own `--url` or `--run`:
 
 ```sh
 chyron set review-114 --text "Review of #114 done" --level good \
-  --action "Agent|run:my-agent open 114" --action "PR|https://github.com/me/app/pull/114"
+  --action Agent --run "my-agent open 114" --action PR --url https://github.com/me/app/pull/114
 ```
 
-- In a list, an `--action` belongs to the `--item` before it. The list itself can't have any.
-- A click on the topic or row itself does the first one, unless it has a link or command too. Put what the user most likely wants first.
+- A click on the item itself does the first one, unless it has a link or command too, which goes before the first `--action`. Put what the user most
+  likely wants first.
 - Use one or two words for a name, and two or three buttons. More than 8 are refused.
 - With one thing to do, use `--url` or `--run` instead.
 - The rules for commands above are also for these.
-- A row whose first action is a command, and that has no link, is recognised by its text.
 
 ## HTTP
 
-For rows with an `icon` or a `note`, or where the command isn't installed. The default port is 7788; the user can change it.
+For scripts that have a whole list, or where the command isn't installed. The default port is 7788; the user can change it.
 
 ```sh
-curl -fsS -X PUT http://127.0.0.1:7788/topics/prs -d '{
-  "text": "PRs for review",
-  "items": [{"text": "#114 Fix token refresh", "url": "https://example.com/114", "note": "2h"}]
-}'
-curl -fsS http://127.0.0.1:7788/topics
-curl -fsS -X DELETE http://127.0.0.1:7788/topics/prs
+curl -fsS -X PUT http://127.0.0.1:7788/items/myapp%2Fbuild -d '{"text": "Build failed", "level": "warn"}'
+curl -fsS -X PUT http://127.0.0.1:7788/topics/prs -d '{"text": "PRs for review", "icon": "f09b"}'
+curl -fsS -X PUT http://127.0.0.1:7788/topics/prs/items/114 -d '{"text": "#114 Fix token refresh"}'
+curl -fsS -X PUT http://127.0.0.1:7788/topics/prs/items -d '[{"id": "114", "text": "#114 Fix token refresh"}, {"id": "117", "text": "#117 Add export"}]'
+curl -fsS http://127.0.0.1:7788/topics       # and /items for what is on the bar by itself
+curl -fsS -X DELETE http://127.0.0.1:7788/topics/prs/items/114
 ```
 
-- The fields are named like the options, except `items`, `actions` (`[{"name", "url" or "run"}]`, also in an item) and `stale_after`. An unknown field is an error.
-- `"items": []` removes the topic, so a script can send its list as it is.
+- The fields are named like the options, except `actions` (`[{"name", "url" or "run"}]`) and `stale_after`. An unknown field is an error.
+- The fourth one replaces all items of the topic, also those of others. `[]` hides it, so a script can send its list as it is.
 - Write a `/` in an id as `%2F` in the address. The command does this for you.
 - From another machine, the user must allow it in the settings, and you must send `Authorization: Bearer TOKEN`. Commands (`run`) are refused, also in actions.
 
@@ -114,6 +132,7 @@ curl -fsS -X DELETE http://127.0.0.1:7788/topics/prs
 | `chyron isn't running, or doesn't answer` | Tell the user. In a script, ignore the error and carry on |
 | `command not found` | On a Mac, try `~/.local/bin/chyron`. If it isn't installed, ask before installing it; the README says how |
 | `set` worked, but `list` doesn't show it | The user dismissed or muted it. Leave it; don't post it under another id |
-| `no such topic` from `rm` | It was already gone |
+| `no such item` or `no such topic` from `rm` | It was already gone |
+| `… is a topic, so an item on the bar needs another name` | Add `--topic` to put it there, or use another id |
 | `not a full link` | Links need a scheme, such as `https://`. Links to files are refused |
 | No output or exit code in PowerShell | Pipe the command to `Out-Host` |

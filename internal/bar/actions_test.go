@@ -52,3 +52,22 @@ func TestActionsOfARow(t *testing.T) {
 	v := w.store.Views()[0]
 	want(t, "new rows", v.NewItems, "[0]")
 }
+
+func TestActionsOfAnItemInATopic(t *testing.T) {
+	w := start(t)
+	if err := w.store.PutTopic("prs", "PRs", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.store.PutItem("prs", topics.Item{ID: "1", Text: "one", Actions: both, StaleAfter: 60}); err != nil {
+		t.Fatal(err)
+	}
+	w.pass(time.Second)
+	w.bar.Click("prs", "", 0)
+	want(t, "buttons", w.win.rows[0].Buttons, "Agent\nPR")
+	w.pass(2 * time.Minute)
+	w.bar.Click("prs", "", 0)
+	want(t, "stale", w.win.rows[0].Stale, true)
+	w.bar.ClickAction(w.win.rows[0], 0, true)
+	want(t, "runs", w.win.runs, "[prs: open agent]")
+	want(t, "seen, by its id", w.bar.IsNew("prs"), false)
+}

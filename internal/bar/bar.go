@@ -35,6 +35,7 @@ type Look struct {
 	Height   int
 	Margin   int // between the bar or the dot and the edges of the screen
 	TextSize float64
+	Arrows   bool // cards can have one, which takes transparent windows
 
 	HideUrgent bool          // not beside the dot, unless the pointer is there
 	Once       bool          // what is new glows only when it arrives
@@ -68,18 +69,22 @@ type Frame struct {
 // Row is a line of an open list: an item of a topic, or a whole topic in the list behind "+N".
 type Row struct {
 	ID      string `json:"id"`
+	Item    string `json:"item"` // the id of an item, if it has one
 	Text    string `json:"text"`
 	URL     string `json:"url"`
 	Icon    string `json:"icon"`
 	Note    string `json:"note"`
 	Level   string `json:"level"`
 	New     bool   `json:"new"`
+	Stale   bool   `json:"stale"`
 	Topic   bool   `json:"topic"`
 	List    bool   `json:"list"`
 	Index   int    `json:"index"`
 	Buttons string `json:"buttons"` // the names of its actions, one on each line
 	does    string // the actions, which stay here too
 	run     string // stays here: the page says which row was clicked, never what to run
+	detail  string
+	since   int64 // in milliseconds
 }
 
 // Layout answers the page's measurements: which topics to show, by index, and how many are behind "+N".
@@ -106,6 +111,10 @@ type Windows interface {
 	// ShowList opens a list, or brings the open one up to date: then it must not jump.
 	ShowList(r Rect, rows []Row, opened bool)
 	HideList()
+	// DrawCard prepares what there is to say about a topic or a row. CardSize answers with where to put it.
+	DrawCard(Card)
+	PlaceCard(Rect, Arrow)
+	HideCard()
 	MarkOpen(id string)
 	// MarkRows changes the line under a list, without waiting for the next DrawBar. No topic moves.
 	MarkRows(id, rows string, isNew bool)
@@ -154,6 +163,9 @@ type Bar struct {
 	listRect Rect
 	rows     []Row
 
+	spots map[string]Spot // by page, what the pointer is on
+	card  cardState
+
 	x, y          int
 	moved         time.Time
 	inBar, inList bool
@@ -176,7 +188,7 @@ type Bar struct {
 }
 
 func New(s *topics.Store, w Windows, now func() time.Time) *Bar {
-	b := &Bar{store: s, win: w, now: now, changed: make(chan struct{}, 1), running: map[string]string{}}
+	b := &Bar{store: s, win: w, now: now, changed: make(chan struct{}, 1), running: map[string]string{}, spots: map[string]Spot{}}
 	b.Changed()
 	return b
 }
@@ -228,7 +240,7 @@ func (b *Bar) Tick(pointer func() (x, y int)) time.Duration {
 		b.point(pointer, now)
 		wait = b.pointerWait(now)
 	}
-	wait = min(wait, b.label(now), b.remind(now))
+	wait = min(wait, b.label(now), b.remind(now), b.showCard(now))
 	if len(b.changed) > 0 {
 		wait = min(wait, drawEvery)
 	}
@@ -277,7 +289,9 @@ func (b *Bar) draw(now time.Time) {
 		cells = append(cells, Cell{Running: running, ID: v.ID, Text: v.Text, Icon: v.Icon, Level: v.Level, URL: v.URL, List: v.Items != nil,
 			New: v.New, Stale: v.Stale, Rows: pieces(v)})
 		c := &cells[len(cells)-1]
-		c.Buttons, c.does = buttons(v.Actions, v.URL, v.Run)
+		if v.Items == nil {
+			c.Buttons, c.does = buttons(v.Actions, v.URL, v.Run)
+		}
 	}
 	grew := b.grew()
 	if force || len(grew) > 0 || !slices.Equal(cells, b.cells) {
@@ -329,9 +343,6 @@ func pieces(v topics.View) string {
 	line := []byte(strings.Repeat("0", n))
 	for _, i := range v.NewItems {
 		line[i*n/len(v.Items)] = '1'
-	}
-	if v.New && len(v.NewItems) == 0 { // its level got worse, and no row says why
-		return strings.Repeat("1", n)
 	}
 	return string(line)
 }
@@ -425,6 +436,7 @@ func Fit(widths []int, views []topics.View, more, space int) (shown, hidden []in
 // Click is a click on a topic or "+N" at x on the bar. The page sends the link too, so what opens is what was
 // shown, even if the topic has changed since.
 func (b *Bar) Click(id, url string, x int) {
+	b.NoCard()
 	if id == b.open && id != "" {
 		b.closeList()
 		return
@@ -436,7 +448,6 @@ func (b *Bar) Click(id, url string, x int) {
 	v, ok := find(b.store.Views(), id)
 	if ok && v.Items != nil {
 		b.showList(id, x)
-		b.store.Opened(id)
 		b.markRows(id)
 		return
 	}
@@ -455,19 +466,20 @@ func (b *Bar) Click(id, url string, x int) {
 }
 
 func (b *Bar) ClickRow(r Row) {
+	b.NoCard()
 	if r.Topic {
 		b.Click(r.ID, r.URL, b.openAt)
 	} else if r.URL != "" {
 		b.closeList()
 		b.openLink(r.URL)
-		b.store.SeenRow(r.ID, topics.Item{Text: r.Text, URL: r.URL})
+		b.store.SeenRow(r.ID, r.item())
 		b.markRows(r.ID)
 	} else if r.Index >= 0 && r.Index < len(b.rows) {
 		row := b.rows[r.Index]
-		if row.ID != r.ID || row.Text != r.Text {
+		if row.ID != r.ID || row.Item != r.Item || row.Text != r.Text {
 			return
 		}
-		b.store.SeenRow(row.ID, topics.Item{Text: row.Text})
+		b.store.SeenRow(row.ID, row.item())
 		b.markRows(row.ID)
 		if row.run != "" {
 			b.closeList()
@@ -481,13 +493,13 @@ func (b *Bar) ClickRow(r Row) {
 
 // DismissRow takes one row off a list, which stays open for the next one.
 func (b *Bar) DismissRow(r Row) {
-	b.store.DismissRow(r.ID, topics.Item{Text: r.Text, URL: r.URL})
+	b.store.DismissRow(r.ID, r.item())
 	b.rowGone(r)
 }
 
 // MuteRow is DismissRow, but the row stays away until the given time; the zero time means until it is unmuted.
 func (b *Bar) MuteRow(r Row, until time.Time) {
-	b.store.MuteRow(r.ID, topics.Item{Text: r.Text, URL: r.URL}, until)
+	b.store.MuteRow(r.ID, r.item(), until)
 	b.rowGone(r)
 }
 
@@ -504,7 +516,7 @@ func (b *Bar) Mark(id string, isNew bool) {
 
 // MarkRow is Mark for one row of a list.
 func (b *Bar) MarkRow(r Row, isNew bool) {
-	it := topics.Item{Text: r.Text, URL: r.URL}
+	it := r.item()
 	if isNew {
 		b.unseen, b.again = r.ID, b.now().Add(b.every())
 		b.store.UnseenRow(r.ID, it)
@@ -583,15 +595,18 @@ func (b *Bar) rowsOf(id string) []Row {
 		}
 		for _, id := range behind {
 			if v, ok := find(views, id); ok {
-				rows = append(rows, Row{ID: id, Text: v.Text, URL: v.URL, Icon: v.Icon, Level: v.Level, New: v.New,
-					Topic: true, List: v.Items != nil}.with(v.Topic.Actions, v.URL, v.Run))
+				rows = append(rows, Row{ID: id, Text: v.Text, URL: v.URL, Icon: v.Icon, Note: v.Note, Stale: v.Stale, Level: v.Level, New: v.New,
+					Topic: true, List: v.Items != nil})
+				if v.Items == nil {
+					rows[len(rows)-1] = rows[len(rows)-1].about(v.Detail, v.Since).with(v.Actions, v.URL, v.Run)
+				}
 			}
 		}
 		return rows
 	}
 	v, _ := find(views, id)
 	for i, it := range v.Items {
-		rows = append(rows, Row{Index: i, run: it.Run, ID: id, Text: it.Text, URL: it.URL, Icon: it.Icon, Note: it.Note, New: slices.Contains(v.NewItems, i)}.with(it.Actions, it.URL, it.Run))
+		rows = append(rows, Row{Index: i, run: it.Run, ID: id, Item: it.ID, Text: it.Text, URL: it.URL, Icon: it.Icon, Note: it.Note, Level: it.Level, Stale: v.ItemStale[i], New: slices.Contains(v.NewItems, i)}.about(it.Detail, v.ItemSince[i]).with(it.Actions, it.URL, it.Run))
 	}
 	return rows
 }

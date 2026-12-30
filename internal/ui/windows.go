@@ -13,9 +13,9 @@ import (
 
 // windows draws what package bar decides. The pages answer through /ui/... in pages.go.
 type windows struct {
-	bar, list, dot, tip *application.WebviewWindow
-	ripple              *application.WebviewWindow // nil where windows can't be transparent
-	run                 func(id, command string)
+	bar, list, dot, tip, card *application.WebviewWindow
+	ripple                    *application.WebviewWindow // nil where windows can't be transparent
+	run                       func(id, command string)
 
 	barHand, listHand, dotHand, tipHand atomic.Bool // the pointer is on something to click
 
@@ -26,6 +26,7 @@ type windows struct {
 	rolledUp            time.Time
 	tipEnd              *time.Timer // hides or crops the strip once that can't be seen
 	tipWide             int
+	cardEnd             *time.Timer // hides the card once it has faded
 }
 
 func call(w *application.WebviewWindow, f string, args ...any) {
@@ -205,6 +206,24 @@ func (w *windows) hand() bool {
 func (w *windows) ShowList(r bar.Rect, rows []bar.Row, opened bool) {
 	call(w.list, "render", rows, opened)
 	place(w.list, r)
+}
+
+func (w *windows) DrawCard(c bar.Card) { call(w.card, "render", c) }
+
+func (w *windows) PlaceCard(r bar.Rect, arrow bar.Arrow) {
+	if w.cardEnd != nil {
+		w.cardEnd.Stop()
+	}
+	place(w.card, r)
+	call(w.card, "appear", arrow.Side, arrow.At)
+}
+
+func (w *windows) HideCard() {
+	if w.cardEnd != nil {
+		w.cardEnd.Stop()
+	}
+	call(w.card, "leave")
+	w.cardEnd = time.AfterFunc(140*time.Millisecond, func() { w.card.Hide() })
 }
 
 func (w *windows) Run(id, command string) { w.run(id, command) }

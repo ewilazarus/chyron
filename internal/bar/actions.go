@@ -26,6 +26,9 @@ func (r Row) with(actions []topics.Action, link, run string) Row {
 	return r
 }
 
+// item is enough of it for the store to know it.
+func (r Row) item() topics.Item { return topics.Item{ID: r.Item, Text: r.Text, URL: r.URL} }
+
 // ClickAction is a click on the nth button of a topic, or of a row of the open list. It does what was shown.
 func (b *Bar) ClickAction(clicked Row, n int, inList bool) {
 	rows := b.rows
@@ -46,13 +49,14 @@ func (b *Bar) ClickAction(clicked Row, n int, inList bool) {
 
 // Do is also for the menu, where the list may have closed meanwhile.
 func (b *Bar) Do(r Row, a topics.Action) {
+	b.NoCard()
 	b.closeList()
 	b.openLink(a.URL)
 	if a.Run != "" {
 		b.run(r.ID, r.Text, a.Run)
 	}
 	if !r.Topic {
-		b.store.SeenRow(r.ID, topics.Item{Text: r.Text, URL: r.URL})
+		b.store.SeenRow(r.ID, r.item())
 		b.markRows(r.ID)
 	} else if v, ok := find(b.store.Views(), r.ID); ok && b.asDrawn(v) {
 		b.store.Seen(r.ID)

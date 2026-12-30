@@ -26,7 +26,7 @@ chyron set tests --text "Tests passed" --level good
 
 That's the whole integration: no account, no cloud, nothing to configure. It runs on macOS and Windows.
 
-<p align="center"><img src=".github/demo.svg" width="100%" alt="A new topic glows on the bar. A click folds the bar into a dot. When a backup fails, the dot sends out a ripple, and the topic stays beside it. With the pointer there, everything new shows, and a click opens the bar again." /></p>
+<p align="center"><img src=".github/demo.svg" width="100%" alt="A new item glows on the bar. A click folds the bar into a dot. When a backup fails, the dot sends out a ripple, and the item stays beside it. With the pointer there, everything new shows, and a click opens the bar again." /></p>
 
 #### Why not just a notification?
 
@@ -51,18 +51,19 @@ things change. What's new is bright, what you've seen turns grey, and a click ta
 
 **📣 Put anything on it**
 
-- **Lines** with an icon, a link and a level, from *good* to *urgent*, each with its own color
-- **Lists:** "PRs for review" opens into the pull requests, each with its own link
+- **Items** with an icon, a link and a level, from *good* to *urgent*, each with its own color
+- **Topics:** "PRs for review" opens into a list of items, and is there only while it has any
+- **Details:** point at an item and a card says more about it, and how old it is
+- **Buttons:** an item can have several, such as opening the agent *or* the pull request
 - **Commands:** a click can run one, so "Nightly job failed" can also be the way to retry it
-- **Buttons:** point at a topic or a row and it shows what you can do with it, such as opening the agent *or* the pull request
 - **Progress** that updates quietly, and dims by itself if the script behind it dies
 
 **👀 Notice what matters**
 
-- **New topics glow** when they arrive, and again every 30 seconds until you've seen them. You can change how often, or have them glow only once
-- **Only real news counts:** a list lights up for a new row, not because one went away
-- **Dismiss, mute or mark as unseen** any topic, or a single row of a list. Mute for an hour, until tomorrow or for good
-- **A dismissed topic stays away** until it has something new to say
+- **New items glow** when they arrive, and again every 30 seconds until you've seen them. You can change how often, or have them glow only once
+- **Only real news counts:** a topic lights up for a new item, not because one went away
+- **Dismiss, mute or mark as unseen** any item, or a whole topic. Mute for an hour, until tomorrow or for good
+- **A dismissed item stays away** until it has something new to say
 
 **🫥 Forget it's there**
 
@@ -120,15 +121,34 @@ Posting to the same name replaces what was there, so you always see the latest r
 
 #### See the pull requests that wait for you
 
-With the [GitHub CLI](https://cli.github.com), run this every few minutes, for example with `cron`:
+Give the topic a name and an icon, once:
+
+```sh
+chyron topic prs --text "PRs for review" --icon f09b
+```
+
+Then, with the [GitHub CLI](https://cli.github.com), run this every few minutes, for example with `cron`:
 
 ```sh
 gh search prs --review-requested=@me --state=open --json number,title,url \
-  --jq '{text: "PRs for review", icon: "f09b", items: map({text: "#\(.number) \(.title)", url})}' |
-  curl -fsS -X PUT http://127.0.0.1:7788/topics/prs -d @-
+  --jq 'map({id: .url, text: "#\(.number) \(.title)", url})' |
+  curl -fsS -X PUT http://127.0.0.1:7788/topics/prs/items -d @-
 ```
 
-New ones light up, and the topic goes away when nothing is left to review.
+New ones light up, and the topic hides when nothing is left to review.
+
+#### Collect things in a topic
+
+Anything can add to a topic, one item at a time. If the topic isn't there, it's made:
+
+```sh
+chyron set import --topic jobs --text "Import failed" --level warn --run "my-jobs retry import"
+chyron set export --topic jobs --text "Export done" --level good
+chyron rm export --topic jobs
+```
+
+`chyron topic jobs --text "Nightly jobs"` gives it a better name than "jobs", before or after. The topic has the color of the worst thing in
+it that you haven't seen.
 
 #### Let your AI agent tell you when it's done, or stuck
 
@@ -156,12 +176,13 @@ An agent has reviewed a pull request. Do you want to talk to the agent, or see t
 
 ```sh
 chyron set review-114 --text "Review of #114 done" --level good \
-  --action "Agent|run:my-agent open 114" \
-  --action "PR|https://github.com/me/app/pull/114"
+  --detail "2 comments, **1 blocking**" \
+  --action Agent --run "my-agent open 114" \
+  --action PR --url "https://github.com/me/app/pull/114"
 ```
 
-Point at the topic and it grows to show the buttons. Clicking the topic itself does the first one. Rows of a list can have them too: an
-`--action` belongs to the `--item` before it.
+Point at the item and it grows to show the buttons, with the detail in a card. Clicking the item itself does the first one. It's the same for an
+item in a topic.
 
 #### Show progress without the noise
 
@@ -170,14 +191,14 @@ chyron set deploy --text "Deploying: 2 of 5" --quiet --stale-after 600
 chyron set deploy --text "Deployed" --level good --ttl 3600
 ```
 
-The steps are `--quiet`, so only the result lights up. If the updates stop for ten minutes, the topic dims.
+The steps are `--quiet`, so only the result lights up. If the updates stop for ten minutes, the item dims.
 
 #### Hear from your other machines
 
 Turn on Settings → Connection → *Accept from other machines*, and a server at home can post too:
 
 ```sh
-curl -X PUT http://my-mac:7788/topics/backup \
+curl -X PUT http://my-mac:7788/items/backup \
   -H "Authorization: Bearer $TOKEN" \
   -d '{"text": "Backup failed", "level": "urgent"}'
 ```
@@ -188,15 +209,16 @@ curl -X PUT http://my-mac:7788/topics/backup \
 
 | | |
 |---|---|
-| **Click a topic** | Opens its link, runs its command, or opens its list |
-| **Point at a topic or a row** | Shows its buttons, if it has any. They're in the right-click menu too |
-| **The line under a list** | Has a piece for each row. Lit ones are new |
-| **Right-click a topic or a row** | Mark it as unseen, dismiss it or mute it |
+| **Click an item** | Opens its link, or runs its command |
+| **Click a topic** | Opens its list |
+| **Point at an item** | Shows its buttons, and a card with its detail, its note and how long ago it changed |
+| **The line under a topic** | Has a piece for each item. Lit ones are new |
+| **Right-click an item or a topic** | Mark it as unseen, dismiss it or mute it. An item's buttons are there too |
 | **The TV** | Folds the bar into a dot. Click the dot to open it again |
-| **The dot** | Its ring has a piece for each topic. Point at it to see what's new, and click a topic as you would on the bar. Urgent topics stay beside it until you've seen them. Drag it to any corner |
+| **The dot** | Its ring has a piece for each item or topic. Point at it to see what's new, and click it as you would on the bar. What's urgent stays beside it until you've seen them. Drag it to any corner |
 | **Right-click the TV** | Mark everything as seen, fold or hide the bar, or quit |
 | **Drag the bar** | Moves it to the top or the bottom, also of another screen |
-| **+N** | Holds the topics that didn't fit |
+| **+N** | Holds what didn't fit |
 | **The gear** | Opens the settings. So does opening Chyron again |
 | **⌃⌥⇧T** (Ctrl+Alt+Shift+T) | Hides and shows the bar. Settings → Shortcuts has more |
 
@@ -210,24 +232,31 @@ curl -X PUT http://my-mac:7788/topics/backup \
 
 ```
 chyron                      show the bar
-chyron set ID --text TEXT   put a topic on the bar, or replace it
-    --icon CODE             a Nerd Font character or its code, such as f09b
-    --level LEVEL           info, good, warn or urgent
-    --url LINK              opened by a click
-    --run COMMAND           a shell command, run by a click instead of a link
-    --item "TEXT|LINK"      a row of the topic's list; repeat it for more
-    --item "TEXT|run:CMD"   a row that runs a command
-    --action "NAME|LINK"    a button; repeat it for more. After an --item, it
-                            belongs to that row
-    --action "NAME|run:CMD" a button that runs a command
-    --ttl SECONDS           when it disappears (default: a day; urgent stays)
-    --stale-after SECONDS   when it is dimmed as out of date
-    --quiet                 this change is not news
-chyron rm ID                take a topic off the bar
-chyron list                 show the topics; * marks the new ones
+chyron set ITEM [options]   put an item on the bar or in a topic, or replace it
+chyron rm ITEM              take an item off
+chyron topic TOPIC --text TEXT [--icon CODE]
+                              give a topic, which is a list of items, a text and icon
+chyron rm --topic TOPIC     remove a topic with its items
+chyron list                 show everything; * marks what is new
 chyron update               install the latest version, and restart the bar
 chyron version              show which version this is
+
+options of set:
+  --topic TOPIC           the list it is in, made if needed; also for rm
+  --text TEXT             what it says; required
+  --icon CODE             a Nerd Font character or its code, such as f09b
+  --level LEVEL           info, good, warn or urgent
+  --detail TEXT           more about it, shown when you point at it
+  --note TEXT             a few words after the text
+  --url LINK              opened by a click
+  --run COMMAND           a shell command, run by a click instead of a link
+  --action NAME           a button, followed by its own --url or --run
+  --ttl SECONDS           when it disappears (default: a day; urgent stays)
+  --stale-after SECONDS   when it is dimmed as out of date
+  --quiet                 this change is not news
 ```
+
+`set` replaces the whole item: what you leave out is cleared.
 
 </details>
 
@@ -235,29 +264,41 @@ chyron version              show which version this is
 <summary><i>Post over HTTP</i></summary>
 <br/>
 
-Always send the whole topic: it replaces the one with the same id.
+An item is on the bar, or in a topic:
+
+| | |
+|---|---|
+| `PUT /items/{item}` | puts an item on the bar, or replaces it |
+| `PUT /topics/{topic}/items/{item}` | the same in a topic, which is made if it isn't there |
+| `PUT /topics/{topic}/items` | replaces all items of a topic with a list, in which each has an `id` |
+| `PUT /topics/{topic}` | gives a topic its `text` and `icon`, and leaves its items alone |
+| `DELETE` | on an item or a topic, removes it |
+| `GET /items`, `GET /topics` | what is on the bar, and the topics with their items |
 
 ```sh
-curl -X PUT http://127.0.0.1:7788/topics/prs -d '{
-  "text": "PRs for review", "icon": "f09b",
-  "items": [{"text": "#114 Fix token refresh", "url": "https://example.com/114", "note": "2h"}]
-}'
+curl -X PUT http://127.0.0.1:7788/items/tests -d '{"text": "Tests passed", "level": "good"}'
+curl -X PUT http://127.0.0.1:7788/topics/prs -d '{"text": "PRs for review", "icon": "f09b"}'
+curl -X PUT http://127.0.0.1:7788/topics/prs/items/114 -d '{"text": "#114 Fix token refresh", "url": "https://example.com/114"}'
 curl http://127.0.0.1:7788/topics
 curl -X DELETE http://127.0.0.1:7788/topics/prs
 ```
 
-| Field | |
+| Field of an item | |
 |---|---|
 | `text` | required |
 | `icon` | a [Nerd Font](https://www.nerdfonts.com/cheat-sheet) character or its code, such as `f09b` |
 | `level` | `info` (default), `good`, `warn` or `urgent` |
-| `url` | opened by a click, when there is no list |
+| `detail` | more about it, for the card. `**Bold**`, `` `code` `` and lists with `-` work |
+| `note` | a few words, such as `2h`: at the end of a row, or on the card |
+| `url` | opened by a click |
 | `run` | a shell command, run by a click instead of opening a link |
-| `items` | `[{"text", "url" or "run", "icon", "note", "actions"}]`; an empty list removes the topic |
-| `actions` | buttons: `[{"name", "url" or "run"}]`, at most 8. In a list, they belong to the rows. Without a `url` or `run`, a click does the first one |
+| `actions` | buttons: `[{"name", "url" or "run"}]`, at most 8. Without a `url` or `run`, a click does the first one |
 | `quiet` | `true` if this change is not news, such as progress |
 | `ttl` | seconds until it disappears; a day by default, never for `urgent` |
-| `stale_after` | seconds until it is dimmed as out of date |
+| `stale_after` | seconds until it is dimmed as stale, if it isn't posted again |
+
+It answers `204` if it worked, `400` with the reason if something is wrong, and `404` if what you delete isn't there. An item on the bar can't
+have the name of a topic that shows.
 
 </details>
 
@@ -267,14 +308,13 @@ curl -X DELETE http://127.0.0.1:7788/topics/prs
 
 ```sh
 chyron set nightly --text "Nightly job failed" --level warn --run "my-jobs retry nightly"
-chyron set jobs --text "2 failed jobs" --item "Retry import|run:my-jobs retry import" --item "Retry export|run:my-jobs retry export"
 ```
 
-A click runs it in your login shell (`cmd` on Windows), in your home folder, with the topic's id in `CHYRON_TOPIC`. The icon
-is an hourglass while it runs. If it fails, the last line it printed goes on the bar. Buttons (`--action "Retry|run:my-jobs retry"`) work the same way.
+A click runs it in your login shell (`cmd` on Windows), in your home folder, with the name of the item, or of the topic it is in, in `CHYRON_TOPIC`. The icon
+is an hourglass while it runs. If it fails, the last line it printed goes on the bar. Buttons (`--action Retry --run "my-jobs retry"`) work the same way.
 
 **Commands are accepted only from this computer**, whatever the settings say. Other machines can't post them, with or without the token,
-and don't see them in the list of topics.
+and don't see them in what `GET` answers.
 
 </details>
 
@@ -286,7 +326,7 @@ By default only this computer can post. Settings → Connection → *Accept from
 others must send:
 
 ```sh
-curl -X PUT http://my-mac:7788/topics/lab -H "Authorization: Bearer $TOKEN" -d '{"text": "Lab says hi"}'
+curl -X PUT http://my-mac:7788/items/lab -H "Authorization: Bearer $TOKEN" -d '{"text": "Lab says hi"}'
 ```
 
 The traffic is not encrypted. On a network you don't trust, use something like Tailscale. Web pages can never post.
@@ -294,21 +334,38 @@ The traffic is not encrypted. On a network you don't trust, use something like T
 </details>
 
 <details>
-<summary><i>What counts as new, and when dismissed topics come back</i></summary>
+<summary><i>What counts as new, and when dismissed items come back</i></summary>
 <br/>
 
-A topic turns grey once you click it. A list stays new until every new row in it was clicked.
+An item turns grey once you click it. A topic is new until you've clicked every new item in it.
 
-A topic is new when it first arrives, and when its text, level or link changes. A list is new when a row is added or its level gets worse, so a
-count that goes down is not news.
+An item is new when it first arrives, when its text, link or command changes, and when its level gets worse. Another detail, note, icon or button
+is not news.
 
-Clicking an urgent topic also takes it off the bar, unless it has two or more buttons: then it stays, so you can use the others.
+Clicking an urgent item on the bar also takes it off, unless it has two or more buttons: then it stays, so you can use the others.
 
-A dismissed topic stays away until it has something new to say, or nothing was posted to it for a month.
-Dismissing a list dismisses all its rows too: when a row is added, the list comes back with only what wasn't dismissed. If only its level
-gets worse, it comes back with every row.
+A dismissed item stays away until it has something new to say, or nothing was posted to it for a month. Dismissing a topic dismisses all items in
+it. It comes back with the next one that is new, and with only that.
 
-A single row can be dismissed too. It stays away for as long as the list keeps having it, and the list's own text doesn't change.
+A topic without items doesn't show, but keeps its text and icon until you remove it.
+
+</details>
+
+<details>
+<summary><i>Coming from version 2</i></summary>
+<br/>
+
+Version 3 separates items from topics. `chyron set tests --text "Tests passed"` works as before. These have to change:
+
+| Before | Now |
+|---|---|
+| `--item "Fix\|https://…"` | `chyron set ID --topic prs --text "Fix" --url "https://…"` for each |
+| `--action "PR\|https://…"` | `--action PR --url "https://…"` |
+| `--action "Retry\|run:my-jobs retry"` | `--action Retry --run "my-jobs retry"` |
+| `PUT /topics/x` for a single line | `PUT /items/x` |
+| `PUT /topics/x` with `items` | `PUT /topics/x/items` with the list, in which each item has an `id` |
+
+A topic has no level, link or buttons of its own anymore. If your agents use the [skill](SKILL.md), get the new one.
 
 </details>
 

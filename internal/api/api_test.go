@@ -31,31 +31,53 @@ func send(h http.Handler, method, path, body string, change func(*http.Request))
 	return w
 }
 
-func TestPutListDelete(t *testing.T) {
+func TestItemsAndTopics(t *testing.T) {
+	remote := func(r *http.Request) {
+		r.RemoteAddr = "10.0.0.33:5000"
+		r.Header.Set("Authorization", "Bearer "+secret)
+	}
 	_, h := handler()
-	if w := send(h, "PUT", "/topics/prs", `{"text":"1 PR","items":[{"text":"#1","url":"https://x.test/1"}]}`, nil); w.Code != 204 {
-		t.Fatalf("PUT: %d %s", w.Code, w.Body)
-	}
-	w := send(h, "GET", "/topics", "", nil)
-	if w.Code != 200 || !strings.Contains(w.Body.String(), `"id":"prs"`) || !strings.Contains(w.Body.String(), `"new":true`) {
-		t.Errorf("GET: %d %s", w.Code, w.Body)
-	}
-	if w := send(h, "DELETE", "/topics/prs", "", nil); w.Code != 204 {
-		t.Errorf("DELETE: %d", w.Code)
-	}
-	if w := send(h, "DELETE", "/topics/prs", "", nil); w.Code != 404 {
-		t.Errorf("second DELETE: %d", w.Code)
-	}
-	if w := send(h, "GET", "/topics", "", nil); strings.TrimSpace(w.Body.String()) != "[]" {
-		t.Errorf("empty list: %s", w.Body)
-	}
-}
-
-func TestAnEmptyListInJSONRemovesTheTopic(t *testing.T) {
-	s, h := handler()
-	send(h, "PUT", "/topics/prs", `{"text":"1 PR","items":[{"text":"#1"}]}`, nil)
-	if w := send(h, "PUT", "/topics/prs", `{"text":"0 PRs","items":[]}`, nil); w.Code != 204 || len(s.Views()) != 0 {
-		t.Errorf("%d, still %v", w.Code, s.Views())
+	for _, c := range []struct {
+		method, path, body string
+		from               func(*http.Request)
+		code               int
+		says               string
+	}{
+		{"GET", "/items", "", nil, 200, "[]"},
+		{"GET", "/topics", "", nil, 200, "[]"},
+		{"PUT", "/items/x", `{"text":"X","detail":"more"}`, nil, 204, ""},
+		{"GET", "/items", "", nil, 200, `[{"id":"x","text":"X","detail":"more","new":true,"stale":false,"since":"`},
+		{"GET", "/topics", "", nil, 200, "[]"},
+		{"DELETE", "/items/x", "", nil, 204, ""},
+		{"DELETE", "/items/x", "", nil, 404, "no such item: x"},
+		{"DELETE", "/topics/a%2Fb/items/1", "", nil, 404, "no such topic: a/b"},
+		{"PUT", "/topics/a%2Fb", `{"text":"A","level":"warn"}`, nil, 400, "level"},
+		{"PUT", "/topics/a%2Fb", `{}`, nil, 400, "text is required"},
+		{"PUT", "/topics/a%2Fb", `{"text":"A","icon":"f09b"}`, nil, 204, ""},
+		{"GET", "/topics", "", nil, 200, "[]"},
+		{"PUT", "/topics/a%2Fb/items/x%2F1", `{"text":"one"}`, nil, 204, ""},
+		{"GET", "/topics", "", nil, 200, `[{"id":"a/b","text":"A","icon":"f09b","new":true,"items":[{"id":"x/1"`},
+		{"PUT", "/items/a%2Fb", `{"text":"x"}`, nil, 400, "a/b is a topic"},
+		{"PUT", "/topics/a%2Fb/items/2", `{"text":"two","colour":"red"}`, nil, 400, "colour"},
+		{"PUT", "/topics/a%2Fb/items/2", `{"text":"two","level":"warn"}`, remote, 204, ""},
+		{"PUT", "/topics/a%2Fb/items/3", `{"text":"three","run":"true"}`, remote, 403, "command"},
+		{"PUT", "/topics/a%2Fb/items", `[{"id":"3","text":"three","actions":[{"name":"a","run":"true"}]}]`, remote, 403, "command"},
+		{"DELETE", "/topics/a%2Fb/items/x%2F1", "", nil, 204, ""},
+		{"DELETE", "/topics/a%2Fb/items/x%2F1", "", nil, 404, "no such item: x/1"},
+		{"GET", "/topics", "", nil, 200, `"level":"warn","new":true,"items":[{"id":"2","text":"two"`},
+		{"PUT", "/topics/a%2Fb/items", `[{"text":"no id"}]`, nil, 400, "id is required"},
+		{"PUT", "/topics/a%2Fb/items", `[{"id":"5","text":"five"}]`, nil, 204, ""},
+		{"GET", "/topics", "", nil, 200, `"items":[{"id":"5"`},
+		{"PUT", "/topics/a%2Fb/items", `[]`, nil, 204, ""},
+		{"GET", "/topics", "", nil, 200, "[]"},
+		{"DELETE", "/topics/a%2Fb", "", nil, 204, ""},
+		{"DELETE", "/topics/a%2Fb", "", nil, 404, "no such topic: a/b"},
+		{"PUT", "/topics/new/items", `[{"id":"1","text":"one"}]`, nil, 204, ""},
+		{"GET", "/topics", "", nil, 200, `[{"id":"new","text":"new"`},
+	} {
+		if w := send(h, c.method, c.path, c.body, c.from); w.Code != c.code || !strings.Contains(w.Body.String(), c.says) {
+			t.Errorf("%s %s %s: %d %s", c.method, c.path, c.body, w.Code, w.Body)
+		}
 	}
 }
 
@@ -70,7 +92,7 @@ func TestBadRequestsSayWhatIsWrong(t *testing.T) {
 		`{"text":"x","url":"file:///x"}`: "file links",
 		`{"text":"` + strings.Repeat("x", 1<<20) + `"}`: "large",
 	} {
-		w := send(h, "PUT", "/topics/a", body, nil)
+		w := send(h, "PUT", "/items/a", body, nil)
 		if w.Code != 400 || !strings.Contains(w.Body.String(), says) {
 			t.Errorf("%.40s: %d %s", body, w.Code, w.Body)
 		}
@@ -158,25 +180,23 @@ func TestCommandsOnlyFromThisComputer(t *testing.T) {
 		r.RemoteAddr = "10.0.0.33:5000"
 		r.Header.Set("Authorization", "Bearer "+secret)
 	}
-	for _, body := range []string{`{"text":"x","run":"open -a Notes"}`, `{"text":"x","items":[{"text":"a"},{"text":"b","run":"true"}]}`,
-		`{"text":"x","url":"https://x.test","actions":[{"name":"a","run":"true"}]}`,
-		`{"text":"x","items":[{"text":"a","url":"https://x.test","actions":[{"name":"a","run":"true"}]}]}`} {
-		s, h := handler()
-		if w := send(h, "PUT", "/topics/a", body, remote); w.Code != 403 || !strings.Contains(w.Body.String(), "command") || len(s.Views()) != 0 {
-			t.Errorf("other machine: %d %s", w.Code, w.Body)
-		}
-		if w := send(h, "PUT", "/topics/a", body, nil); w.Code != 204 || !s.Views()[0].HasCommand() {
-			t.Errorf("here: %d %s", w.Code, w.Body)
-		}
-		if w := send(h, "GET", "/topics", "", nil); !strings.Contains(w.Body.String(), `"run"`) {
-			t.Errorf("list here: %s", w.Body)
-		}
-		// A command can hold a password, and the way to other machines is not encrypted.
-		if w := send(h, "GET", "/topics", "", remote); w.Code != 200 || strings.Contains(w.Body.String(), `"run"`) {
-			t.Errorf("list for another machine: %s", w.Body)
-		}
-		if w := send(h, "GET", "/topics", "", nil); !strings.Contains(w.Body.String(), `"run"`) {
-			t.Errorf("that must not take them away here: %s", w.Body)
+	for _, body := range []string{`{"text":"x","run":"open -a Notes"}`, `{"text":"x","url":"https://x.test","actions":[{"name":"a","run":"true"}]}`} {
+		for path, list := range map[string]string{"/items/a": "/items", "/topics/t/items/a": "/topics"} {
+			s, h := handler()
+			s.PutTopic("t", "T", "")
+			if w := send(h, "PUT", path, body, remote); w.Code != 403 || !strings.Contains(w.Body.String(), "command") || len(s.Views()) != 0 {
+				t.Errorf("other machine: %d %s", w.Code, w.Body)
+			}
+			if w := send(h, "PUT", path, body, nil); w.Code != 204 {
+				t.Errorf("here: %d %s", w.Code, w.Body)
+			}
+			// A command can hold a password, and the way to other machines is not encrypted.
+			if w := send(h, "GET", list, "", remote); w.Code != 200 || !strings.Contains(w.Body.String(), `"id":"a"`) || strings.Contains(w.Body.String(), `"run"`) {
+				t.Errorf("list for another machine: %s", w.Body)
+			}
+			if w := send(h, "GET", list, "", nil); !strings.Contains(w.Body.String(), `"run"`) {
+				t.Errorf("that must not take them away here: %s", w.Body)
+			}
 		}
 	}
 }

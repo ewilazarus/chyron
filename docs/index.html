@@ -78,6 +78,12 @@ footer { padding: 90px 0 30px; display: flex; flex-wrap: wrap; gap: 8px 26px; fo
 #more { margin-left: auto; }
 #list { position: absolute; bottom: calc(var(--h) + 8px); width: min(400px, 100%); padding: 5px; border-radius: 12px; background: var(--bar); box-shadow: inset 0 0 0 1px var(--edge), 0 18px 50px rgb(0 0 0 / 45%); }
 .row { display: flex; align-items: center; gap: 11px; width: 100%; padding: 9px 12px; border-radius: 8px; text-align: left; color: var(--seen); } .row.new { color: var(--text); } .row:hover { background: rgb(var(--ink) / 8%); }
+.row small { margin-left: auto; color: var(--seen); } .row:hover > .acts ~ small, .row:hover:has(> .acts) > small { display: none; }
+/* The card about the item that the pointer rests on: internal/ui/page/card.html */
+#card { position: absolute; z-index: 2; width: max-content; max-width: min(360px, 100%); padding: .7em 1em; border-radius: 12px; background: var(--bar); color: var(--text); box-shadow: inset 0 0 0 1px var(--edge), 0 18px 50px rgb(0 0 0 / 45%); overflow-wrap: anywhere; }
+#card div { min-height: .6em; } #card .point { padding-left: 1em; background: radial-gradient(circle at .3em .68em, var(--seen) .14em, transparent .19em); } #card code { font-size: .92em; padding: .08em .35em; border-radius: 4px; background: rgb(var(--ink) / 9%); }
+#card p { display: flex; align-items: center; gap: .4em; font-size: .87em; color: var(--seen); } #card div + p { margin-top: .45em; } #card p svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
+#card > i { position: absolute; width: 11px; height: 11px; margin: -5.5px; transform: rotate(45deg); background: var(--bar); border: solid var(--edge); border-width: 0 1px 1px 0; } #card > .up { transform: rotate(225deg); } #card > .left { transform: rotate(135deg); } #card > .right { transform: rotate(-45deg); }
 #open { position: absolute; z-index: 1; left: 0; top: 0; border-radius: 50%; background: var(--bar); } #ring { position: absolute; inset: 0; fill: none; stroke-width: 2.2; stroke-linecap: round; } #ring circle { stroke: rgb(var(--ink) / 20%); } #ring .on { stroke: var(--c); }
 #ripple { position: absolute; left: 0; top: 0; width: var(--h); height: var(--h); border-radius: 50%; pointer-events: none; opacity: 0; background: color-mix(in srgb, var(--c) 22%, transparent); box-shadow: inset 0 0 0 1px var(--c); }
 /* What is left of the bar when it is folded: the dot lies on it, and its topics are where they are on the bar. */
@@ -120,7 +126,7 @@ footer { padding: 90px 0 30px; display: flex; flex-wrap: wrap; gap: 8px 26px; fo
 #menu button { display: flex; justify-content: space-between; gap: 20px; width: 100%; padding: 5px 10px; border-radius: 6px; text-align: left; } #menu button:hover, #menu button:focus { background: #3a78e0; color: #fff; outline: 0; }
 #menu hr { margin: 5px 10px; border: 0; border-top: 1px solid rgb(255 255 255 / 12%); }
 /* The other corners. Only what can be seen takes clicks: the box around it is as wide as the page. */
-#chyron { pointer-events: none; } #chyron > :not(#ripple) { pointer-events: auto; }
+#chyron { pointer-events: none; } #chyron > :not(#ripple, #card) { pointer-events: auto; }
 #bar { touch-action: none; } #open { touch-action: none; cursor: grab; } #open.dragged { cursor: grabbing; }
 #chyron.top { top: var(--m); bottom: auto; } .top #list { bottom: auto; top: calc(var(--h) + 8px); }
 .right #open, .right #ripple { left: auto; right: 0; } .right #tip { left: auto; right: 0; flex-direction: row-reverse; padding: 0 calc(var(--h) + 5px) 0 9px; } .right #tip .topic + .topic::before { left: auto; right: -3px; }
@@ -140,7 +146,7 @@ footer { padding: 90px 0 30px; display: flex; flex-wrap: wrap; gap: 8px 26px; fo
   <form class="term panel" id="term"><div class="prompt"><b aria-hidden="true">$</b><input id="cmd" aria-label="A chyron command" autocomplete="off" autocapitalize="off" spellcheck="false" value='chyron set tests --text "Tests passed" --level good'><button class="go">Run</button></div><div id="said" role="status"></div></form>
   <div class="chips"><span>Run it, and look at the bottom of this page. Or try:</span>
     <button data-cmd='chyron set agent --text "Agent needs you" --level warn'>An agent is stuck</button>
-    <button data-cmd='chyron set prs --text "PRs for review" --item "#114 Fix token refresh" --item "#117 Add export" --item "#121 Update docs"'>Pull requests</button>
+    <button data-cmd='chyron topic prs --text "PRs for review" && chyron set 114 --topic prs --text "#114 Fix token refresh" --level warn --detail "2 comments, **1 blocking**" && chyron set 117 --topic prs --text "#117 Add export" --note 2h && chyron set 121 --topic prs --text "#121 Update docs"'>Pull requests</button>
     <button data-cmd='chyron set backup --text "Backup failed" --level urgent'>Something urgent</button></div>
 </section>
 
@@ -164,28 +170,33 @@ footer { padding: 90px 0 30px; display: flex; flex-wrap: wrap; gap: 8px 26px; fo
 <pre><code>mkdir -p ~/.claude/skills/chyron
 curl -fsSL -o ~/.claude/skills/chyron/SKILL.md \
   https://raw.githubusercontent.com/ewilazarus/chyron/main/SKILL.md</code></pre></div>
-    <div class="recipe panel"><div><h3>Keep your reviews in sight</h3><p>One topic, with a row for each pull request. The line under it shows how many are new. Click it to open the list.</p><button class="again" data-cmd='chyron set prs --text "PRs for review" --item "#114 Fix token refresh" --item "#117 Add export" --item "#121 Update docs" --item "#130 Faster startup"'>Open a pull request</button></div>
-<pre><code>chyron set prs --text "PRs for review" \
-  --item "#114 Fix token refresh|https://example.com/114" \
-  --item "#117 Add export|https://example.com/117"</code></pre></div>
-    <div class="recipe panel"><div><h3>Fix it with a click</h3><p>A topic can open a link, or run a command on your computer.</p><button class="again" data-cmd='chyron set nightly --text "Nightly job failed" --level warn'>Break the nightly job</button></div>
+    <div class="recipe panel"><div><h3>Keep your reviews in sight</h3><p>A topic collects items of the same kind. The line under it shows how many are new. Click it to open the list. When it’s empty, it hides.</p><button class="again" data-cmd='chyron topic prs --text "PRs for review" && chyron set 114 --topic prs --text "#114 Fix token refresh" --level warn --detail "2 comments, **1 blocking**" && chyron set 117 --topic prs --text "#117 Add export" --note 2h && chyron set 121 --topic prs --text "#121 Update docs" && chyron set 130 --topic prs --text "#130 Faster startup"'>Open a pull request</button></div>
+<pre><code>chyron topic prs --text "PRs for review"
+chyron set 114 --topic prs --text "#114 Fix token refresh"
+chyron set 117 --topic prs --text "#117 Add export"</code></pre></div>
+    <div class="recipe panel"><div><h3>Fix it with a click</h3><p>An item can open a link, or run a command on your computer.</p><button class="again" data-cmd='chyron set nightly --text "Nightly job failed" --level warn'>Break the nightly job</button></div>
 <pre><code>chyron set nightly --text "Nightly job failed" \
   --level warn --run "my-jobs retry nightly"</code></pre></div>
-    <div class="recipe panel"><div><h3>Give it buttons</h3><p>An agent has reviewed a pull request. One button opens the agent, the other the pull request. Point at the topic and it makes room for them. Rows of a list can have them too.</p><button class="again" data-cmd='chyron set review --text "Review of #114 done" --level good --action "Agent|run:my-agent open 114" --action "PR|https://example.com/114"'>Finish a review</button></div>
+    <div class="recipe panel"><div><h3>Say more, for when you ask</h3><p>The bar only has the outcome. Point at the item, and a card has the details, with how long ago it changed. Bold, code and lists work.</p><button class="again" data-cmd='chyron set tests --text "Tests failed" --level warn --note "took 38 s" --detail "**2 of 214** failed\n- `TestLogin` timed out\n- `TestExport` got an empty file"'>Fail with details</button></div>
+<pre><code>chyron set tests --text "Tests failed" --level warn \
+  --note "took 38 s" --detail '**2 of 214** failed
+- `TestLogin` timed out
+- `TestExport` got an empty file'</code></pre></div>
+    <div class="recipe panel"><div><h3>Give it buttons</h3><p>An agent has reviewed a pull request. One button opens the agent, the other the pull request. Point at the item and it makes room for them. It’s the same for an item in a topic.</p><button class="again" data-cmd='chyron set review --text "Review of #114 done" --level good --detail "2 comments, **1 blocking**" --action Agent --run "my-agent open 114" --action PR --url https://example.com/114'>Finish a review</button></div>
 <pre><code>chyron set review --text "Review of #114 done" \
-  --action "Agent|run:my-agent open 114" \
-  --action "PR|https://example.com/114"</code></pre></div>
+  --action Agent --run "my-agent open 114" \
+  --action PR --url https://example.com/114</code></pre></div>
   </div>
 </section>
 
 <section id="quiet">
   <h2>Out of your way, until there’s news.</h2>
-  <p class="lead">Fold the bar into a dot, and drag it to any corner of your screen. The bar moves too: drag it to the top or the bottom. Each topic is a piece of its ring. When something new comes in, it sends out a ripple, and what’s urgent stays beside it until you’ve seen it.</p>
-  <p class="lead">Point at the dot to see everything new, and click a topic right there.</p>
+  <p class="lead">Fold the bar into a dot, and drag it to any corner of your screen. The bar moves too: drag it to the top or the bottom. Everything on it is a piece of its ring. When something new comes in, it sends out a ripple, and what’s urgent stays beside it until you’ve seen it.</p>
+  <p class="lead">Point at the dot to see everything new, and click it right there.</p>
   <button class="again" id="show_dot">Fold it, and send some news</button>
   <div class="facts">
-    <div><h3>Only real news lights up</h3><p>Seen topics turn grey. A list lights up for a new row, not because one went away. New topics glow once, or until you’ve seen them: the gear on the bar has the settings, and here they work too.</p></div>
-    <div><h3>You decide what stays</h3><p>Right-click a topic, or a single row, to dismiss it, mute it or mark it as unseen. Dismissed ones come back only when they have something new to say.</p></div>
+    <div><h3>Only real news lights up</h3><p>What you’ve seen turns grey. A topic lights up for a new item, not because one went away. New items glow once, or until you’ve seen them: the gear on the bar has the settings, and here they work too.</p></div>
+    <div><h3>You decide what stays</h3><p>Right-click an item, or a whole topic, to dismiss it, mute it or mark it as unseen. Dismissed ones come back only when they have something new to say.</p></div>
     <div><h3>It stays on your computer</h3><p>No account and no cloud. Only your own machine can post, unless you open it to your network.</p></div>
   </div>
 </section>
@@ -206,6 +217,7 @@ curl -fsSL -o ~/.claude/skills/chyron/SKILL.md \
   <button id="open" aria-label="Open the bar" hidden><svg id="ring" viewBox="0 0 44 44"></svg><svg class="tv" width="22" height="22" viewBox="0 0 16 16"><path d="M5 .9 8 3.9 11 .9M4.3 4.2h7.4a2.6 2.6 0 0 1 2.6 2.6v4.8a2.6 2.6 0 0 1-2.6 2.6H4.3a2.6 2.6 0 0 1-2.6-2.6V6.8a2.6 2.6 0 0 1 2.6-2.6z"/><path class="line" d="M5 11h6"/></svg></button>
   <div id="tip" hidden></div>
   <div id="list" hidden></div>
+  <div id="card" hidden></div>
 </aside>
 <div id="prefs" class="skin" role="dialog" aria-label="Chyron settings" hidden>
   <nav><b>Chyron</b><button data-page="general" aria-pressed="true">General</button><button data-page="appearance" aria-pressed="false">Appearance</button></nav>
@@ -214,8 +226,8 @@ curl -fsSL -o ~/.claude/skills/chyron/SKILL.md \
     <section id="general"><h3>Position</h3><div class="card">
       <div><span>Show as</span><span class="pick" id="shape"><button>Bar</button><button>Dot</button></span></div>
       <div><span>Corner<small>Where the TV is. You can also drag it there</small></span><span id="corners"></span></div></div>
-      <h3>Behavior</h3><div class="card"><label><span>Show urgent topics beside the dot<small id="urgent_about"></small></span><input type="checkbox" id="show_urgent" checked></label></div>
-      <h3>Glow</h3><div class="card"><div><span>New topics glow<small id="glow_about"></small></span><span class="pick" id="repeat"><button>Once</button><button>Until seen</button></span></div>
+      <h3>Behavior</h3><div class="card"><label><span>Show urgent items beside the dot<small id="urgent_about"></small></span><input type="checkbox" id="show_urgent" checked></label></div>
+      <h3>Glow</h3><div class="card"><div><span>New items glow<small id="glow_about"></small></span><span class="pick" id="repeat"><button>Once</button><button>Until seen</button></span></div>
       <label id="glow_time"><span>Seconds between glows</span><input type="number" id="every" min="5" max="3600" step="5" value="30"></label></div></section>
     <section id="appearance" hidden><h3>Theme</h3><div class="card"><div><span>Colors of the bar</span><span class="pick" id="themes"><button>Light</button><button>Dark</button><button>System</button></span></div></div>
       <h3>Size</h3><div class="card"><label><span>Height</span><input type="number" id="height" min="20" max="80" value="50"></label><label><span>Text size</span><input type="number" id="text_size" min="9" max="35" step="0.5" value="15"></label><label><span>Margin</span><input type="number" id="margin" min="0" max="40" value="14"></label></div>
@@ -232,24 +244,20 @@ const el = (tag, cls, ...kids) => { const e = document.createElement(tag); e.cla
 let every = [], topics = [], folded = false, opened = '';
 const ranks = ['urgent', 'warn', 'info', 'good'], worst = ts => ranks.find(l => ts.some(t => t.new && t.level === l));
 // every has all topics, and topics those that show: not the ones that were dismissed or muted.
-const muted = new Set(), rowKey = (t, r) => t.id + '\n' + r.text;
+const muted = new Set(), rowKey = (t, r) => t.id + '\n' + r.id, graver = (a, b) => ({ urgent: 2, warn: 1 }[a] ?? 0) > ({ urgent: 2, warn: 1 }[b] ?? 0);
 function sift() {
-  for (const t of every) if (t.all) { t.rows = t.all.filter(r => !r.gone && !muted.has(rowKey(t, r))); t.new = t.rows.some(r => r.new); }
+  for (const t of every) if (t.all) { t.rows = t.all.filter(r => !r.gone && !muted.has(rowKey(t, r))); t.new = t.rows.some(r => r.new); t.level = worst(t.rows) ?? 'info'; }
   topics = every.filter(t => !t.gone && !muted.has(t.id) && (!t.all || t.rows.length));
 }
-const forget = id => { every = every.filter(t => t.id !== id); draw(); };
-function put(t) {
-  const old = every.find(o => o.id === t.id), had = new Map(old?.all?.map(r => [r.text, r]));
-  if (t.rows) {
-    t.all = t.rows;
-    for (const r of t.all) { r.new = had.get(r.text)?.new ?? !t.quiet; r.gone = had.get(r.text)?.gone; }
-    t.news = t.all.some(r => r.new && !had.has(r.text));
-  } else {
-    t.news = !t.quiet && (!old || old.text !== t.text || old.level !== t.level); t.new = t.news || !!old?.new; t.gone = old?.gone && !t.news;
-  }
-  if (old) every[every.indexOf(old)] = t; else every.push(t);
+const forget = (id, topic) => { const t = topic && every.find(t => t.id === topic); if (t) t.all = t.all?.filter(r => r.id !== id); else if (!topic) every = every.filter(t => t.id !== id); draw(); };
+function put(it, id) { // in a topic, which is made if it isn't there
+  const t = id && (every.find(t => t.id === id) ?? { id, text: id, all: [] }), among = t ? t.all : every, old = among.find(o => o.id === it.id);
+  it.news = !it.quiet && (!old || !!old.all || old.text !== it.text || graver(it.level, old.level)); it.new = it.news || !!old?.new; it.gone = old?.gone && !it.news;
+  it.since ??= old && ['text', 'level', 'detail'].every(k => old[k] === it[k]) ? old.since : Date.now();
+  if (old) among[among.indexOf(old)] = it; else among.push(it);
+  if (t && !every.includes(t)) every.push(t);
   draw();
-  if (t.news && topics.includes(t)) { due = Date.now() + prefs.every; announce([t]); }
+  if (it.news && topics.includes(t || it)) { due = Date.now() + prefs.every; announce([t || it]); }
 }
 function announce(ts) {
   if (!folded) {
@@ -298,14 +306,14 @@ function aim(e) { // the pointer has to rest first, or a topic it only crosses w
   if (want === aimed && !(waiting && want && fast)) return;
   aimed = want; waiting = true; clearTimeout(timer); timer = setTimeout(() => { waiting = false; grow(want); }, 300);
 }
-addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !hold && !from) aim(e); });
-document.documentElement.addEventListener('pointerleave', () => aim(null));
+addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !hold && !from) { aim(e); point(e); } });
+document.documentElement.addEventListener('pointerleave', () => { aim(null); point(null); });
 function button(t) {
   const e = el('button', `topic ${t.level} ${t.new ? 'new' : ''}`, ...(t.rows || !t.new ? [] : [el('i', 'dot')]), el('span', '', t.text));
   if (t.rows) { e.append(el('i', 'rows', ...t.rows.map(r => el('i', r.new ? 'on' : '')))); e.setAttribute('aria-expanded', opened === t.id); }
   e.append(...acts(t));
   e.dataset.id = t.id; e.of = [t];
-  e.onclick = () => { if (t.rows) opened = opened === t.id ? '' : t.id; else { t.new = false; opened = ''; } draw(); };
+  e.onclick = () => { spoken = true; if (t.rows) opened = opened === t.id ? '' : t.id; else { t.new = false; opened = ''; } draw(); };
   return e;
 }
 function rest(ts) {
@@ -313,8 +321,43 @@ function rest(ts) {
   m.onclick = () => { opened = opened === '+' ? '' : '+'; draw(); };
   return m;
 }
+// A card says more about an item, once the pointer rests on it for a while.
+let about = null, spoken = false, speak = 0, hushed = 0;
+const hush = () => { clearTimeout(speak); if (!$('card').hidden) { $('card').hidden = true; hushed = Date.now(); } };
+function inline(text) {
+  const parts = []; let from = 0;
+  for (const m of text.matchAll(/`([^`]+)`|\*\*(?=\S)(.*?\S)\*\*/g)) { parts.push(text.slice(from, m.index), m[1] ? el('code', '', m[1]) : el('b', '', ...inline(m[2]))); from = m.index + m[0].length; }
+  return [...parts, text.slice(from)];
+}
+function age(since) { const m = Math.floor((Date.now() - since) / 6e4); return m < 1 ? 'Just now' : m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} h ago`; }
+const clock = '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.3"/><path d="M8 4.5V8l2.3 1.5"/></svg>';
+function say(e) {
+  const it = e.of.at(-1), row = e.classList.contains('row'), card = $('card'), foot = el('p', '', ...(it.note && (!row || it.acts) ? [it.note + ' ·'] : [])), tip = el('i', '');
+  foot.insertAdjacentHTML('beforeend', clock); foot.append(age(it.since));
+  card.replaceChildren(tip, ...(it.detail ? it.detail.split('\n').slice(0, 10).map(l => { const p = /^\s*[-*]\s+(.+)/.exec(l); return el('div', p ? 'point' : '', ...inline(p ? p[1] : l)); }) : []), foot);
+  card.hidden = false;
+  const all = $('chyron').getBoundingClientRect(), b = e.getBoundingClientRect(), l = $('list').getBoundingClientRect(), w = card.offsetWidth, h = card.offsetHeight, top = $('chyron').classList.contains('top');
+  const middle = (a, n, c, m) => Math.max(Math.min(18, n / 2), Math.min((Math.max(a, c) + Math.min(a + n, c + m)) / 2 - a, n - Math.min(18, n / 2)));
+  let x, y;
+  if (row) {
+    const after = l.right + 9 + w <= all.right;
+    if (!after && l.left - 9 - w < all.left) { card.hidden = true; return; } // there is no room, such as on a phone
+    x = after ? l.right + 9 : l.left - 9 - w; y = top ? b.top : Math.min(b.top, l.bottom - h);
+    tip.className = after ? 'left' : 'right'; tip.style.left = after ? '0' : '100%'; tip.style.top = middle(y, h, b.top, b.height) + 'px';
+  } else {
+    x = Math.max(all.left, Math.min(right() ? b.right - w : b.left, all.right - w)); y = top ? all.bottom + 9 : all.top - 9 - h;
+    tip.className = top ? 'up' : ''; tip.style.top = top ? '0' : '100%'; tip.style.left = middle(x, w, b.left, b.width) + 'px';
+  }
+  card.style.left = x - all.left + 'px'; card.style.top = y - all.top + 'px';
+}
+function point(e) {
+  const on = e?.target.closest?.('#chyron .topic, #chyron .row'), it = on?.of?.at(-1);
+  if (it === about) return;
+  about = it; spoken = false; hush();
+  if (it && !it.all) speak = setTimeout(() => { const now = [...document.querySelectorAll('#chyron .topic, #chyron .row')].find(e => e.of?.at(-1) === it); if (now && !spoken && $('menu').hidden && about === it) say(now); }, Date.now() - hushed < 400 ? 0 : 600);
+}
 function draw() {
-  sift();
+  sift(); hush();
   const box = $('topics'), all = [...topics].sort((a, b) => (b.level === 'urgent') - (a.level === 'urgent')), hidden = [];
   $('bar').hidden = folded; $('open').hidden = !folded;
   const fill = () => {
@@ -329,7 +372,7 @@ function draw() {
   const t = topics.find(t => t.id === opened), rows = opened === '+' ? (folded ? tucked : hidden) : t?.rows;
   $('list').hidden = !rows?.length;
   if (!$('list').hidden) {
-    $('list').replaceChildren(...rows.map(r => { const e = el('button', `row ${r.level ?? 'info'} ${r.new ? 'new' : ''}`, el('i', 'dot'), r.text, ...acts(r)); e.of = t ? [t, r] : [r]; e.onclick = () => { r.new = false; r.rows?.forEach(x => x.new = false); if (t) t.new = t.rows.some(x => x.new); draw(); }; return e; }));
+    $('list').replaceChildren(...rows.map(r => { const e = el('button', `row ${r.level ?? 'info'} ${r.new ? 'new' : ''}`, el('i', 'dot'), r.text, ...acts(r), ...(r.note && t ? [el('small', '', r.note)] : [])); e.of = t ? [t, r] : [r]; e.onclick = () => { spoken = true; r.new = false; r.rows?.forEach(x => x.new = false); if (t) t.new = t.rows.some(x => x.new); draw(); }; return e; }));
     const line = folded ? $('tip') : box, from = [...line.children].find(e => opened === '+' ? e.id === 'more' : e.dataset.id === opened), w = $('chyron').clientWidth;
     $('list').style.left = Math.max(0, Math.min(from ? from.offsetLeft + (folded ? line.offsetLeft : 0) : 50, w - Math.min(400, w))) + 'px';
   } else opened = '';
@@ -408,7 +451,7 @@ $('bar').onpointerdown = e => { if (!e.button && !e.ctrlKey) { hold = e; dragged
 addEventListener('pointermove', e => {
   if (!hold || e.pointerId !== hold.pointerId) return;
   if (!dragged && Math.hypot(e.clientX - hold.clientX, e.clientY - hold.clientY) < 5) return;
-  if (!dragged) { dragged = true; if (opened) { opened = ''; draw(); } $('bar').setPointerCapture(e.pointerId); }
+  if (!dragged) { dragged = true; hush(); if (opened) { opened = ''; draw(); } $('bar').setPointerCapture(e.pointerId); }
   $('bar').style.transform = `translateY(${e.clientY - hold.clientY}px)`;
 });
 const settle = e => {
@@ -425,6 +468,7 @@ addEventListener('click', e => { if (opened && !e.composedPath().includes($('chy
 
 // The menu is about what was clicked: a topic, a row of a list, or else Chyron itself.
 function menu(x, y, title, items) {
+  spoken = true; hush();
   const m = $('menu');
   m.replaceChildren(...(title ? [el('b', '', title)] : []), ...items.map(i => {
     if (!i) return el('hr', '');
@@ -494,32 +538,57 @@ addEventListener('keydown', e => {
   if (e.key === 'Escape') $('menu').hidden = true; else if (to) { e.preventDefault(); all.at((i + to) % all.length).focus(); }
 });
 
-// The terminal understands what the real command does: set, rm and list.
+// The terminal understands what the real command does: set, topic, rm and list.
+const words = line => [...line.matchAll(/"((?:\\.|[^"\\])*)"|'([^']*)'|(\S+)/g)].map(m => m[1]?.replace(/\\(.)/g, (_, c) => c === 'n' ? '\n' : c) ?? m[2] ?? m[3]);
+const each = line => words(line).reduce((all, w) => { if (w === '&&') all.push([]); else all.at(-1).push(w); return all; }, [[]]);
 function run(line) {
-  const words = [...line.matchAll(/"((?:\\.|[^"\\])*)"|'([^']*)'|(\S+)/g)].map(m => m[1]?.replace(/\\(.)/g, '$1') ?? m[2] ?? m[3]);
-  const [name, verb, id, ...rest] = words;
+  let said = '';
+  for (const c of each(line)) { said = one(c); if (/^(chyron:|Try:|This)/.test(said)) break; }
+  return said;
+}
+function one([name, verb, ...rest]) {
   if (name !== 'chyron') return 'This terminal only knows chyron.';
-  if (verb === 'list') return topics.map(t => (t.new ? '* ' : '  ') + t.id + '  ' + t.text).join('\n') || 'Nothing is on the bar.';
-  if (verb === 'rm') { const n = every.length; forget(id); return every.length < n ? '' : 'chyron: no such topic'; }
-  if (verb !== 'set' || !id || id.startsWith('--')) return 'Try: chyron set hello --text "Hello"';
-  const t = { id, level: 'info' }, items = [];
+  const id = rest[0] && !rest[0].startsWith('-') ? rest.shift() : '';
+  if (verb === 'list') return topics.flatMap(t => [(t.new ? '* ' : '  ') + t.id + '  ' + t.text, ...(t.rows ?? []).map(r => (r.new ? '    * ' : '      ') + r.id + '  ' + r.text)]).join('\n') || 'Nothing is on the bar.';
+  if (!['set', 'rm', 'topic'].includes(verb)) return 'Try: chyron set hello --text "Hello"';
+  const known = { set: ['topic', 'text', 'icon', 'level', 'detail', 'note', 'url', 'run', 'action', 'ttl', 'stale-after'], topic: ['text', 'icon'], rm: ['topic'] }[verb], o = {}, acts = [];
+  let link = o;
   for (let i = 0; i < rest.length; i++) {
-    if (rest[i] === '--quiet') t.quiet = true;
-    else if (['--text', '--level', '--item', '--action', '--icon', '--url', '--run', '--ttl', '--stale-after'].includes(rest[i]) && i + 1 < rest.length) { const v = rest[++i]; if (rest[i - 1] === '--item') items.push({ text: v.split('|')[0] }); else if (rest[i - 1] === '--action') { if (!/^[^|]*\S[^|]*\|./.test(v)) return 'chyron: an action needs a name and a link or command: NAME|LINK or NAME|run:CMD'; ((items.at(-1) ?? t).acts ??= []).push(v.split('|')[0].trim()); } else t[rest[i - 1].slice(2)] = v; }
-    else return `chyron: ${rest[i]}: not an option, or its value is missing`;
+    const k = rest[i].slice(2);
+    if (rest[i] === '--quiet' && verb === 'set') o.quiet = true;
+    else if (rest[i].startsWith('--') && known.includes(k) && i + 1 < rest.length) { const v = rest[++i]; if (k === 'action') acts.push(link = { name: v }); else (k === 'url' || k === 'run' ? link : o)[k] = v; }
+    else return `chyron: ${rest[i]}: not an option here, or its value is missing`;
   }
-  if (!t.text) return 'chyron: text is required';
-  if (!ranks.includes(t.level)) return `chyron: unknown level "${t.level}": use info, good, warn or urgent`;
-  if (!every.some(o => o.id === id) && every.length >= 40) return 'chyron: that’s enough topics for this page';
-  if (items.length) t.rows = items.slice(0, 10);
-  put(t);
-  if (topics.includes(t)) return '';
-  return muted.has(id) || t.all?.some(r => muted.has(rowKey(t, r))) ? '# You muted this, so it doesn’t show. Right-click the TV to unmute it.' : '# You dismissed this, and it has nothing new to say, so it stays away.';
+  const { topic, ...it } = o, there = every.find(t => t.id === (topic || id));
+  if (verb === 'rm') {
+    if (!id && !topic) return 'Try: chyron rm hello';
+    if (topic && !there?.all) return 'chyron: no such topic: ' + topic;
+    if (topic && !id) { every = every.filter(t => t !== there); draw(); return ''; }
+    if (topic ? !there.all.some(r => r.id === id) : !there || there.all) return 'chyron: no such item: ' + id;
+    forget(id, topic); return '';
+  }
+  if (!id) return verb === 'set' ? 'Try: chyron set hello --text "Hello"' : 'Try: chyron topic prs --text "PRs for review"';
+  if (!it.text) return 'chyron: text is required';
+  if (!there && every.length >= 40) return 'chyron: that’s enough for this page';
+  if (verb === 'topic') {
+    if (there && !there.all) return `chyron: ${id} is an item on the bar, so a topic needs another name`;
+    if (there) there.text = it.text; else every.push({ id, text: it.text, all: [] });
+    draw(); return topics.some(t => t.id === id) ? '' : '# It shows when it has items: chyron set 1 --topic ' + id + ' --text "One"';
+  }
+  it.level ??= 'info';
+  if (!ranks.includes(it.level)) return `chyron: unknown level "${it.level}": use info, good, warn or urgent`;
+  const bad = acts.find(a => !a.url === !a.run); if (bad) return `chyron: action "${bad.name}" needs a --url or a --run after it`;
+  if (topic ? there && !there.all : there?.all?.length) return `chyron: ${topic || id} is ${topic ? 'an item on the bar, so a topic' : 'a topic, so an item on the bar'} needs another name`;
+  if (topic && there?.all.length >= 10 && !there.all.some(r => r.id === id)) return 'chyron: that’s enough items for this page';
+  put({ ...it, id, ...(acts.length ? { acts: acts.map(a => a.name) } : {}) }, topic);
+  const t = topics.find(t => t.id === (topic || id));
+  if (t && (!topic || t.rows.some(r => r.id === id))) return '';
+  return muted.has(topic || id) || topic && muted.has(topic + '\n' + id) ? '# You muted this, so it doesn’t show. Right-click the TV to unmute it.' : '# You dismissed this, and it has nothing new to say, so it stays away.';
 }
 const runs = line => { $('cmd').value = line; $('said').textContent = run(line); };
 $('term').onsubmit = e => { e.preventDefault(); runs($('cmd').value); };
-// The buttons can be used more than once: each time is news. A list only gets its last row again.
-const anew = line => { const id = line.split(' ')[2], old = every.find(t => t.id === id); if (old?.all && !old.gone && old.all.some(r => !r.gone)) old.all.pop(); else forget(id); };
+// The buttons can be used more than once: each time, the last item is news again.
+const anew = line => { const c = each(line).at(-1), at = c.indexOf('--topic'); forget(c[2], at > 0 ? c[at + 1] : ''); };
 document.querySelectorAll('.chips [data-cmd]').forEach(b => b.onclick = () => { anew(b.dataset.cmd); runs(b.dataset.cmd); });
 document.querySelectorAll('.recipe [data-cmd]').forEach(b => b.onclick = () => { anew(b.dataset.cmd); run(b.dataset.cmd); });
 
@@ -546,7 +615,7 @@ function os(name) { [$('line').textContent, $('where').textContent] = lines[name
 document.querySelectorAll('[data-os]').forEach(b => b.onclick = () => os(b.dataset.os)); os(/Windows/.test(navigator.userAgent) ? 'win' : 'mac');
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('line').textContent); $('copy').textContent = 'Copied'; } catch { getSelection().selectAllChildren($('line')); $('copy').textContent = 'Selected'; } setTimeout(() => $('copy').textContent = 'Copy', 1600); };
 
-put({ id: 'deployed', text: 'Deployed', level: 'good', quiet: true });
+put({ id: 'deployed', text: 'Deployed', level: 'good', quiet: true, note: 'took 4 min', since: Date.now() - 26 * 6e4 });
 setTimeout(() => put({ id: 'hello', text: 'Click me, I’m new', level: 'info' }), 900);
 choose({});
 </script>

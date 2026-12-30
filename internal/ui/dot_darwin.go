@@ -2,7 +2,7 @@ package ui
 
 /*
 #cgo LDFLAGS: -framework QuartzCore
-void dotPrepare(void *dot, void *bar, void *tip, void *ripple);
+void dotPrepare(void *dot, void *bar, void *tip, void *ripple, void *card);
 void setFrame(void *window, double x, double y, double w, double h);
 void crop(void *window, double x, double y, double w, double h, double roomX, double roomY, double roomW, double roomH);
 void dotGlide(void *window, double x, double y, double seconds);
@@ -44,7 +44,7 @@ func barDropped(x, y C.double) { go dragged.barDropped(int(x), int(y)) }
 
 func (a *app) prepareDot() {
 	dragged = a
-	C.dotPrepare(a.win.dot.NativeWindow(), a.win.bar.NativeWindow(), a.win.tip.NativeWindow(), a.win.ripple.NativeWindow())
+	C.dotPrepare(a.win.dot.NativeWindow(), a.win.bar.NativeWindow(), a.win.tip.NativeWindow(), a.win.ripple.NativeWindow(), a.win.card.NativeWindow())
 }
 
 // drag is for systems where the page has to say that the dot or the bar was pressed.

@@ -63,7 +63,7 @@ func (b *Bar) DragDot()  { b.dragged = true; b.label(b.now()) }
 func (b *Bar) Release()  { b.pressed, b.dragged, b.over = false, false, b.now() }
 
 // PressBar is the start of dragging the bar, until Release.
-func (b *Bar) PressBar() { b.pressed = true; b.closeList() }
+func (b *Bar) PressBar() { b.pressed = true; b.NoCard(); b.closeList() }
 
 // label shows, changes or hides what is beside the dot, and returns how long that stays right.
 func (b *Bar) label(now time.Time) time.Duration {

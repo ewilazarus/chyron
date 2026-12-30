@@ -20,83 +20,49 @@ func start(t *testing.T) (*topics.Store, int) {
 	return s, srv.Listener.Addr().(*net.TCPAddr).Port
 }
 
-func TestSet(t *testing.T) {
+func TestItemsAndTopics(t *testing.T) {
 	s, port := start(t)
-	err := Run([]string{"set", "prs/me", "--text", "2 PRs", "--icon", "f09b", "--level", "warn", "--ttl", "60", "--stale-after", "30",
-		"--item", "#1 Fix a|b|https://x.test/1", "--item", "no link | here"}, port, &bytes.Buffer{})
-	if err != nil {
-		t.Fatal(err)
+	for _, args := range [][]string{
+		{"topic", "prs/me", "--text", "PRs", "--icon", "f09b"},
+		{"set", "a/1", "--topic", "prs/me", "--text", "#1 Fix a|b", "--url", "https://x.test/1", "--level", "urgent", "--icon", "f00d", "--note", "2h",
+			"--detail", "one\ntwo", "--ttl", "50", "--stale-after", "30", "--action", "Agent", "--run", "a | b", "--action", "PR", "--url", "https://x.test/pr"},
+		{"set", "2", "--run", "ps | grep x", "--text", "Restart", "--quiet", "--topic", "prs/me"},
+		{"set", "3", "--topic", "prs/me", "--text", "soon gone"},
+		{"rm", "3", "--topic", "prs/me"},
+		{"set", "2", "--text", "On the bar", "--detail", "more"},
+		{"topic", "empty", "--text", "Nothing yet"},
+	} {
+		if err := Run(args, port, &bytes.Buffer{}); err != nil {
+			t.Fatal(args, err)
+		}
 	}
-	got := s.Views()[0].Topic
-	want := topics.Topic{ID: "prs/me", Text: "2 PRs", Icon: "f09b", Level: "warn", TTL: 60, StaleAfter: 30,
-		Items: []topics.Item{{Text: "#1 Fix a|b", URL: "https://x.test/1"}, {Text: "no link | here"}}}
-	if !reflect.DeepEqual(got, want) {
+	want := []topics.Item{
+		{ID: "a/1", Text: "#1 Fix a|b", URL: "https://x.test/1", Level: "urgent", Icon: "f00d", Note: "2h", Detail: "one\ntwo", TTL: 50, StaleAfter: 30,
+			Actions: []topics.Action{{Name: "Agent", Run: "a | b"}, {Name: "PR", URL: "https://x.test/pr"}}},
+		{ID: "2", Text: "Restart", Run: "ps | grep x", Quiet: true}}
+	if got := s.Views()[0]; got.Text != "PRs" || got.Icon != "f09b" || !reflect.DeepEqual(got.Items, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
 	}
-}
-
-func TestSetCommands(t *testing.T) {
-	s, port := start(t)
-	if err := Run([]string{"set", "a", "--text", "A", "--run", "echo hi | wc"}, port, &bytes.Buffer{}); err != nil {
-		t.Fatal(err)
+	if got := s.Views()[1]; got.ID != "2" || got.Detail != "more" || got.Items != nil {
+		t.Errorf("item: %+v", got)
 	}
-	if err := Run([]string{"set", "b", "--text", "B", "--item", "Restart a|b|run: ps | grep x|wc"}, port, &bytes.Buffer{}); err != nil {
-		t.Fatal(err)
-	}
-	if got := s.Views()[0].Run; got != "echo hi | wc" {
-		t.Errorf("topic: %q", got)
-	}
-	if got, want := s.Views()[1].Items[0], (topics.Item{Text: "Restart a|b", Run: "ps | grep x|wc"}); !reflect.DeepEqual(got, want) {
-		t.Errorf("row: %+v", got)
-	}
-}
-
-func TestSetActions(t *testing.T) {
-	s, port := start(t)
-	actions := []string{"--action", "Agent|run: a | b", "--action", "PR|https://x.test/1"}
-	if err := Run(append([]string{"set", "a", "--text", "A"}, actions...), port, &bytes.Buffer{}); err != nil {
-		t.Fatal(err)
-	}
-	if err := Run(append([]string{"set", "b", "--text", "B", "--item", "one", "--item", "two"}, actions...), port, &bytes.Buffer{}); err != nil {
-		t.Fatal(err)
-	}
-	want := []topics.Action{{Name: "Agent", Run: "a | b"}, {Name: "PR", URL: "https://x.test/1"}}
-	a, b := s.Views()[0], s.Views()[1]
-	if !reflect.DeepEqual(a.Actions, want) || a.Run != "a | b" {
-		t.Errorf("topic: %+v", a)
-	}
-	if b.Actions != nil || b.Items[0].Actions != nil || !reflect.DeepEqual(b.Items[1].Actions, want) {
-		t.Errorf("list: %+v", b)
-	}
-}
-
-func TestSetAPlainQuietTopic(t *testing.T) {
-	s, port := start(t)
-	if err := Run([]string{"set", "b", "--text", "50%", "--url", "https://x.test", "--quiet"}, port, &bytes.Buffer{}); err != nil {
-		t.Fatal(err)
-	}
-	if v := s.Views()[0]; v.Items != nil || v.New || v.URL != "https://x.test" {
-		t.Errorf("got %+v", v)
-	}
-}
-
-func TestRmAndList(t *testing.T) {
-	s, port := start(t)
-	s.Put(topics.Topic{ID: "a", Text: "one"})
-	s.Put(topics.Topic{ID: "b", Text: "two", Items: []topics.Item{{Text: "row"}}})
-	s.Seen("a")
 	var out bytes.Buffer
 	if err := Run([]string{"list"}, port, &out); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := out.String(), "  a\tone\n* b\ttwo\n      row\n"; got != want {
-		t.Errorf("got %q, want %q", got, want)
+	if got, want := out.String(), "* 2\tOn the bar\n* prs/me\tPRs\n    * a/1\t#1 Fix a|b\n      2\tRestart\n"; got != want {
+		t.Errorf("got  %q\nwant %q", got, want)
 	}
-	if err := Run([]string{"rm", "a"}, port, &out); err != nil || len(s.Views()) != 1 {
-		t.Errorf("rm: %v, left %v", err, s.Views())
+	for _, args := range [][]string{{"rm", "2"}, {"rm", "--topic", "prs/me"}} {
+		if err := Run(args, port, &out); err != nil {
+			t.Error(args, err)
+		}
+		if err := Run(args, port, &out); err == nil {
+			t.Error(args, "removing nothing gave no error")
+		}
 	}
-	if err := Run([]string{"rm", "a"}, port, &out); err == nil {
-		t.Error("removing nothing gave no error")
+	if len(s.Views()) != 0 {
+		t.Errorf("left: %+v", s.Views())
 	}
 }
 
@@ -115,6 +81,11 @@ func TestMistakes(t *testing.T) {
 		"left over":       {[]string{"set", "a", "--text", "x", "y"}, port, "y"},
 		"unknown flag":    {[]string{"set", "a", "--colour", "x"}, port, "colour"},
 		"unknown command": {[]string{"put"}, port, "usage"},
+		"nothing to rm":   {[]string{"rm"}, port, "usage"},
+		"topic only":      {[]string{"topic", "a", "--text", "x", "--level", "warn"}, port, "level"},
+		"no such topic":   {[]string{"rm", "a", "--topic", "b"}, port, "no such topic: b"},
+		"empty action":    {[]string{"set", "a", "--text", "x", "--action", "PR"}, port, `action "PR"`},
+		"both":            {[]string{"set", "a", "--text", "x", "--action", "b", "--url", "https://x.test", "--run", "c"}, port, `action "b"`},
 	} {
 		if err := Run(c.args, c.port, &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), c.says) {
 			t.Errorf("%s: %v", name, err)

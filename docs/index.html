@@ -169,7 +169,7 @@ footer { padding: 90px 0 30px; display: flex; flex-wrap: wrap; gap: 8px 26px; fo
 <pre><code>mkdir -p ~/.claude/skills/chyron
 curl -fsSL -o ~/.claude/skills/chyron/SKILL.md \
   https://raw.githubusercontent.com/ewilazarus/chyron/main/SKILL.md</code></pre></div>
-    <div class="recipe panel"><div><h3>Keep your reviews in sight</h3><p>A topic collects items of the same kind. The line under it has a piece for each, in the color of its level until you’ve seen it. Click it to open the list, and deal with them one by one. When it’s empty, it hides.</p><button class="again" data-cmd='chyron topic prs --text "PRs for review" && chyron set 114 --topic prs --text "#114 Fix token refresh" --level warn --detail "2 comments, **1 blocking**: a 401 is ignored" --action Fix --run "my-agent fix 114" --action Open --url https://example.com/114 && chyron set 117 --topic prs --text "#117 Add export" --level good --detail "Approved, and **all checks passed**" --action Merge --run "gh pr merge 117" --action Open --url https://example.com/117 && chyron set 121 --topic prs --text "#121 Update docs" --detail "Only the README changed. It waits for your review" --action Approve --run "gh pr review 121 --approve" --action Open --url https://example.com/121 && chyron set 130 --topic prs --text "#130 Faster startup" --level warn --detail "**Tests fail** on Windows: TestStart times out after 30 s" --action Fix --run "my-agent fix 130" --action Open --url https://example.com/130'>Open a pull request</button></div>
+    <div class="recipe panel"><div><h3>Keep your reviews in sight</h3><p>A topic collects items of the same kind. The line under it has a piece for each, in the color of its level until you’ve seen it. Point at it to open the list, and deal with them one by one. When it’s empty, it hides.</p><button class="again" data-cmd='chyron topic prs --text "PRs for review" && chyron set 114 --topic prs --text "#114 Fix token refresh" --level warn --detail "2 comments, **1 blocking**: a 401 is ignored" --action Fix --run "my-agent fix 114" --action Open --url https://example.com/114 && chyron set 117 --topic prs --text "#117 Add export" --level good --detail "Approved, and **all checks passed**" --action Merge --run "gh pr merge 117" --action Open --url https://example.com/117 && chyron set 121 --topic prs --text "#121 Update docs" --detail "Only the README changed. It waits for your review" --action Approve --run "gh pr review 121 --approve" --action Open --url https://example.com/121 && chyron set 130 --topic prs --text "#130 Faster startup" --level warn --detail "**Tests fail** on Windows: TestStart times out after 30 s" --action Fix --run "my-agent fix 130" --action Open --url https://example.com/130'>Open a pull request</button></div>
 <pre><code>chyron topic prs --text "PRs for review"
 chyron set 114 --topic prs --text "#114 Fix token refresh"
 chyron set 117 --topic prs --text "#117 Add export"</code></pre></div>
@@ -306,19 +306,19 @@ function aim(e) { // the pointer has to rest first, or a topic it only crosses w
   if (want === aimed && !(waiting && want && fast)) return;
   aimed = want; waiting = true; clearTimeout(timer); timer = setTimeout(() => { waiting = false; grow(want); }, 300);
 }
-addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !hold && !from) { aim(e); point(e); } });
-document.documentElement.addEventListener('pointerleave', () => { aim(null); point(null); });
+addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !hold && !from) { aim(e); point(e); rove(e); } });
+document.documentElement.addEventListener('pointerleave', () => { aim(null); point(null); rove(null); });
 function button(t) {
   const e = el('button', `topic ${t.level} ${t.new ? 'new' : ''}`, ...(t.rows || !t.new ? [] : [el('i', 'dot')]), el('span', '', t.text));
   if (t.rows) { e.append(el('i', 'rows', ...t.rows.map(r => el('i', r.new ? 'on ' + r.level : '')))); e.setAttribute('aria-expanded', opened === t.id); }
   e.append(...acts(t));
   e.dataset.id = t.id; e.of = [t];
-  e.onclick = c => { spoken = true; if (t.rows) { opened = opened === t.id ? '' : t.id; draw(); } else { opened = ''; use(t, null, c.target.closest('.act')?.dataset.i); } };
+  e.onclick = c => { spoken = true; if (t.rows) { if (byHover && opened === t.id) byHover = false; else opened = opened === t.id ? '' : t.id; draw(); } else { opened = ''; use(t, null, c.target.closest('.act')?.dataset.i); } };
   return e;
 }
 function rest(ts) {
   const m = el('button', 'topic info ' + (ts.some(t => t.new) ? 'new' : ''), el('span', '', '+' + ts.length)); m.id = 'more';
-  m.onclick = () => { opened = opened === '+' ? '' : '+'; draw(); };
+  m.onclick = () => { if (byHover) byHover = false; else opened = opened === '+' ? '' : '+'; spoken = true; draw(); };
   return m;
 }
 // Using an item: a click does what it is for, which is the first button if there is nothing else. This page has no computer
@@ -356,6 +356,19 @@ async function play(key, steps) {
     run('chyron ' + s);
   }
   playing.delete(key);
+}
+// A list opens once the pointer rests on its topic, and closes when it has left both for a while. byHover: nobody clicked yet.
+let byHover = false, overId = '', reach = 0, away = 0;
+function rove(e) {
+  const cell = e?.target.closest?.('#topics > .topic, #tip > .topic'), id = cell ? cell.dataset.id ?? '+' : '';
+  clearTimeout(away); if (opened && !e?.target.closest?.('#chyron')) away = setTimeout(() => { if (opened) { opened = ''; draw(); } }, 500);
+  if (id === overId) return;
+  overId = id; clearTimeout(reach); if (!id) return;
+  reach = setTimeout(() => {
+    if (overId !== id || spoken && about === (topics.find(t => t.id === id) ?? null) || !$('menu').hidden || opened === id) return;
+    const list = id === '+' || topics.find(t => t.id === id)?.rows; if (!list && !opened) return;
+    opened = list ? id : ''; byHover = !!list; draw();
+  }, opened ? 150 : 300);
 }
 // A card says more about an item, once the pointer rests on it for a while.
 let about = null, spoken = false, speak = 0, hushed = 0;
@@ -411,7 +424,7 @@ function draw() {
     $('list').replaceChildren(...rows.map(r => { const e = el('button', `row ${r.level ?? 'info'} ${r.new ? 'new' : ''}`, el('i', 'dot'), r.text, ...acts(r)); e.of = t ? [t, r] : [r]; e.onclick = c => { spoken = true; if (r.rows) { r.rows.forEach(x => x.new = false); draw(); } else use(r, t, c.target.closest('.act')?.dataset.i); }; return e; }));
     const line = folded ? $('tip') : box, from = [...line.children].find(e => opened === '+' ? e.id === 'more' : e.dataset.id === opened), w = $('chyron').clientWidth;
     $('list').style.left = Math.max(0, Math.min(from ? from.offsetLeft + (folded ? line.offsetLeft : 0) : 50, w - Math.min(400, w))) + 'px';
-  } else opened = '';
+  } else { opened = ''; byHover = false; }
   const n = topics.length, L = 2 * Math.PI * 18.8, gap = n > 1 ? 5 : 0;
   $('ring').replaceChildren(...topics.map((t, i) => { const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
     for (const [k, v] of Object.entries({ cx: 22, cy: 22, r: 18.8, class: t.new ? 'on ' + t.level : '', 'stroke-dasharray': `${L / n - gap} ${L - L / n + gap}`, transform: `rotate(${-90 + 360 * i / n + gap / 2 / L * 360} 22 22)` })) c.setAttribute(k, v); return c; }));

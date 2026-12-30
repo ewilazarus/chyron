@@ -210,7 +210,7 @@ curl -X PUT http://my-mac:7788/items/backup \
 | | |
 |---|---|
 | **Click an item** | Opens its link, or runs its command |
-| **Click a topic** | Opens its list |
+| **Point at a topic** | Opens its list. A click does it at once |
 | **Point at an item** | Shows its buttons, and a card with its detail and how long ago it changed |
 | **The line under a topic** | Has a piece for each item, in the color of its level. It turns grey once you've seen it |
 | **Right-click an item or a topic** | Mark it as unseen, dismiss it or mute it. An item's buttons are there too |

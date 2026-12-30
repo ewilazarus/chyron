@@ -162,8 +162,9 @@ type Bar struct {
 	listRect Rect
 	rows     []Row
 
-	spots map[string]Spot // by page, what the pointer is on
-	card  cardState
+	spots   map[string]Spot // by page, what the pointer is on
+	card    cardState
+	hovered hoverState
 
 	x, y          int
 	moved         time.Time
@@ -239,6 +240,7 @@ func (b *Bar) Tick(pointer func() (x, y int)) time.Duration {
 		b.point(pointer, now)
 		wait = b.pointerWait(now)
 	}
+	wait = min(wait, b.hover(now)) // first, because an open list decides the rest
 	wait = min(wait, b.label(now), b.remind(now), b.showCard(now))
 	if len(b.changed) > 0 {
 		wait = min(wait, drawEvery)
@@ -444,6 +446,10 @@ func Fit(widths []int, views []topics.View, more, space int) (shown, hidden []in
 func (b *Bar) Click(id, url string, x int) {
 	b.NoCard()
 	if id == b.open && id != "" {
+		if b.hovered.opened { // it has only just opened, and the click was meant to do that
+			b.hovered.opened = false
+			return
+		}
 		b.closeList()
 		return
 	}
@@ -622,6 +628,7 @@ func (b *Bar) closeList() {
 		return
 	}
 	b.open, b.rows, b.listRect, b.inList, b.left = "", nil, Rect{}, false, time.Time{}
+	b.hovered.opened = false
 	b.win.HideList()
 	b.win.MarkOpen("")
 }

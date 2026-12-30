@@ -59,9 +59,9 @@ type cardState struct {
 // Over is told by the pages. No id is nothing.
 func (b *Bar) Over(page string, s Spot) { b.spots[page] = s }
 
-// NoCard is for a click: then the user knows enough.
+// NoCard is for a click: then the user knows enough. No list opens by itself either.
 func (b *Bar) NoCard() {
-	b.card.done = true
+	b.card.done, b.hovered.done = true, true
 	b.hideCard()
 }
 

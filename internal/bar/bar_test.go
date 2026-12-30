@@ -338,7 +338,7 @@ func TestAListThatChangesWhileOpen(t *testing.T) {
 	w.x = 101
 	w.pass(100 * time.Millisecond)
 	w.put(changed)
-	w.pass(time.Second)
+	w.pass(500 * time.Millisecond)
 	want(t, "rows hold still under a moving pointer", len(w.win.rows), 2)
 	w.bar.ClickRow(w.win.rows[0]) // gone by now, but it is what the user clicked
 	want(t, "opened", w.win.links, []string{"https://x.test/1"})

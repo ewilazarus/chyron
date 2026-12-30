@@ -251,7 +251,7 @@ func (a *app) toggle() { a.run(a.bar.Toggle) }
 // shortcut puts the new one in place before it lets go of the old one.
 func (a *app) shortcut(action settings.Action, old, new string) error {
 	do := map[settings.Action]func(){
-		settings.HideOrShow: a.toggle, settings.Fold: func() { go a.toggleFold() }, settings.OpenSettings: func() { go a.openSettings() }, settings.MarkSeen: a.Store.SeenAll,
+		settings.HideOrShow: a.toggle, settings.Fold: func() { go a.toggleFold() }, settings.OpenSettings: func() { go a.openSettings() }, settings.MarkSeen: func() { go a.run(a.bar.SeenAll) },
 	}[action]
 	if new != "" {
 		if err := a.wails.GlobalShortcut.Register(new, do); err != nil {

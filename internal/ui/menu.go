@@ -49,8 +49,8 @@ func (a *app) topicMenu(menu *application.Menu, id string, row *bar.Row) bool {
 	}
 	clicked := bar.Row{ID: id, Text: v.Text, URL: v.URL, Topic: true}
 	mark := func(isNew bool) { a.bar.Mark(id, isNew) }
-	dismiss := func() { a.Store.Dismiss(id) }
-	mute := func(until time.Time) { a.Store.Mute(id, until) }
+	dismiss := func() { a.bar.Dismiss(id) }
+	mute := func(until time.Time) { a.bar.Mute(id, until) }
 	if row != nil {
 		title, clicked, actions = row.Text, *row, nil
 		if i := slices.IndexFunc(v.Items, func(it topics.Item) bool { return it.ID == row.Item && it.Text == row.Text && it.URL == row.URL }); i >= 0 {
@@ -96,7 +96,7 @@ func (a *app) appMenu(menu *application.Menu) {
 	if s.Folded {
 		what, turn = "dot", "Open the bar"
 	}
-	item(menu, "Mark all as seen", a.Store.SeenAll)
+	item(menu, "Mark all as seen", func() { go a.run(a.bar.SeenAll) })
 	if fold := item(menu, turn, func() { go a.toggleFold() }); s.ShortcutFold != "" {
 		fold.SetAccelerator(s.ShortcutFold)
 	}

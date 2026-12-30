@@ -22,7 +22,8 @@ const (
 	maxPieces = 12 // of the line under a list; more would be specks
 	drawEvery = 200 * time.Millisecond
 	grace     = 500 * time.Millisecond // how long the pointer may be away before a list closes
-	settle    = 2 * time.Second        // the bar holds still until the pointer on it has rested this long
+	hold      = time.Second            // the bar holds still until the pointer on it has rested this long
+	settle    = 2 * time.Second        // after this, the pointer is at rest, and is read less often
 	near      = 150                    // pixels from the bar at which the pointer is read often
 )
 
@@ -144,6 +145,7 @@ type Bar struct {
 
 	changed chan struct{} // holds one value while a redraw is due
 	force   bool
+	soon    bool   // the user changed something, so the bar doesn't hold still
 	unseen  string // what the user made new since the last redraw
 	drawn   time.Time
 	next    time.Time // when the topics change by themselves
@@ -232,7 +234,7 @@ func (b *Bar) Tick(pointer func() (x, y int)) time.Duration {
 		b.next = time.Time{} // the redraw finds the next one; until then there is nothing to wake up for
 		b.Changed()
 	}
-	if b.force || len(b.changed) > 0 && !b.held(now) && now.Sub(b.drawn) >= drawEvery {
+	if b.force || b.soon || len(b.changed) > 0 && !b.held(now) && now.Sub(b.drawn) >= drawEvery {
 		b.draw(now)
 	}
 	wait := time.Minute
@@ -253,7 +255,7 @@ func (b *Bar) Tick(pointer func() (x, y int)) time.Duration {
 
 // held is true while the pointer moves over the bar: a click must hit what the user saw.
 func (b *Bar) held(now time.Time) bool {
-	return (b.inBar && !b.look.Folded || b.inTip || b.inList) && now.Sub(b.moved) < settle
+	return (b.inBar && !b.look.Folded || b.inTip || b.inList) && now.Sub(b.moved) < hold
 }
 
 // Scrolled is as good as a moved pointer: somebody is reading.
@@ -268,7 +270,7 @@ func (b *Bar) draw(now time.Time) {
 	b.views, b.next = b.store.State()
 	slices.SortStableFunc(b.views, func(p, q topics.View) int { return rank(p) - rank(q) })
 	force, news := b.force, ""
-	b.force = false
+	b.force, b.soon = false, false
 	defer func() { b.unseen = "" }()
 
 	if b.hidden || b.covered || len(b.views) == 0 || b.screen.W == 0 {
@@ -473,7 +475,7 @@ func (b *Bar) Click(id, url string, x int) {
 	}
 	b.store.Seen(id)
 	if v.Level == "urgent" && len(v.Actions) < 2 { // or the others would be gone too
-		b.store.Dismiss(id)
+		b.Dismiss(id)
 	}
 }
 
@@ -541,6 +543,7 @@ func (b *Bar) MarkRow(r Row, isNew bool) {
 
 // rowGone is for after a choice from the menu of a row.
 func (b *Bar) rowGone(r Row) {
+	b.soon = true
 	b.markRows(r.ID)
 	if !b.visible || b.open != "" && b.open != r.ID {
 		return
@@ -761,3 +764,8 @@ func (b *Bar) IsNew(id string) bool {
 	v, _ := find(b.store.Views(), id)
 	return v.New
 }
+
+// Dismiss, Mute and SeenAll show at once, as Mark does.
+func (b *Bar) Dismiss(id string)               { b.store.Dismiss(id); b.soon = true }
+func (b *Bar) Mute(id string, until time.Time) { b.store.Mute(id, until); b.soon = true }
+func (b *Bar) SeenAll()                        { b.store.SeenAll(); b.soon = true }

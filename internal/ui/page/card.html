@@ -13,8 +13,10 @@ body, .see-through #card { border: 1px solid rgb(var(--ink) / 9%); border-radius
 #card:not(.top, .bottom, .left, .right) > #arrow { display: none; }
 #card { position: absolute; left: 0; top: 0; width: max-content; padding: .75em 1em .7em; transition: opacity .12s; }
 #card.off { opacity: 0; }
-#detail { max-height: 13.5em; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 10; }
-#detail div { min-height: .6em; } /* an empty line */
+#detail { max-height: 17.1em; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 10; }
+#detail div { min-height: .2em; } /* an empty line */
+#detail div + div { margin-top: .4em; } /* or a new line looks like one that wraps */
+#detail .point + .point { margin-top: .2em; }
 /* The bullet is no text, or WebKit would give it an ellipsis of its own where a long list is cut off. */
 #detail .point { padding-left: 1em; background: radial-gradient(circle at .3em .68em, var(--dim) .14em, transparent .19em); }
 #detail b { font-weight: 700; }

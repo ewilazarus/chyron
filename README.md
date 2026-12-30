@@ -289,7 +289,7 @@ curl -X DELETE http://127.0.0.1:7788/topics/prs
 | `icon` | a [Nerd Font](https://www.nerdfonts.com/cheat-sheet) character or its code, such as `f09b` |
 | `level` | `info` (default), `good`, `warn` or `urgent` |
 | `detail` | more about it, for the card. `**Bold**`, `` `code` `` and lists with `-` work |
-| `note` | a few words, such as `2h`: at the end of a row, or on the card |
+| `note` | a few words, such as `took 38 s`: on the card, and at the end of the row in a topic |
 | `url` | opened by a click |
 | `run` | a shell command, run by a click instead of opening a link |
 | `actions` | buttons: `[{"name", "url" or "run"}]`, at most 8. Without a `url` or `run`, a click does the first one |

@@ -144,10 +144,10 @@ footer { padding: 90px 0 30px; display: flex; flex-wrap: wrap; gap: 8px 26px; fo
   <h1>One line for everything you’re waiting on.</h1>
   <p class="lead">Chyron is a thin bar on the edge of your screen. Your scripts, servers and AI agents put a line on it with one command. It stays there, and changes when things change.</p>
   <form class="term panel" id="term"><div class="prompt"><b aria-hidden="true">$</b><input id="cmd" aria-label="A chyron command" autocomplete="off" autocapitalize="off" spellcheck="false" value='chyron set tests --text "Tests passed" --level good'><button class="go">Run</button></div><div id="said" role="status"></div></form>
-  <div class="chips"><span>Run it, and look at the bottom of this page. Or try:</span>
-    <button data-cmd='chyron set agent --text "Agent needs you" --level warn'>An agent is stuck</button>
-    <button data-cmd='chyron topic prs --text "PRs for review" && chyron set 114 --topic prs --text "#114 Fix token refresh" --level warn --detail "2 comments, **1 blocking**" && chyron set 117 --topic prs --text "#117 Add export" --note 2h && chyron set 121 --topic prs --text "#121 Update docs"'>Pull requests</button>
-    <button data-cmd='chyron set backup --text "Backup failed" --level urgent'>Something urgent</button></div>
+  <div class="chips"><span>Run it, and point at what shows up at the bottom of this page. Or try:</span>
+    <button data-cmd='chyron set agent --text "Agent needs you" --level warn --detail "Which database should I migrate: **staging** or **production**?"'>An agent is stuck</button>
+    <button data-cmd='chyron topic prs --text "PRs for review" && chyron set 114 --topic prs --text "#114 Fix token refresh" --level warn --detail "2 comments, **1 blocking**" && chyron set 117 --topic prs --text "#117 Add export" --level good --detail "Looks good, with **one suggestion** for a name" && chyron set 121 --topic prs --text "#121 Update docs" --detail "Only the README changed. It waits for your review"'>Pull requests</button>
+    <button data-cmd='chyron set backup --text "Backup failed" --level urgent --detail "The disk is full. The last good backup is **2 days old**"'>Something urgent</button></div>
 </section>
 
 <section id="why">
@@ -162,19 +162,19 @@ footer { padding: 90px 0 30px; display: flex; flex-wrap: wrap; gap: 8px 26px; fo
 <section id="recipes">
   <h2>If it can run a command, it can post.</h2>
   <div class="recipes">
-    <div class="recipe panel"><div><h3>Walk away from a long command</h3><p>The result waits for you. Posting to the same name replaces the last one, so they never pile up.</p><button class="again" data-cmd='chyron set tests --text "Tests failed" --level warn'>Fail the tests</button></div>
+    <div class="recipe panel"><div><h3>Walk away from a long command</h3><p>The result waits for you. Posting to the same name replaces the last one, so they never pile up.</p><button class="again" data-cmd='chyron set tests --text "Tests failed" --level warn --detail "**2 of 214** failed: TestLogin and TestExport"'>Fail the tests</button></div>
 <pre><code>make test &amp;&amp;
   chyron set tests --text "Tests passed" --level good ||
   chyron set tests --text "Tests failed" --level warn</code></pre></div>
-    <div class="recipe panel"><div><h3>See which agent needs you</h3><p>The repository has a skill that teaches AI agents to use the bar well. This adds it to Claude Code. Then just ask for it.</p><button class="again" data-cmd='chyron set migration --text "Migration: which database?" --level warn'>Get stuck</button></div>
+    <div class="recipe panel"><div><h3>See which agent needs you</h3><p>The repository has a skill that teaches AI agents to use the bar well. This adds it to Claude Code. Then just ask for it.</p><button class="again" data-cmd='chyron set migration --text "Migration: go on?" --level warn --detail "The next step drops the `sessions` table.\n- **Users are signed out** once\n- It can’t be undone"'>Get stuck</button></div>
 <pre><code>mkdir -p ~/.claude/skills/chyron
 curl -fsSL -o ~/.claude/skills/chyron/SKILL.md \
   https://raw.githubusercontent.com/ewilazarus/chyron/main/SKILL.md</code></pre></div>
-    <div class="recipe panel"><div><h3>Keep your reviews in sight</h3><p>A topic collects items of the same kind. The line under it shows how many are new. Click it to open the list. When it’s empty, it hides.</p><button class="again" data-cmd='chyron topic prs --text "PRs for review" && chyron set 114 --topic prs --text "#114 Fix token refresh" --level warn --detail "2 comments, **1 blocking**" && chyron set 117 --topic prs --text "#117 Add export" --note 2h && chyron set 121 --topic prs --text "#121 Update docs" && chyron set 130 --topic prs --text "#130 Faster startup"'>Open a pull request</button></div>
+    <div class="recipe panel"><div><h3>Keep your reviews in sight</h3><p>A topic collects items of the same kind. The line under it shows how many are new. Click it to open the list. When it’s empty, it hides.</p><button class="again" data-cmd='chyron topic prs --text "PRs for review" && chyron set 114 --topic prs --text "#114 Fix token refresh" --level warn --detail "2 comments, **1 blocking**" && chyron set 117 --topic prs --text "#117 Add export" --level good --detail "Looks good, with **one suggestion** for a name" && chyron set 121 --topic prs --text "#121 Update docs" --detail "Only the README changed. It waits for your review" && chyron set 130 --topic prs --text "#130 Faster startup" --level warn --detail "**Tests fail** on Windows: TestStart times out after 30 s"'>Open a pull request</button></div>
 <pre><code>chyron topic prs --text "PRs for review"
 chyron set 114 --topic prs --text "#114 Fix token refresh"
 chyron set 117 --topic prs --text "#117 Add export"</code></pre></div>
-    <div class="recipe panel"><div><h3>Fix it with a click</h3><p>An item can open a link, or run a command on your computer.</p><button class="again" data-cmd='chyron set nightly --text "Nightly job failed" --level warn'>Break the nightly job</button></div>
+    <div class="recipe panel"><div><h3>Fix it with a click</h3><p>An item can open a link, or run a command on your computer.</p><button class="again" data-cmd='chyron set nightly --text "Nightly job failed" --level warn --detail "The import stopped at row **1,204**. A click tries again"'>Break the nightly job</button></div>
 <pre><code>chyron set nightly --text "Nightly job failed" \
   --level warn --run "my-jobs retry nightly"</code></pre></div>
     <div class="recipe panel"><div><h3>Say more, for when you ask</h3><p>The bar only has the outcome. Point at the item, and a card has the details, with how long ago it changed. Bold, code and lists work.</p><button class="again" data-cmd='chyron set tests --text "Tests failed" --level warn --note "took 38 s" --detail "**2 of 214** failed\n- `TestLogin` timed out\n- `TestExport` got an empty file"'>Fail with details</button></div>
@@ -184,6 +184,7 @@ chyron set 117 --topic prs --text "#117 Add export"</code></pre></div>
 - `TestExport` got an empty file'</code></pre></div>
     <div class="recipe panel"><div><h3>Give it buttons</h3><p>An agent has reviewed a pull request. One button opens the agent, the other the pull request. Point at the item and it makes room for them. It’s the same for an item in a topic.</p><button class="again" data-cmd='chyron set review --text "Review of #114 done" --level good --detail "2 comments, **1 blocking**" --action Agent --run "my-agent open 114" --action PR --url https://example.com/114'>Finish a review</button></div>
 <pre><code>chyron set review --text "Review of #114 done" \
+  --detail "2 comments, **1 blocking**" \
   --action Agent --run "my-agent open 114" \
   --action PR --url https://example.com/114</code></pre></div>
   </div>
@@ -592,7 +593,7 @@ const anew = line => { const c = each(line).at(-1), at = c.indexOf('--topic'); f
 document.querySelectorAll('.chips [data-cmd]').forEach(b => b.onclick = () => { anew(b.dataset.cmd); runs(b.dataset.cmd); });
 document.querySelectorAll('.recipe [data-cmd]').forEach(b => b.onclick = () => { anew(b.dataset.cmd); run(b.dataset.cmd); });
 
-$('show_dot').onclick = async () => { await fold(true); forget('backup'); setTimeout(() => put({ id: 'backup', text: 'Backup failed', level: 'urgent' }), 700); };
+$('show_dot').onclick = async () => { await fold(true); forget('backup'); setTimeout(() => put({ id: 'backup', text: 'Backup failed', level: 'urgent', detail: 'The disk is full. The last good backup is **2 days old**' }), 700); };
 
 // The same deploy, twice.
 let deploying = 0;
@@ -615,8 +616,8 @@ function os(name) { [$('line').textContent, $('where').textContent] = lines[name
 document.querySelectorAll('[data-os]').forEach(b => b.onclick = () => os(b.dataset.os)); os(/Windows/.test(navigator.userAgent) ? 'win' : 'mac');
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('line').textContent); $('copy').textContent = 'Copied'; } catch { getSelection().selectAllChildren($('line')); $('copy').textContent = 'Selected'; } setTimeout(() => $('copy').textContent = 'Copy', 1600); };
 
-put({ id: 'deployed', text: 'Deployed', level: 'good', quiet: true, note: 'took 4 min', since: Date.now() - 26 * 6e4 });
-setTimeout(() => put({ id: 'hello', text: 'Click me, I’m new', level: 'info' }), 900);
+put({ id: 'deployed', text: 'Deployed', level: 'good', quiet: true, detail: 'Version 2.4.1 is on **production**', note: 'took 4 min', since: Date.now() - 26 * 6e4 });
+setTimeout(() => put({ id: 'hello', text: 'Click me, I’m new', level: 'info', detail: 'This is a card. Point at anything here to know more about it.\n- **Click** an item, and it counts as seen\n- **Right-click** it to dismiss or mute it' }), 900);
 choose({});
 </script>
 </html>

@@ -42,7 +42,7 @@
 <script src="common.js"></script>
 <script>
 const bar = document.getElementById('bar'), ruler = document.getElementById('ruler');
-let frame = null, open = '', asked = 0;
+let frame = null, open = '', asked = 0, sweeping = 0;
 
 const more = (n, isNew) => {
   const e = cell({ id: '+', text: '+' + n, list: true, new: isNew });
@@ -68,11 +68,13 @@ async function layout() {
   reserve(cells);
   const gap = 5, width = e => Math.ceil(e.getBoundingClientRect().width) + gap;
   const mine = ++asked;
+  if (!cells.length) return ruler.replaceChildren(), bar.replaceChildren(); // the bar is only there for the "Undo"
   const l = await ask('fit', { serial: f.serial, widths: cells.map(width).join(), more: width(last), space: bar.clientWidth - gap });
   if (!l || mine !== asked) return; // a newer frame or size is on its way
   ruler.replaceChildren();
   bar.replaceChildren(...(l.shown ?? []).map(i => cells[i]), ...(l.hidden ? [more(l.hidden, l.hidden_new)] : []));
   regrow([...bar.children]);
+  count([...bar.children]);
   shine([...bar.children].filter(e => e.id === 'more' ? l.shown && f.topics.some((t, i) => (t.arrived || t.grew) && !l.shown.includes(i)) : e.topic.arrived || e.topic.grew));
   f.topics.forEach(t => t.arrived = t.grew = false); // a resize is no news
   markOpen(open);
@@ -82,7 +84,14 @@ async function layout() {
 // Called from Go.
 function render(f) {
   frame = f;
-  layout();
+  clearTimeout(sweeping);
+  const there = new Set(f.topics.map(t => t.id)), go = f.swept ? [...bar.children].filter(e => e.id !== 'more' && !there.has(e.topic.id)).reverse() : [];
+  if (!go.length) return void layout();
+  go.forEach((e, i) => { // from the settings to the TV
+    e.style.overflow = 'hidden';
+    e.animate({ width: [e.offsetWidth + 'px', 0], padding: ['0 .8em', 0], margin: [0, '0 -2.5px'], opacity: [1, 0] }, { duration: 220, delay: i * apart, easing: 'cubic-bezier(.3,0,.1,1)', fill: 'both' });
+  });
+  sweeping = setTimeout(layout, 220 + (go.length - 1) * apart);
 }
 function markRows(id, rows, isNew) {
   const t = frame?.topics.find(t => t.id === id);

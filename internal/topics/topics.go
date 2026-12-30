@@ -363,6 +363,9 @@ func (e *entry) dateRows(old []Item, now time.Time) {
 	e.RowSince = since
 }
 
+// Same says whether they are the same row, perhaps as it was at another time.
+func (i Item) Same(o Item) bool { return i.key() == o.key() }
+
 // key tells rows apart: by id, or else by link, or by text when there is none.
 func (i Item) key() string {
 	if i.ID != "" {
@@ -581,6 +584,80 @@ func (s *Store) DismissRow(id string, it Item) bool {
 			e.see()
 		}
 		return true
+	})
+}
+
+// DismissSeen dismisses all that shows and isn't new, also single rows, and returns it for Undismiss.
+func (s *Store) DismissSeen() (gone []View) {
+	s.change(func(time.Time) bool {
+		for _, e := range s.entries {
+			if _, muted := s.mutes[e.Topic.ID]; muted || e.Dismissed || e.Empty {
+				continue
+			}
+			if e.Topic.Items == nil {
+				if !e.Fresh {
+					e.Dismissed = true
+					gone = append(gone, View{Topic: e.Topic})
+				}
+				continue
+			}
+			seen, left := []Item{}, 0
+			for _, it := range e.Topic.Items {
+				switch k := it.key(); {
+				case e.GoneRows[k] || s.rowMuted(e.Topic.ID, k):
+				case e.NewRows[k]:
+					left++
+				default:
+					seen = append(seen, it)
+				}
+			}
+			if len(seen) == 0 {
+				continue
+			}
+			if e.GoneRows == nil {
+				e.GoneRows = map[string]bool{}
+			}
+			for _, it := range seen {
+				e.GoneRows[it.key()] = true
+			}
+			e.Dismissed = left == 0
+			v := View{Topic: e.Topic}
+			v.Items = seen
+			gone = append(gone, v)
+		}
+		return len(gone) > 0
+	})
+	return gone
+}
+
+// Undismiss brings back what was dismissed: a topic with the rows that v has, which may be only one of them. They are new
+// again if they were in v.
+func (s *Store) Undismiss(v View) {
+	s.change(func(time.Time) bool {
+		i := s.index(v.ID)
+		if i < 0 {
+			return false
+		}
+		e := s.entries[i]
+		if v.Items == nil {
+			was := e.Dismissed
+			e.Dismissed = false
+			return was
+		}
+		any := false
+		for n, it := range v.Items {
+			k := it.key()
+			if !e.GoneRows[k] || !slices.ContainsFunc(e.Topic.Items, it.Same) {
+				continue
+			}
+			any = true
+			delete(e.GoneRows, k)
+			if slices.Contains(v.NewItems, n) {
+				s.unseeRow(e, k)
+			}
+		}
+		e.Dismissed = e.Dismissed && !any
+		return any
 	})
 }
 

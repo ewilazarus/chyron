@@ -58,10 +58,53 @@ function regrow(cells) {
   }
 }
 addEventListener('transitionend', event => { if (event.propertyName === 'width') pointer(px, py); }); // something else may be below it now
+// What was dismissed can come back for a while. "Undo" is as wide as what was there, so nothing moves before it goes.
+const widths = new Map(), downs = new Map(), undoFor = 4000; // as in undo.go
+const arrow = '<svg viewBox="0 0 16 16"><path d="M6 3 2.8 6.2 6 9.4M3 6.2h6.4a3.6 3.6 0 0 1 0 7.2H7"/></svg>';
+function undo(t) {
+  const e = el('div', 'item undo', el('span', 'back'), el('span', 'text', 'Undo'), el('span', 'left'));
+  e.firstChild.innerHTML = arrow;
+  if (widths.has(t.id)) e.style.width = widths.get(t.id) + 'px';
+  e.topic = t;
+  return e;
+}
+// Its line runs out, also when everything is drawn again meanwhile, and stands still while the pointer is there.
+function count(cells) {
+  for (const e of cells) {
+    const t = e.topic ?? e.row, key = JSON.stringify([t.id, e.row && !t.topic ? [t.item, t.text] : '']), old = downs.get(key);
+    if (!t.undo) {
+      downs.delete(key);
+      if (e.topic) widths.set(t.id, e.wide ?? e.getBoundingClientRect().width);
+      continue;
+    }
+    e.down = e.querySelector('.left').animate({ transform: ['none', 'scaleX(0)'] }, { duration: undoFor, fill: 'forwards' });
+    if (old && old.playState !== 'finished') e.down.currentTime = old.currentTime;
+    downs.set(key, e.down);
+    e.down.finished.then(() => e.animate(e.row ? { height: [e.offsetHeight + 'px', 0], opacity: [1, 0] } : { width: [e.offsetWidth + 'px', 0], minWidth: [0, 0], padding: ['0 .8em', 0], opacity: [1, 0] }, { duration: 220, easing: 'cubic-bezier(.3,0,.1,1)', fill: 'forwards' }));
+  }
+}
+// Called from Go, for the TV on the bar and in the dot: after "Dismiss all seen" it is an "Undo", and a circle runs out.
+function undoSeen(left, held) {
+  const home = document.getElementById('home'), length = 2 * Math.PI * 18.8; // as the ring of the dot
+  home.classList.toggle('undoing', left >= 0);
+  if (left < 0) return;
+  let e = home.querySelector('.again');
+  if (!e) {
+    home.append(e = el('div', 'again'));
+    e.innerHTML = arrow + '<svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18.8"/><circle cx="22" cy="22" r="18.8"/></svg>';
+  }
+  const circle = e.querySelector('circle:last-child');
+  circle.getAnimations().forEach(a => a.cancel());
+  circle.style.strokeDasharray = length;
+  const a = circle.animate({ strokeDashoffset: [0, length] }, { duration: undoFor, fill: 'forwards' });
+  a.currentTime = undoFor - left;
+  if (held) a.pause();
+}
 // A topic as it is on the bar.
 const piece = r => ({ i: 'on info', g: 'on good', w: 'on warn', u: 'on urgent' })[r] ?? '';
 const line = rows => el('span', 'rows', ...[...rows].map(r => el('i', piece(r))));
 function cell(t) {
+  if (t.undo) return undo(t);
   const e = el('div', `item ${level(t.level)}`, ...(t.new && !t.rows ? [el('span', 'dot')] : []), icon(t.running ? 'f252' : t.icon), el('span', 'text', t.text));
   if (t.rows) e.append(line(t.rows));
   if (t.buttons) e.append(acts(t));
@@ -141,6 +184,8 @@ function pointer(x, y) {
   }
   if (hit !== hot) {
     hot?.classList.remove('hot');
+    if (hot?.down?.playState === 'paused') hot.down.play();
+    if (hit?.down?.playState === 'running') hit.down.pause();
     hit?.classList.add('hot');
     hot = hit;
   }

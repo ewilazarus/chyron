@@ -132,12 +132,12 @@ func (b *Bar) about(page string, s Spot) (Card, bool) {
 	if page != "list" {
 		v, ok := find(b.views, s.ID)
 		card.Detail, card.Stale, card.Level, card.Since = v.Detail, v.Stale, v.Level, max(0, v.Since.UnixMilli())
-		return card, ok && v.Items == nil && card.says()
+		return card, ok && b.undoOf(s.ID) == nil && v.Items == nil && card.says()
 	}
 	for _, r := range b.rows {
 		if r.ID == s.ID && r.Text == s.Text && r.Index == s.Index && r.Topic == s.Topic {
 			card.Detail, card.Stale, card.Level, card.Since = r.detail, r.Stale, r.Level, r.since
-			return card, !r.List && card.says()
+			return card, !r.List && !r.Undo && card.says()
 		}
 	}
 	return card, false

@@ -214,9 +214,10 @@ curl -X PUT http://my-mac:7788/items/backup \
 | **Point at an item** | Shows its buttons, and a card with its detail and how long ago it changed |
 | **The line under a topic** | Has a piece for each item, in the color of its level. It turns grey once you've seen it |
 | **Right-click an item or a topic** | Mark it as unseen, dismiss it or mute it. An item's buttons are there too |
+| **Undo** | Stands in for what you dismissed, for four seconds. A click brings it back |
 | **The TV** | Folds the bar into a dot. Click the dot to open it again |
 | **The dot** | Its ring has a piece for each item or topic. Point at it to see what's new, and click it as you would on the bar. What's urgent stays beside it until you've seen them. Drag it to any corner |
-| **Right-click the TV** | Mark everything as seen, fold or hide the bar, or quit |
+| **Right-click the TV** | Mark everything as seen, dismiss all that you've seen, fold or hide the bar, or quit. After dismissing all, the TV is the Undo |
 | **Drag the bar** | Moves it to the top or the bottom, also of another screen |
 | **+N** | Holds what didn't fit |
 | **The gear** | Opens the settings. So does opening Chyron again |

@@ -2,7 +2,7 @@
 <style>
 body, .see-through #card { border: 1px solid rgb(var(--ink) / 9%); border-radius: var(--radius); }
 .see-through body { border: 0; }
-.see-through #card { background: Canvas; } /* what the system draws behind a list */
+.see-through #card { background: var(--bg); }
 /* Where windows can be transparent, a tip points at the item. It sticks out by 8px, as in card.go. */
 #card.left { left: 8px; } #card.top { top: 8px; }
 #arrow { position: absolute; width: 11px; height: 11px; margin: -6.5px; transform: rotate(45deg); background: inherit; border: solid rgb(var(--ink) / 14%); }

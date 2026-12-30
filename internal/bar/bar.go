@@ -57,6 +57,7 @@ type Cell struct {
 	Grew    bool   `json:"grew"`
 	Quiet   bool   `json:"-"` // true once, when the user made it new
 	Running bool   `json:"running"`
+	Undo    bool   `json:"undo"`    // it was dismissed, and a click brings it back
 	Rows    string `json:"rows"`    // the line under a list: a piece for each row: "0", or if it is new, the first letter of its level
 	Buttons string `json:"buttons"` // the names of its actions, one on each line
 	does    string // the actions, which stay here
@@ -65,6 +66,7 @@ type Cell struct {
 type Frame struct {
 	Serial int    `json:"serial"`
 	Topics []Cell `json:"topics"`
+	Swept  bool   `json:"swept"` // what is gone leaves one after the other, towards the TV
 }
 
 // Row is a line of an open list: an item of a topic, or a whole topic in the list behind "+N".
@@ -79,6 +81,7 @@ type Row struct {
 	Stale   bool   `json:"stale"`
 	Topic   bool   `json:"topic"`
 	List    bool   `json:"list"`
+	Undo    bool   `json:"undo"` // it was dismissed, and a click brings it back
 	Index   int    `json:"index"`
 	Buttons string `json:"buttons"` // the names of its actions, one on each line
 	does    string // the actions, which stay here too
@@ -121,6 +124,8 @@ type Windows interface {
 	PointBar(x, y int) // or the dot
 	PointTip(x, y int)
 	PointList(x, y int)
+	// Undo makes the TV an "Undo" for this long, and its circle stands still while held. Less than zero ends it.
+	Undo(left time.Duration, held bool)
 	OpenLink(link string)
 	// Run starts a shell command and reports back through Finished.
 	Run(id, command string)
@@ -167,6 +172,9 @@ type Bar struct {
 	spots   map[string]Spot // by page, what the pointer is on
 	card    cardState
 	hovered hoverState
+	undos   []*undo
+	swept   *swept
+	sweeps  bool // the next frame is after "Dismiss all seen"
 
 	x, y          int
 	moved         time.Time
@@ -234,13 +242,14 @@ func (b *Bar) Tick(pointer func() (x, y int)) time.Duration {
 		b.next = time.Time{} // the redraw finds the next one; until then there is nothing to wake up for
 		b.Changed()
 	}
+	undos := b.countUndos(now)
 	if b.force || b.soon || len(b.changed) > 0 && !b.held(now) && now.Sub(b.drawn) >= drawEvery {
 		b.draw(now)
 	}
-	wait := time.Minute
+	wait := undos
 	if b.visible {
 		b.point(pointer, now)
-		wait = b.pointerWait(now)
+		wait = min(wait, b.pointerWait(now))
 	}
 	wait = min(wait, b.hover(now)) // first, because an open list decides the rest
 	wait = min(wait, b.label(now), b.remind(now), b.showCard(now))
@@ -269,11 +278,12 @@ func (b *Bar) draw(now time.Time) {
 	b.drawn = now
 	b.views, b.next = b.store.State()
 	slices.SortStableFunc(b.views, func(p, q topics.View) int { return rank(p) - rank(q) })
+	b.views = b.withUndos(b.views)
 	force, news := b.force, ""
 	b.force, b.soon = false, false
 	defer func() { b.unseen = "" }()
 
-	if b.hidden || b.covered || len(b.views) == 0 || b.screen.W == 0 {
+	if b.hidden || b.covered || len(b.views) == 0 && b.swept == nil || b.screen.W == 0 {
 		b.closeList()
 		if b.visible {
 			b.visible, b.inBar = false, false
@@ -288,6 +298,10 @@ func (b *Bar) draw(now time.Time) {
 	}
 	cells := []Cell{}
 	for _, v := range b.views {
+		if b.undoOf(v.ID) != nil {
+			cells = append(cells, Cell{ID: v.ID, Text: v.Text, Level: v.Level, Undo: true})
+			continue
+		}
 		_, running := b.running[v.ID]
 		cells = append(cells, Cell{Running: running, ID: v.ID, Text: v.Text, Icon: v.Icon, Level: v.Level, URL: v.URL, List: v.Items != nil,
 			New: v.New, Stale: v.Stale, Rows: pieces(v)})
@@ -307,8 +321,9 @@ func (b *Bar) draw(now time.Time) {
 		news = worst(cells, func(c Cell) bool { return c.Arrived || c.Grew })
 		b.serial++
 		b.frame = b.serial
-		b.win.DrawBar(Frame{b.serial, cells})
+		b.win.DrawBar(Frame{b.serial, cells, b.sweeps})
 	}
+	b.sweeps = false
 	at := BarRect(b.screen, b.look)
 	rect := at
 	if b.look.Folded {
@@ -447,6 +462,10 @@ func Fit(widths []int, views []topics.View, more, space int) (shown, hidden []in
 // shown, even if the topic has changed since.
 func (b *Bar) Click(id, url string, x int) {
 	b.NoCard()
+	if u := b.undoOf(id); u != nil {
+		b.bringBack(u)
+		return
+	}
 	if id == b.open && id != "" {
 		if b.hovered.opened { // it has only just opened, and the click was meant to do that
 			b.hovered.opened = false
@@ -460,7 +479,7 @@ func (b *Bar) Click(id, url string, x int) {
 		return
 	}
 	v, ok := find(b.store.Views(), id)
-	if ok && v.Items != nil {
+	if ok && v.Items != nil || !ok && len(b.rowsOf(id)) > 0 { // or it only has rows that can come back
 		b.showList(id, x)
 		b.markRows(id)
 		return
@@ -475,7 +494,8 @@ func (b *Bar) Click(id, url string, x int) {
 	}
 	b.store.Seen(id)
 	if v.Level == "urgent" && len(v.Actions) < 2 { // or the others would be gone too
-		b.Dismiss(id)
+		b.store.Dismiss(id)
+		b.soon = true
 	}
 }
 
@@ -483,6 +503,13 @@ func (b *Bar) ClickRow(r Row) {
 	b.NoCard()
 	if r.Topic {
 		b.Click(r.ID, r.URL, b.openAt)
+	} else if r.Undo {
+		for _, u := range b.undos {
+			if u.row != nil && u.view.ID == r.ID && u.row.item().Same(r.item()) {
+				b.bringBack(u)
+				return
+			}
+		}
 	} else if r.URL != "" {
 		b.closeList()
 		b.openLink(r.URL)
@@ -503,12 +530,6 @@ func (b *Bar) ClickRow(r Row) {
 			b.win.ShowList(b.listRect, slices.Clone(b.rows), false)
 		}
 	}
-}
-
-// DismissRow takes one row off a list, which stays open for the next one.
-func (b *Bar) DismissRow(r Row) {
-	b.store.DismissRow(r.ID, r.item())
-	b.rowGone(r)
 }
 
 // MuteRow is DismissRow, but the row stays away until the given time; the zero time means until it is unmuted.
@@ -609,6 +630,10 @@ func (b *Bar) rowsOf(id string) []Row {
 			behind = b.tucked
 		}
 		for _, id := range behind {
+			if u := b.undoOf(id); u != nil {
+				rows = append(rows, Row{ID: id, Text: u.view.Text, Topic: true, Undo: true})
+				continue
+			}
 			if v, ok := find(views, id); ok {
 				rows = append(rows, Row{ID: id, Text: v.Text, URL: v.URL, Icon: v.Icon, Stale: v.Stale, Level: v.Level, New: v.New,
 					Topic: true, List: v.Items != nil})
@@ -623,7 +648,7 @@ func (b *Bar) rowsOf(id string) []Row {
 	for i, it := range v.Items {
 		rows = append(rows, Row{Index: i, run: it.Run, ID: id, Item: it.ID, Text: it.Text, URL: it.URL, Icon: it.Icon, Level: it.Level, Stale: v.ItemStale[i], New: slices.Contains(v.NewItems, i)}.about(it.Detail, v.ItemSince[i]).with(it.Actions, it.URL, it.Run))
 	}
-	return rows
+	return b.withRowUndos(id, rows)
 }
 
 func (b *Bar) closeList() {
@@ -764,8 +789,3 @@ func (b *Bar) IsNew(id string) bool {
 	v, _ := find(b.store.Views(), id)
 	return v.New
 }
-
-// Dismiss, Mute and SeenAll show at once, as Mark does.
-func (b *Bar) Dismiss(id string)               { b.store.Dismiss(id); b.soon = true }
-func (b *Bar) Mute(id string, until time.Time) { b.store.Mute(id, until); b.soon = true }
-func (b *Bar) SeenAll()                        { b.store.SeenAll(); b.soon = true }

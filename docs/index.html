@@ -69,6 +69,11 @@ footer { padding: 90px 0 30px; display: flex; flex-wrap: wrap; gap: 8px 26px; fo
 #chyron { position: fixed; z-index: 5; --h: 50px; --m: 14px; --t: 15px; left: var(--m); right: var(--m); bottom: var(--m); height: var(--h); font-size: var(--t); font-weight: 500; line-height: 1.35; user-select: none; -webkit-user-select: none; }
 #bar { position: absolute; inset: 0; display: flex; align-items: center; border-radius: 25px; background: var(--bar); color: var(--seen); box-shadow: inset 0 0 0 1px var(--edge); filter: drop-shadow(0 8px 24px rgb(0 0 0 / 35%)); overflow: hidden; }
 #fold, #open { width: var(--h); height: var(--h); flex: none; display: grid; place-items: center; color: var(--icon); } #chyron .tv { width: calc(var(--h) * .44); height: calc(var(--h) * .44); }
+/* What was dismissed can come back for a while: internal/ui/page/style.css */
+#chyron .undo { color: var(--seen); overflow: hidden; justify-content: flex-start; gap: .6em; } #chyron .undo:hover { color: var(--text); } .undo svg, .turn svg { flex: none; width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.undo > .left { position: absolute; left: 12px; right: 12px; bottom: 0; height: 2px; background: rgb(var(--ink) / 30%); transform-origin: left; } .right .undo > .left { transform-origin: right; } .row.undo { position: relative; }
+#fold { position: relative; } #fold .tv, #ring { transition: opacity .16s; } .turn { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text); opacity: 0; transition: opacity .16s; pointer-events: none; font-size: calc(var(--h) * .4); } .turn > * { grid-area: 1/1; }
+.turn svg + svg { width: 100%; height: 100%; stroke: var(--icon); stroke-width: 2.2; transform: rotate(-90deg); } .turn circle:first-child { stroke: rgb(var(--ink) / 20%); } .undoing > .turn { opacity: 1; } #chyron .undoing > .tv, .undoing > #ring { opacity: 0; }
 #topics { flex: 1; min-width: 0; display: flex; align-items: center; gap: 5px; height: 100%; padding: 0 14px 0 5px; }
 .topic { position: relative; flex: none; display: flex; align-items: center; gap: 9px; height: calc(100% - 8px); padding: 0 12px; border-radius: 7px; white-space: nowrap; max-width: 80vw; } .topic span { overflow: hidden; text-overflow: ellipsis; }
 .topic:hover, .topic[aria-expanded=true] { background: rgb(var(--ink) / 8%); }
@@ -196,7 +201,7 @@ chyron set 117 --topic prs --text "#117 Add export"</code></pre></div>
   <button class="again" id="show_dot">Fold it, and send some news</button>
   <div class="facts">
     <div><h3>Only real news lights up</h3><p>What you’ve seen turns grey. A topic lights up for a new item, not because one went away. New items glow once, or until you’ve seen them: the gear on the bar has the settings, and here they work too.</p></div>
-    <div><h3>You decide what stays</h3><p>Right-click an item, or a whole topic, to dismiss it, mute it or mark it as unseen. Dismissed ones come back only when they have something new to say.</p></div>
+    <div><h3>You decide what stays</h3><p>Right-click an item, or a whole topic, to dismiss it, mute it or mark it as unseen. Dismissed ones come back only when they have something new to say, or when you press Undo right after. Right-click the TV to dismiss everything you’ve seen.</p></div>
     <div><h3>It stays on your computer</h3><p>No account and no cloud. Only your own machine can post, unless you open it to your network.</p></div>
   </div>
 </section>
@@ -246,18 +251,66 @@ const ranks = ['urgent', 'warn', 'info', 'good'], worst = ts => ranks.find(l => 
 // every has all topics, and topics those that show: not the ones that were dismissed or muted.
 const muted = new Set(), rowKey = (t, r) => t.id + '\n' + r.id, graver = (a, b) => ({ urgent: 2, warn: 1 }[a] ?? 0) > ({ urgent: 2, warn: 1 }[b] ?? 0);
 function sift() {
-  for (const t of every) if (t.all) { t.rows = t.all.filter(r => !r.gone && !muted.has(rowKey(t, r))); t.new = t.rows.some(r => r.new); t.level = worst(t.rows) ?? 'info'; }
-  topics = every.filter(t => !t.gone && !muted.has(t.id) && (!t.all || t.rows.length));
+  for (const t of every) if (t.all) { t.rows = t.all.filter(r => (!r.gone || ghosts.has(r)) && !muted.has(rowKey(t, r))); t.new = t.rows.some(r => r.new); t.level = worst(t.rows) ?? 'info'; }
+  topics = every.filter(t => ghosts.has(t) || !t.gone && !muted.has(t.id) && (!t.all || t.rows.length));
 }
 const forget = (id, topic) => { const t = topic && every.find(t => t.id === topic); if (t) t.all = t.all?.filter(r => r.id !== id); else if (!topic) every = every.filter(t => t.id !== id); draw(); };
 function put(it, id) { // in a topic, which is made if it isn't there
   const t = id && (every.find(t => t.id === id) ?? { id, text: id, all: [] }), among = t ? t.all : every, old = among.find(o => o.id === it.id);
   it.news = !it.quiet && (!old || !!old.all || old.text !== it.text || graver(it.level, old.level)); it.new = it.news || !!old?.new; it.gone = old?.gone && !it.news;
   it.since ??= old && ['text', 'level', 'detail'].every(k => old[k] === it[k]) ? old.since : Date.now();
+  if (old) ghosts.delete(old); if (it.news && t) ghosts.delete(t);
   if (old) among[among.indexOf(old)] = it; else among.push(it);
   if (t && !every.includes(t)) every.push(t);
   draw();
   if (it.news && topics.includes(t || it)) { due = Date.now() + prefs.every; announce([t || it]); }
+}
+// What was dismissed leaves an "Undo" in its place for a while, as wide as it was: internal/bar/undo.go
+const ghosts = new Map(), widths = new Map(), undoFor = 4000, arrow = '<svg viewBox="0 0 16 16"><path d="M6 3 2.8 6.2 6 9.4M3 6.2h6.4a3.6 3.6 0 0 1 0 7.2H7"/></svg>';
+function dismiss(it) {
+  const was = (it.all ? it.rows : [it]).map(r => [r, r.new]);
+  for (const [r] of was) { ghosts.delete(r); r.gone = true; r.new = false; }
+  if (opened === it.id) opened = '';
+  ghosts.set(it, { was });
+}
+function undoButton(it, name) {
+  const e = el('button', name + ' undo', el('span', '', 'Undo'), el('i', 'left')), g = ghosts.get(it), old = g.down; e.insertAdjacentHTML('afterbegin', arrow);
+  if (name === 'topic' && widths.has(it.id)) e.style.width = widths.get(it.id) + 'px';
+  g.down = e.lastChild.animate({ transform: ['none', 'scaleX(0)'] }, { duration: undoFor, fill: 'forwards' }); if (old) { g.down.currentTime = old.currentTime; if (old.playState === 'paused') g.down.pause(); }
+  const mine = g.down; mine.finished.then(async () => {
+    if (g.down !== mine || ghosts.get(it) !== g) return;
+    if (e.isConnected) await e.animate({ [name === 'row' ? 'height' : 'width']: [e[name === 'row' ? 'offsetHeight' : 'offsetWidth'] + 'px', 0], padding: [getComputedStyle(e).padding, 0], opacity: [1, 0] }, { duration: calm.matches ? 0 : 220, fill: 'forwards' }).finished;
+    if (ghosts.get(it) === g) { ghosts.delete(it); draw(); }
+  }, () => {});
+  e.onpointermove = p => { if (p.pointerType === 'mouse') mine.pause(); }; e.onpointerleave = () => { if (mine.playState === 'paused') mine.play(); };
+  e.onclick = () => { spoken = true; ghosts.delete(it); for (const [r, isNew] of g.was) { r.gone = false; r.new = isNew; } due = Date.now() + prefs.every; draw(); };
+  e.of = [it]; if (name === 'topic') e.dataset.id = it.id;
+  return e;
+}
+// After "Dismiss all seen", the TV is the "Undo": internal/bar/sweep.go
+let swept = null;
+async function sweep() {
+  const gone = every.flatMap(t => t.all ? t.all : [t]).filter(r => !r.gone && !r.new && !ghosts.has(r)); if (!gone.length) return;
+  gone.forEach(r => r.gone = true); opened = '';
+  const mine = swept = { gone, at: Date.now() }, L = 2 * Math.PI * 18.8;
+  for (const id of ['fold', 'open']) {
+    const b = $(id); b.querySelector('.turn')?.remove(); const a = el('span', 'turn'); b.append(a); a.offsetWidth; b.classList.add('undoing');
+    a.innerHTML = arrow + `<svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18.8"/><circle cx="22" cy="22" r="18.8" stroke-dasharray="${L}"/></svg>`;
+    const c = a.querySelector('circle:last-child').animate({ strokeDashoffset: [0, L] }, { duration: undoFor, fill: 'forwards' });
+    if (id === 'fold') c.finished.then(() => { if (swept === mine) endSweep(); }, () => {});
+    b.onpointerenter = p => { if (p.pointerType === 'mouse') document.querySelectorAll('.turn circle:last-child').forEach(x => x.getAnimations().forEach(y => y.playState === 'running' && y.pause())); };
+    b.onpointerleave = () => document.querySelectorAll('.turn circle:last-child').forEach(x => x.getAnimations().forEach(y => y.playState === 'paused' && y.play()));
+  }
+  sift();
+  const leave = folded || calm.matches ? [] : [...$('topics').children].filter(e => e.of && !topics.includes(e.of[0])).reverse(); // from the settings to the TV
+  await Promise.all(leave.map((e, i) => { e.style.overflow = 'hidden'; return e.animate({ width: [e.offsetWidth + 'px', 0], padding: ['0 12px', 0], opacity: [1, 0] }, { duration: 220, delay: i * 60, easing: 'cubic-bezier(.3,0,.1,1)', fill: 'both' }).finished; }));
+  draw();
+}
+function endSweep() { swept = null; $('fold').classList.remove('undoing'); $('open').classList.remove('undoing'); }
+function undoSwept() { // true if the click was for this
+  if (!swept) return false;
+  if (Date.now() - swept.at >= 500) { swept.gone.forEach(r => r.gone = false); endSweep(); draw(); }
+  return true;
 }
 function announce(ts) {
   if (!folded) {
@@ -309,6 +362,7 @@ function aim(e) { // the pointer has to rest first, or a topic it only crosses w
 addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !hold && !from) { aim(e); point(e); rove(e); } });
 document.documentElement.addEventListener('pointerleave', () => { aim(null); point(null); rove(null); });
 function button(t) {
+  if (ghosts.has(t)) return undoButton(t, 'topic');
   const e = el('button', `topic ${t.level} ${t.new ? 'new' : ''}`, ...(t.rows || !t.new ? [] : [el('i', 'dot')]), el('span', '', t.text));
   if (t.rows) { e.append(el('i', 'rows', ...t.rows.map(r => el('i', r.new ? 'on ' + r.level : '')))); e.setAttribute('aria-expanded', opened === t.id); }
   e.append(...acts(t));
@@ -366,7 +420,7 @@ function rove(e) {
   overId = id; clearTimeout(reach); if (!id) return;
   reach = setTimeout(() => {
     if (overId !== id || spoken && about === (topics.find(t => t.id === id) ?? null) || !$('menu').hidden || opened === id) return;
-    const list = id === '+' || topics.find(t => t.id === id)?.rows; if (!list && !opened) return;
+    const on = topics.find(t => t.id === id), list = id === '+' || !ghosts.has(on) && on?.rows; if (!list && !opened) return;
     opened = list ? id : ''; byHover = !!list; draw();
   }, opened ? 150 : 300);
 }
@@ -403,7 +457,7 @@ function point(e) {
   const on = e?.target.closest?.('#chyron .topic, #chyron .row'), it = on?.of?.at(-1);
   if (it === about) return;
   about = it; spoken = false; hush();
-  if (it && !it.all) speak = setTimeout(() => { const now = [...document.querySelectorAll('#chyron .topic, #chyron .row')].find(e => e.of?.at(-1) === it); if (now && !spoken && $('menu').hidden && about === it) say(now); }, Date.now() - hushed < 400 ? 0 : 600);
+  if (it && !it.all && !ghosts.has(it)) speak = setTimeout(() => { const now = [...document.querySelectorAll('#chyron .topic, #chyron .row')].find(e => e.of?.at(-1) === it); if (now && !spoken && $('menu').hidden && about === it) say(now); }, Date.now() - hushed < 400 ? 0 : 600);
 }
 function draw() {
   sift(); hush();
@@ -411,22 +465,23 @@ function draw() {
   $('bar').hidden = folded; $('open').hidden = !folded;
   const fill = () => {
     box.replaceChildren(...all.map(button)); measure(box.children);
+    for (const e of box.children) if (!ghosts.has(e.of[0])) widths.set(e.dataset.id, e.wide ?? e.getBoundingClientRect().width);
     if (hidden.length) { box.append(rest(hidden)); }
   };
   if (!folded) for (fill(); all.length > 1 && box.scrollWidth > box.clientWidth; fill()) {
-    const i = Math.max(all.findIndex(t => !t.new && t.level !== 'urgent'), 0); // seen ones go first
+    const i = Math.max(all.findIndex(t => !t.new && t.level !== 'urgent' && !ghosts.has(t)), 0); // seen ones go first
     hidden.push(...all.splice(all[i].new && all[i].level === 'urgent' ? all.length - 1 : i, 1));
   }
   strip(); regrow();
   const t = topics.find(t => t.id === opened), rows = opened === '+' ? (folded ? tucked : hidden) : t?.rows;
   $('list').hidden = !rows?.length;
   if (!$('list').hidden) {
-    $('list').replaceChildren(...rows.map(r => { const e = el('button', `row ${r.level ?? 'info'} ${r.new ? 'new' : ''}`, el('i', 'dot'), r.text, ...acts(r)); e.of = t ? [t, r] : [r]; e.onclick = c => { spoken = true; if (r.rows) { r.rows.forEach(x => x.new = false); draw(); } else use(r, t, c.target.closest('.act')?.dataset.i); }; return e; }));
+    $('list').replaceChildren(...rows.map(r => { if (ghosts.has(r)) return undoButton(r, 'row'); const e = el('button', `row ${r.level ?? 'info'} ${r.new ? 'new' : ''}`, el('i', 'dot'), r.text, ...acts(r)); e.of = t ? [t, r] : [r]; e.onclick = c => { spoken = true; if (r.rows) { r.rows.forEach(x => x.new = false); draw(); } else use(r, t, c.target.closest('.act')?.dataset.i); }; return e; }));
     const line = folded ? $('tip') : box, from = [...line.children].find(e => opened === '+' ? e.id === 'more' : e.dataset.id === opened), w = $('chyron').clientWidth;
     $('list').style.left = Math.max(0, Math.min(from ? from.offsetLeft + (folded ? line.offsetLeft : 0) : 50, w - Math.min(400, w))) + 'px';
   } else { opened = ''; byHover = false; }
   const n = topics.length, L = 2 * Math.PI * 18.8, gap = n > 1 ? 5 : 0;
-  $('ring').replaceChildren(...topics.map((t, i) => { const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  $('ring').replaceChildren(...topics.filter(t => !ghosts.has(t)).map((t, i, topics) => { const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
     for (const [k, v] of Object.entries({ cx: 22, cy: 22, r: 18.8, class: t.new ? 'on ' + t.level : '', 'stroke-dasharray': `${L / n - gap} ${L - L / n + gap}`, transform: `rotate(${-90 + 360 * i / n + gap / 2 / L * 360} 22 22)` })) c.setAttribute(k, v); return c; }));
 }
 // The strip holds what is urgent until it was seen, and the rest of what is new while the pointer is there. The answer is
@@ -434,7 +489,7 @@ function draw() {
 let shrinking = null, there = false, justFolded = false, kept = [], tucked = [];
 function strip() {
   shrinking?.cancel(); shrinking = null;
-  const all = there || folded && opened, tip = $('tip'), cells = topics.filter(t => t.new && (all || prefs.urgent && t.level === 'urgent') || all && kept.includes(t.id)).sort((a, b) => (b.level === 'urgent') - (a.level === 'urgent')).map(button);
+  const all = there || folded && opened, tip = $('tip'), cells = topics.filter(t => t.new && (all || prefs.urgent && t.level === 'urgent') || all && kept.includes(t.id) || ghosts.has(t)).sort((a, b) => (b.level === 'urgent') - (a.level === 'urgent')).map(button);
   kept = all ? cells.map(c => c.dataset.id) : []; tucked = []; // what was clicked keeps its place meanwhile
   if (!cells.length) { tip.hidden = true; return size(); }
   tip.replaceChildren(...cells); tip.hidden = false; tip.style.maxWidth = 'none'; measure(cells);
@@ -473,7 +528,7 @@ async function fold(on) {
   folded = on; justFolded = on && $('chyron').matches(':hover'); draw(); show(); // the pointer is still where the TV was clicked
 }
 const right = () => $('chyron').classList.contains('right');
-$('fold').onclick = () => fold(true);
+$('fold').onclick = () => undoSwept() || fold(true);
 // Dragging the dot sends it to the nearest corner, and the bar opens from there.
 let from = null, moved = false;
 $('open').onpointerdown = e => { if (e.button || e.ctrlKey) return; from = [e.clientX, e.clientY]; moved = false; $('open').setPointerCapture(e.pointerId); };
@@ -493,7 +548,7 @@ const drop = () => {
   if (!calm.matches) dot.animate({ transform: [`translate(${a.x - b.x}px, ${a.y - b.y}px)`, 'none'] }, { duration: 260, easing: 'cubic-bezier(.2,.9,.3,1)' });
 };
 $('open').onpointerup = $('open').onpointercancel = drop;
-$('open').onclick = () => { if (moved) moved = false; else fold(false); };
+$('open').onclick = () => { if (moved) moved = false; else undoSwept() || fold(false); };
 // The bar goes up and down, by anything on it.
 let hold = null, dragged = false;
 $('bar').onpointerdown = e => { if (!e.button && !e.ctrlKey) { hold = e; dragged = false; } };
@@ -530,14 +585,14 @@ function menu(x, y, title, items) {
   m.style.top = Math.max(8, y + m.offsetHeight + 8 > innerHeight ? y - m.offsetHeight : y) + 'px';
   m.querySelector('button').focus({ preventScroll: true });
 }
-const general = () => [['Mark all as seen', () => every.forEach(t => { t.new = false; t.all?.forEach(r => r.new = false); })], folded ? ['Open the bar', () => fold(false)] : ['Fold into a dot', () => fold(true)],
+const general = () => [['Mark all as seen', () => every.forEach(t => { t.new = false; t.all?.forEach(r => r.new = false); })], ['Dismiss all seen', () => setTimeout(sweep)], folded ? ['Open the bar', () => fold(false)] : ['Fold into a dot', () => fold(true)],
   ...(muted.size ? [['Unmute everything', () => muted.clear()]] : []), ['Settings…', () => settings(true)]];
 $('chyron').addEventListener('contextmenu', e => {
   e.preventDefault(); hold = from = null;
   const at = e.target.closest('.topic, .row'), box = e.target.getBoundingClientRect(), x = e.clientX || box.x + 10, y = e.clientY || box.y + 10;
-  if (!at?.of) return menu(x, y, '', general());
+  if (!at?.of || ghosts.has(at.of.at(-1))) return menu(x, y, '', general());
   const [t, r] = at.of, it = r ?? t, rows = r ? [r] : t.all ? t.rows : [t], mute = () => { muted.add(r ? rowKey(t, r) : t.id); };
-  menu(x, y, it.text, [...(it.acts ? [...it.acts.map((a, i) => [a.name, () => setTimeout(() => use(it, r && t, i))]), null] : []), [it.new ? 'Mark as seen' : 'Mark as unseen', () => { const on = !it.new; rows.forEach(r => r.new = on); if (on) due = Date.now() + prefs.every; }], ['Dismiss', () => rows.forEach(r => { r.gone = true; r.new = false; })],
+  menu(x, y, it.text, [...(it.acts ? [...it.acts.map((a, i) => [a.name, () => setTimeout(() => use(it, r && t, i))]), null] : []), [it.new ? 'Mark as seen' : 'Mark as unseen', () => { const on = !it.new; rows.forEach(r => r.new = on); if (on) due = Date.now() + prefs.every; }], ['Dismiss', () => dismiss(it)],
     ['Mute', null, [['For 1 hour', () => { mute(); setTimeout(() => { muted.delete(r ? rowKey(t, r) : t.id); draw(); }, 36e5); }], ['Until tomorrow', mute], ['Until I unmute', mute]]], null, ['Chyron', null, general()]]);
 });
 addEventListener('pointerdown', e => { if (!$('menu').contains(e.target)) $('menu').hidden = true; }, true);

@@ -119,7 +119,7 @@ func (a *app) pages() http.Handler {
 		cursor(a.win.hand())
 		return nil
 	})
-	on("fold", func(get func(string) string) any { go a.fold(true); return nil })
+	on("fold", func(get func(string) string) any { go a.tvClicked(true); return nil })
 	on("drag", func(get func(string) string) any { go a.drag(get("page") == "bar"); return nil })
 	on("tip", func(get func(string) string) any {
 		a.run(func() {

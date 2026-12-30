@@ -31,6 +31,7 @@ function render(t) {
   [serial, base, high] = [t.serial, Math.ceil(r.width), Math.ceil(r.height)];
   tip.style.maxWidth = t.topics.length ? t.space - (through() ? 0 : dot + 8) + 'px' : '';
   regrow(t.topics.length ? [...tip.children] : []);
+  if (t.topics.length) count([...tip.children]);
   sized();
   if (was && isStrip() && through()) change(old, was, at);
   hot = button = null;

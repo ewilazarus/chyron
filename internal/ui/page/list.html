@@ -1,5 +1,6 @@
 <!doctype html><meta charset="utf-8"><title>Chyron</title><link rel="stylesheet" href="style.css">
 <style>
+.see-through, .see-through body { background: var(--bg); } /* its window is not transparent: the system's own grey would show */
 body { border: 1px solid rgb(var(--ink) / 9%); border-radius: var(--radius); padding: 4px; overflow-y: auto; }
 .item { height: var(--row); padding: 0 11px; gap: 10px; border-radius: max(4px, var(--radius) - 4px); }
 .item > .text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -19,6 +20,7 @@ body.plain .icon { display: none; }
 function render(rows, opened) {
   const at = opened ? 0 : document.body.scrollTop;
   document.body.replaceChildren(...rows.map(r => {
+    if (r.undo) return Object.assign(undo({}), { topic: undefined, row: r });
     const e = el('div', `item ${level(r.level)}`, el('span', 'dot'), icon(r.icon), el('span', 'text', r.text));
     if (r.buttons) e.append(acts(r));
     if (r.list) e.append(el('small', '', '›'));
@@ -29,6 +31,7 @@ function render(rows, opened) {
   }));
   document.body.classList.toggle('plain', !rows.some(r => r.icon));
   document.body.scrollTop = at;
+  count([...document.body.children]);
   hot = button = null;
   pointer(px, py);
 }
@@ -41,6 +44,7 @@ addEventListener('click', event => {
 addEventListener('contextmenu', event => {
   event.preventDefault();
   const row = event.target.closest?.('.item')?.row;
+  if (row?.undo) return;
   ask('menu', { from: 'list', id: row?.id ?? '', row: row ? JSON.stringify(row) : '', x: event.clientX, y: event.clientY });
 });
 document.body.addEventListener('scroll', () => pointer(px, py));

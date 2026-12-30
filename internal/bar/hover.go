@@ -46,7 +46,7 @@ func (b *Bar) hover(now time.Time) time.Duration {
 	v, _ := find(b.views, spot.ID)
 	switch {
 	case spot.ID == b.open:
-	case spot.ID != More && v.Items == nil:
+	case spot.ID != More && (v.Items == nil || b.undoOf(spot.ID) != nil):
 		b.closeList() // it has a card instead
 	default:
 		x := spot.X

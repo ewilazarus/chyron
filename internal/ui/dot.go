@@ -32,7 +32,16 @@ func (a *app) dotDragged() { a.run(a.bar.DragDot) }
 
 func (a *app) dotClicked() {
 	defer a.run(a.bar.Release) // after it, or the label would show for a moment
-	a.fold(false)
+	a.tvClicked(false)
+}
+
+// tvClicked folds the bar or opens it, unless the TV is an "Undo" now.
+func (a *app) tvClicked(fold bool) {
+	undone := false
+	a.run(func() { undone = a.bar.UndoSeen() })
+	if !undone {
+		a.fold(fold)
+	}
 }
 
 // dotDropped sends the dot to the nearest corner. x and y are its middle.

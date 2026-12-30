@@ -82,7 +82,7 @@ func (b *Bar) label(now time.Time) time.Duration {
 		}
 		cells := []Cell{}
 		for _, c := range b.cells { // what was clicked keeps its place while the pointer is there
-			if c.New && (all || c.Level == "urgent" && !b.look.HideUrgent) || slices.Contains(b.shown, c.ID) {
+			if c.New && (all || c.Level == "urgent" && !b.look.HideUrgent) || slices.Contains(b.shown, c.ID) || c.Undo {
 				cells = append(cells, c)
 			}
 		}

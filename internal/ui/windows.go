@@ -137,6 +137,11 @@ func (w *windows) DrawBar(f bar.Frame) {
 	call(w.dot, "render", f)
 }
 
+func (w *windows) Undo(left time.Duration, held bool) {
+	call(w.bar, "undoSeen", left.Milliseconds(), held)
+	call(w.dot, "undoSeen", left.Milliseconds(), held)
+}
+
 func (w *windows) DrawTip(t bar.Tip) { call(w.tip, "render", t) }
 
 // HideTip lets the page go blank first, or the window would come back with what it showed the last time.

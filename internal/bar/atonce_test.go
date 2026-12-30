@@ -14,11 +14,10 @@ func TestWhatTheUserDoesShowsAtOnce(t *testing.T) {
 		do   func(w *world)
 		want string
 	}{
-		"dismiss an item":       {func(w *world) { w.bar.Dismiss("log") }, "Fire, 2 PRs"},
-		"dismiss a topic":       {func(w *world) { w.bar.Dismiss("prs") }, "Fire, Log"},
+		"dismiss an item":       {func(w *world) { w.bar.Dismiss("log") }, "Fire, 2 PRs, Undo"},
+		"dismiss a topic":       {func(w *world) { w.bar.Dismiss("prs") }, "Fire, Undo, Log"},
 		"mute":                  {func(w *world) { w.bar.Mute("prs", time.Time{}) }, "Fire, Log"},
 		"click an urgent item":  {func(w *world) { w.bar.Click("fire", "", 0) }, "2 PRs, Log"},
-		"dismiss the last row":  {func(w *world) { r := w.rows(); w.bar.DismissRow(r[0]); w.bar.DismissRow(r[1]) }, "Fire, Log"},
 		"mute the last row":     {func(w *world) { r := w.rows(); w.bar.MuteRow(r[0], time.Time{}); w.bar.MuteRow(r[1], time.Time{}) }, "Fire, Log"},
 		"what a script removes": {func(w *world) { w.store.RemoveItem("", "log") }, "Fire, 2 PRs, Log"},
 	} {

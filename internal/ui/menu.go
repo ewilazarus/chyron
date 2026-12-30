@@ -97,6 +97,8 @@ func (a *app) appMenu(menu *application.Menu) {
 		what, turn = "dot", "Open the bar"
 	}
 	item(menu, "Mark all as seen", func() { go a.run(a.bar.SeenAll) })
+	any := slices.ContainsFunc(a.Store.Views(), func(v topics.View) bool { return !v.New || len(v.NewItems) < len(v.Items) })
+	item(menu, "Dismiss all seen", func() { go a.run(a.bar.DismissSeen) }).SetEnabled(any)
 	if fold := item(menu, turn, func() { go a.toggleFold() }); s.ShortcutFold != "" {
 		fold.SetAccelerator(s.ShortcutFold)
 	}

@@ -65,3 +65,18 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(-
 /* On the right the topics grow to the left, so the buttons come there: the text stays where the pointer is. */
 .right #bar .acts, .right .tail .acts { right: auto; left: 4px; }
 .right #bar > .grown, .right .tail > .grown { padding-right: .8em; padding-left: calc(var(--acts) + 4px + .8em); }
+/* What was dismissed, while it can come back. */
+.undo { min-width: max-content; overflow: hidden; }
+.undo.hot { color: var(--text); }
+.undo > .back { flex: none; display: flex; }
+.undo svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.undo > .left { position: absolute; left: .8em; right: .8em; bottom: 0; height: 2px; border-radius: 1px; background: rgb(var(--ink) / 30%); transform-origin: left; }
+.right .undo > .left { transform-origin: right; }
+/* The TV is an "Undo" after "Dismiss all seen". */
+.again { position: absolute; left: 50%; top: 50%; width: min(var(--dot), 100vh); height: min(var(--dot), 100vh); transform: translate(-50%, -50%); display: grid; place-items: center; pointer-events: none;
+  color: var(--text); opacity: 0; transition: opacity .16s; }
+.again > svg { grid-area: 1 / 1; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; width: var(--logo); transform: rotate(50deg); transition: transform .2s; }
+.again > svg + svg { stroke: var(--icon); width: 100%; stroke-width: 2.2; transform: rotate(-90deg); transition: none; }
+.again circle:first-child { stroke: rgb(var(--ink) / 20%); }
+.undoing > .again { opacity: 1; } .undoing > .again > svg:first-child { transform: none; }
+#logo { transition: opacity .16s; } .undoing > #logo, .undoing > #ring { opacity: 0; }

@@ -14,6 +14,8 @@ import (
 
 // screen records what the bar asks of the windows.
 type screen struct {
+	undo      time.Duration
+	undoHeld  bool
 	bar, list Rect // zero when hidden
 	dot       Rect
 	full      Rect
@@ -50,11 +52,12 @@ func (s *screen) DrawBar(f Frame)             { s.frames = append(s.frames, f) }
 func (s *screen) ShowList(r Rect, rows []Row, opened bool) {
 	s.list, s.rows, s.opened = r, rows, opened
 }
-func (s *screen) HideList()                 { s.list, s.rows = Rect{}, nil }
-func (s *screen) DrawCard(c Card)           { s.card = c }
-func (s *screen) PlaceCard(r Rect, a Arrow) { s.cardAt, s.arrow = r, a }
-func (s *screen) HideCard()                 { s.card, s.cardAt = Card{}, Rect{} }
-func (s *screen) MarkOpen(id string)        { s.open = id }
+func (s *screen) HideList()                          { s.list, s.rows = Rect{}, nil }
+func (s *screen) DrawCard(c Card)                    { s.card = c }
+func (s *screen) PlaceCard(r Rect, a Arrow)          { s.cardAt, s.arrow = r, a }
+func (s *screen) Undo(left time.Duration, held bool) { s.undo, s.undoHeld = left, held }
+func (s *screen) HideCard()                          { s.card, s.cardAt = Card{}, Rect{} }
+func (s *screen) MarkOpen(id string)                 { s.open = id }
 func (s *screen) MarkRows(id, rows string, isNew bool) {
 	s.marked = append(s.marked, fmt.Sprint(id, " ", rows, " ", isNew))
 }
@@ -70,6 +73,9 @@ func (s *screen) texts() string {
 	}
 	out := []string{}
 	for _, c := range s.frames[len(s.frames)-1].Topics {
+		if c.Undo {
+			c.Text = "Undo"
+		}
 		out = append(out, c.Text)
 	}
 	return strings.Join(out, ", ")
@@ -697,15 +703,15 @@ func TestDismissingRowsKeepsTheListOpen(t *testing.T) {
 	w.bar.Click("prs", "", 200)
 	w.point(210, w.win.list.Y+5)
 	w.bar.DismissRow(w.win.rows[0])
-	want(t, "rows", len(w.win.rows), 1)
-	want(t, "row", w.win.rows[0].Text, "two")
-	w.pass(time.Second)
+	want(t, "rows", []any{len(w.win.rows), w.win.rows[0].Undo, w.win.rows[1].Text}, []any{2, true, "two"})
+	w.pass(undoFor + time.Second)
+	want(t, "rows, when it can't be undone", []any{len(w.win.rows), w.win.rows[0].Text}, []any{1, "two"})
 	want(t, "open above the pointer's reach", w.win.open, "prs")
 	w.pass(3 * time.Second)
 	want(t, "when the pointer doesn't come back", w.win.open, "")
 
 	w.bar.DismissRow(Row{ID: "prs", Text: "two", URL: "https://x.test/2"})
-	w.pass(time.Second)
+	w.pass(undoFor + time.Second)
 	want(t, "after the last row", w.win.open, "")
 	want(t, "bar", w.win.bar, Rect{})
 }
@@ -721,7 +727,7 @@ func TestAListThatClosedUnderTheMenuOpensAgain(t *testing.T) {
 	want(t, "closed", w.win.open, "")
 	w.bar.DismissRow(row)
 	want(t, "open", w.win.open, "prs")
-	want(t, "rows", len(w.win.rows), 1)
+	want(t, "rows", []any{len(w.win.rows), w.win.rows[0].Undo}, []any{2, true})
 }
 
 func TestMutingARowKeepsTheListOpen(t *testing.T) {

@@ -34,12 +34,11 @@ options of set:
   --icon CODE             a Nerd Font character or its code, such as f09b
   --level LEVEL           info, good, warn or urgent
   --detail TEXT           more about it, shown when you point at it
-  --note TEXT             a few words after the text
   --url LINK              opened by a click
   --run COMMAND           a shell command, run by a click instead of a link
   --action NAME           a button, followed by its own --url or --run
   --ttl SECONDS           when it disappears (default: a day; urgent stays)
-  --stale-after SECONDS   when it is dimmed as out of date
+  --stale-after SECONDS   when it is dimmed as stale, if not posted again
   --quiet                 this change is not news`
 
 // Run does one command against the app on this computer.
@@ -117,7 +116,6 @@ func itemFlags(f *flag.FlagSet, it *topics.Item) {
 	f.StringVar(&it.Icon, "icon", "", "")
 	f.StringVar(&it.Level, "level", "", "")
 	f.StringVar(&it.Detail, "detail", "", "")
-	f.StringVar(&it.Note, "note", "", "")
 	f.IntVar(&it.TTL, "ttl", 0, "")
 	f.IntVar(&it.StaleAfter, "stale-after", 0, "")
 	f.BoolVar(&it.Quiet, "quiet", false, "")

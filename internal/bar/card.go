@@ -12,7 +12,6 @@ const (
 type Card struct {
 	Serial int    `json:"serial"`
 	Detail string `json:"detail"`
-	Note   string `json:"note"`
 	Stale  bool   `json:"stale"`
 	Level  string `json:"level"`
 	Since  int64  `json:"since"` // in milliseconds; not above zero if it isn't known
@@ -123,7 +122,7 @@ func (r Row) about(detail string, since time.Time) Row {
 }
 
 // says is false for what an older version saved, whose age isn't known.
-func (c Card) says() bool { return c.Detail != "" || c.Note != "" || c.Stale || c.Since > 0 }
+func (c Card) says() bool { return c.Detail != "" || c.Stale || c.Since > 0 }
 
 func (b *Bar) about(page string, s Spot) (Card, bool) {
 	card := Card{Width: min(int(26*b.look.TextSize), b.at.W)}
@@ -132,15 +131,12 @@ func (b *Bar) about(page string, s Spot) (Card, bool) {
 	}
 	if page != "list" {
 		v, ok := find(b.views, s.ID)
-		card.Detail, card.Note, card.Stale, card.Level, card.Since = v.Detail, v.Note, v.Stale, v.Level, max(0, v.Since.UnixMilli())
+		card.Detail, card.Stale, card.Level, card.Since = v.Detail, v.Stale, v.Level, max(0, v.Since.UnixMilli())
 		return card, ok && v.Items == nil && card.says()
 	}
 	for _, r := range b.rows {
 		if r.ID == s.ID && r.Text == s.Text && r.Index == s.Index && r.Topic == s.Topic {
 			card.Detail, card.Stale, card.Level, card.Since = r.detail, r.Stale, r.Level, r.since
-			if r.Buttons != "" { // which are where the note was
-				card.Note = r.Note
-			}
 			return card, !r.List && card.says()
 		}
 	}

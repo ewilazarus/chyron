@@ -59,7 +59,8 @@ function regrow(cells) {
 }
 addEventListener('transitionend', event => { if (event.propertyName === 'width') pointer(px, py); }); // something else may be below it now
 // A topic as it is on the bar.
-const line = rows => el('span', 'rows', ...[...rows].map(r => el('i', r === '1' ? 'on' : '')));
+const piece = r => ({ i: 'on info', g: 'on good', w: 'on warn', u: 'on urgent' })[r] ?? '';
+const line = rows => el('span', 'rows', ...[...rows].map(r => el('i', piece(r))));
 function cell(t) {
   const e = el('div', `item ${level(t.level)}`, ...(t.new && !t.rows ? [el('span', 'dot')] : []), icon(t.running ? 'f252' : t.icon), el('span', 'text', t.text));
   if (t.rows) e.append(line(t.rows));

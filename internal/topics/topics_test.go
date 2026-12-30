@@ -548,22 +548,22 @@ func TestActions(t *testing.T) {
 func TestDetailsAndTheirAge(t *testing.T) {
 	now := time.Date(2026, 12, 30, 9, 0, 0, 0, time.UTC)
 	s := New(func() time.Time { return now })
-	put := func(detail, note, second string) View {
+	put := func(detail, second string) View {
 		t.Helper()
-		err := s.Put(Topic{ID: "a", Text: "A", Detail: " one\r\ntwo ", Items: []Item{{Text: "x", Detail: detail, Note: note}, {Text: "y", Detail: second}}})
+		err := s.Put(Topic{ID: "a", Text: "A", Detail: " one\r\ntwo ", Items: []Item{{Text: "x", Detail: detail}, {Text: "y", Detail: second}}})
 		if err != nil {
 			t.Fatal(err)
 		}
 		return s.Views()[0]
 	}
 	first := now
-	v := put("d", "1h", "")
+	v := put("d", "")
 	if v.Detail != "one\ntwo" || !v.Since.Equal(first) || !v.ItemSince[0].Equal(first) {
 		t.Errorf("first: %+v", v)
 	}
 	s.Seen("a")
 	now = now.Add(time.Hour)
-	v = put("d", "2h", "new")
+	v = put("d", "new")
 	if v.New || !v.Since.Equal(first) || !v.ItemSince[0].Equal(first) || !v.ItemSince[1].Equal(now) {
 		t.Errorf("only the second row changed, and a detail is no news: %+v", v)
 	}
@@ -639,7 +639,7 @@ func TestItemsInATopic(t *testing.T) {
 	since := c.t
 	c.forward(time.Hour)
 
-	putRow(t, s, "prs", Item{ID: "1", Text: "one", URL: "https://x.test/1", Detail: "more", Note: "1h"})
+	putRow(t, s, "prs", Item{ID: "1", Text: "one", URL: "https://x.test/1", Detail: "more"})
 	want(t, "a detail is no news", names(s), "1 2")
 	want(t, "but it is a change", view(t, s, "prs").ItemSince, []time.Time{c.t, since})
 	putRow(t, s, "prs", Item{ID: "1", Text: "one, reworded", Quiet: true})
@@ -678,8 +678,7 @@ func TestItemsInATopic(t *testing.T) {
 
 func TestAnItemAndATopicNeedDifferentNames(t *testing.T) {
 	s, _ := newStore()
-	putRow(t, s, "", Item{ID: "a", Text: "one", Note: "2h"})
-	want(t, "note", view(t, s, "a").Note, "2h")
+	putRow(t, s, "", Item{ID: "a", Text: "one"})
 	if s.PutTopic("a", "A", "") == nil || s.PutItem("a", Item{ID: "1", Text: "x"}) == nil || s.RemoveTopic("a") == nil {
 		t.Error("an item was taken for a topic")
 	}

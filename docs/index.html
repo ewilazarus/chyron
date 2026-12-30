@@ -78,7 +78,6 @@ footer { padding: 90px 0 30px; display: flex; flex-wrap: wrap; gap: 8px 26px; fo
 #more { margin-left: auto; }
 #list { position: absolute; bottom: calc(var(--h) + 8px); width: min(400px, 100%); padding: 5px; border-radius: 12px; background: var(--bar); box-shadow: inset 0 0 0 1px var(--edge), 0 18px 50px rgb(0 0 0 / 45%); }
 .row { display: flex; align-items: center; gap: 11px; width: 100%; padding: 9px 12px; border-radius: 8px; text-align: left; color: var(--seen); } .row.new { color: var(--text); } .row:hover { background: rgb(var(--ink) / 8%); }
-.row small { margin-left: auto; color: var(--seen); } .row:hover > .acts ~ small, .row:hover:has(> .acts) > small { display: none; }
 /* The card about the item that the pointer rests on: internal/ui/page/card.html */
 #card { position: absolute; z-index: 2; width: max-content; max-width: min(360px, 100%); padding: .7em 1em; border-radius: 12px; background: var(--bar); color: var(--text); box-shadow: inset 0 0 0 1px var(--edge), 0 18px 50px rgb(0 0 0 / 45%); overflow-wrap: anywhere; }
 #card div { min-height: .6em; } #card .point { padding-left: 1em; background: radial-gradient(circle at .3em .68em, var(--seen) .14em, transparent .19em); } #card code { font-size: .92em; padding: .08em .35em; border-radius: 4px; background: rgb(var(--ink) / 9%); }
@@ -170,16 +169,16 @@ footer { padding: 90px 0 30px; display: flex; flex-wrap: wrap; gap: 8px 26px; fo
 <pre><code>mkdir -p ~/.claude/skills/chyron
 curl -fsSL -o ~/.claude/skills/chyron/SKILL.md \
   https://raw.githubusercontent.com/ewilazarus/chyron/main/SKILL.md</code></pre></div>
-    <div class="recipe panel"><div><h3>Keep your reviews in sight</h3><p>A topic collects items of the same kind. The line under it shows how many are new. Click it to open the list. When it’s empty, it hides.</p><button class="again" data-cmd='chyron topic prs --text "PRs for review" && chyron set 114 --topic prs --text "#114 Fix token refresh" --level warn --detail "2 comments, **1 blocking**" && chyron set 117 --topic prs --text "#117 Add export" --level good --detail "Looks good, with **one suggestion** for a name" && chyron set 121 --topic prs --text "#121 Update docs" --detail "Only the README changed. It waits for your review" && chyron set 130 --topic prs --text "#130 Faster startup" --level warn --detail "**Tests fail** on Windows: TestStart times out after 30 s"'>Open a pull request</button></div>
+    <div class="recipe panel"><div><h3>Keep your reviews in sight</h3><p>A topic collects items of the same kind. The line under it has a piece for each, in the color of its level until you’ve seen it. Click it to open the list. When it’s empty, it hides.</p><button class="again" data-cmd='chyron topic prs --text "PRs for review" && chyron set 114 --topic prs --text "#114 Fix token refresh" --level warn --detail "2 comments, **1 blocking**" && chyron set 117 --topic prs --text "#117 Add export" --level good --detail "Looks good, with **one suggestion** for a name" && chyron set 121 --topic prs --text "#121 Update docs" --detail "Only the README changed. It waits for your review" && chyron set 130 --topic prs --text "#130 Faster startup" --level warn --detail "**Tests fail** on Windows: TestStart times out after 30 s"'>Open a pull request</button></div>
 <pre><code>chyron topic prs --text "PRs for review"
 chyron set 114 --topic prs --text "#114 Fix token refresh"
 chyron set 117 --topic prs --text "#117 Add export"</code></pre></div>
     <div class="recipe panel"><div><h3>Fix it with a click</h3><p>An item can open a link, or run a command on your computer.</p><button class="again" data-cmd='chyron set nightly --text "Nightly job failed" --level warn --detail "The import stopped at row **1,204**. A click tries again"'>Break the nightly job</button></div>
 <pre><code>chyron set nightly --text "Nightly job failed" \
   --level warn --run "my-jobs retry nightly"</code></pre></div>
-    <div class="recipe panel"><div><h3>Say more, for when you ask</h3><p>The bar only has the outcome. Point at the item, and a card has the details, with how long ago it changed. Bold, code and lists work.</p><button class="again" data-cmd='chyron set tests --text "Tests failed" --level warn --note "took 38 s" --detail "**2 of 214** failed\n- `TestLogin` timed out\n- `TestExport` got an empty file"'>Fail with details</button></div>
+    <div class="recipe panel"><div><h3>Say more, for when you ask</h3><p>The bar only has the outcome. Point at the item, and a card has the details, with how long ago it changed. Bold, code and lists work.</p><button class="again" data-cmd='chyron set tests --text "Tests failed" --level warn --detail "**2 of 214** failed in 38 s\n- `TestLogin` timed out\n- `TestExport` got an empty file"'>Fail with details</button></div>
 <pre><code>chyron set tests --text "Tests failed" --level warn \
-  --note "took 38 s" --detail '**2 of 214** failed
+  --detail '**2 of 214** failed in 38 s
 - `TestLogin` timed out
 - `TestExport` got an empty file'</code></pre></div>
     <div class="recipe panel"><div><h3>Give it buttons</h3><p>An agent has reviewed a pull request. One button opens the agent, the other the pull request. Point at the item and it makes room for them. It’s the same for an item in a topic.</p><button class="again" data-cmd='chyron set review --text "Review of #114 done" --level good --detail "2 comments, **1 blocking**" --action Agent --run "my-agent open 114" --action PR --url https://example.com/114'>Finish a review</button></div>
@@ -311,7 +310,7 @@ addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !hold &&
 document.documentElement.addEventListener('pointerleave', () => { aim(null); point(null); });
 function button(t) {
   const e = el('button', `topic ${t.level} ${t.new ? 'new' : ''}`, ...(t.rows || !t.new ? [] : [el('i', 'dot')]), el('span', '', t.text));
-  if (t.rows) { e.append(el('i', 'rows', ...t.rows.map(r => el('i', r.new ? 'on' : '')))); e.setAttribute('aria-expanded', opened === t.id); }
+  if (t.rows) { e.append(el('i', 'rows', ...t.rows.map(r => el('i', r.new ? 'on ' + r.level : '')))); e.setAttribute('aria-expanded', opened === t.id); }
   e.append(...acts(t));
   e.dataset.id = t.id; e.of = [t];
   e.onclick = () => { spoken = true; if (t.rows) opened = opened === t.id ? '' : t.id; else { t.new = false; opened = ''; } draw(); };
@@ -333,7 +332,7 @@ function inline(text) {
 function age(since) { const m = Math.floor((Date.now() - since) / 6e4); return m < 1 ? 'Just now' : m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} h ago`; }
 const clock = '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.3"/><path d="M8 4.5V8l2.3 1.5"/></svg>';
 function say(e) {
-  const it = e.of.at(-1), row = e.classList.contains('row'), card = $('card'), foot = el('p', '', ...(it.note && (!row || it.acts) ? [it.note + ' ·'] : [])), tip = el('i', '');
+  const it = e.of.at(-1), row = e.classList.contains('row'), card = $('card'), foot = el('p', ''), tip = el('i', '');
   foot.insertAdjacentHTML('beforeend', clock); foot.append(age(it.since));
   card.replaceChildren(tip, ...(it.detail ? it.detail.split('\n').slice(0, 10).map(l => { const p = /^\s*[-*]\s+(.+)/.exec(l); return el('div', p ? 'point' : '', ...inline(p ? p[1] : l)); }) : []), foot);
   card.hidden = false;
@@ -373,7 +372,7 @@ function draw() {
   const t = topics.find(t => t.id === opened), rows = opened === '+' ? (folded ? tucked : hidden) : t?.rows;
   $('list').hidden = !rows?.length;
   if (!$('list').hidden) {
-    $('list').replaceChildren(...rows.map(r => { const e = el('button', `row ${r.level ?? 'info'} ${r.new ? 'new' : ''}`, el('i', 'dot'), r.text, ...acts(r), ...(r.note && t ? [el('small', '', r.note)] : [])); e.of = t ? [t, r] : [r]; e.onclick = () => { spoken = true; r.new = false; r.rows?.forEach(x => x.new = false); if (t) t.new = t.rows.some(x => x.new); draw(); }; return e; }));
+    $('list').replaceChildren(...rows.map(r => { const e = el('button', `row ${r.level ?? 'info'} ${r.new ? 'new' : ''}`, el('i', 'dot'), r.text, ...acts(r)); e.of = t ? [t, r] : [r]; e.onclick = () => { spoken = true; r.new = false; r.rows?.forEach(x => x.new = false); if (t) t.new = t.rows.some(x => x.new); draw(); }; return e; }));
     const line = folded ? $('tip') : box, from = [...line.children].find(e => opened === '+' ? e.id === 'more' : e.dataset.id === opened), w = $('chyron').clientWidth;
     $('list').style.left = Math.max(0, Math.min(from ? from.offsetLeft + (folded ? line.offsetLeft : 0) : 50, w - Math.min(400, w))) + 'px';
   } else opened = '';
@@ -552,7 +551,7 @@ function one([name, verb, ...rest]) {
   const id = rest[0] && !rest[0].startsWith('-') ? rest.shift() : '';
   if (verb === 'list') return topics.flatMap(t => [(t.new ? '* ' : '  ') + t.id + '  ' + t.text, ...(t.rows ?? []).map(r => (r.new ? '    * ' : '      ') + r.id + '  ' + r.text)]).join('\n') || 'Nothing is on the bar.';
   if (!['set', 'rm', 'topic'].includes(verb)) return 'Try: chyron set hello --text "Hello"';
-  const known = { set: ['topic', 'text', 'icon', 'level', 'detail', 'note', 'url', 'run', 'action', 'ttl', 'stale-after'], topic: ['text', 'icon'], rm: ['topic'] }[verb], o = {}, acts = [];
+  const known = { set: ['topic', 'text', 'icon', 'level', 'detail', 'url', 'run', 'action', 'ttl', 'stale-after'], topic: ['text', 'icon'], rm: ['topic'] }[verb], o = {}, acts = [];
   let link = o;
   for (let i = 0; i < rest.length; i++) {
     const k = rest[i].slice(2);
@@ -616,7 +615,7 @@ function os(name) { [$('line').textContent, $('where').textContent] = lines[name
 document.querySelectorAll('[data-os]').forEach(b => b.onclick = () => os(b.dataset.os)); os(/Windows/.test(navigator.userAgent) ? 'win' : 'mac');
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('line').textContent); $('copy').textContent = 'Copied'; } catch { getSelection().selectAllChildren($('line')); $('copy').textContent = 'Selected'; } setTimeout(() => $('copy').textContent = 'Copy', 1600); };
 
-put({ id: 'deployed', text: 'Deployed', level: 'good', quiet: true, detail: 'Version 2.4.1 is on **production**', note: 'took 4 min', since: Date.now() - 26 * 6e4 });
+put({ id: 'deployed', text: 'Deployed', level: 'good', quiet: true, detail: 'Version 2.4.1 is on **production**. It took 4 min', since: Date.now() - 26 * 6e4 });
 setTimeout(() => put({ id: 'hello', text: 'Click me, I’m new', level: 'info', detail: 'This is a card. Point at anything here to know more about it.\n- **Click** an item, and it counts as seen\n- **Right-click** it to dismiss or mute it' }), 900);
 choose({});
 </script>

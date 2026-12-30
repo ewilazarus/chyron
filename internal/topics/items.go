@@ -23,7 +23,7 @@ func (s *Store) PutItem(topic string, it Item) error {
 		return err
 	}
 	if topic == "" {
-		t, err := clean(Topic{ID: it.ID, Text: it.Text, Icon: it.Icon, Level: it.Level, Detail: it.Detail, Note: it.Note, URL: it.URL, Run: it.Run,
+		t, err := clean(Topic{ID: it.ID, Text: it.Text, Icon: it.Icon, Level: it.Level, Detail: it.Detail, URL: it.URL, Run: it.Run,
 			Actions: it.Actions, TTL: it.TTL, StaleAfter: it.StaleAfter, Quiet: it.Quiet})
 		if err != nil {
 			return err

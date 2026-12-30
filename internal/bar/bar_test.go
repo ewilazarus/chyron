@@ -740,13 +740,13 @@ func TestTheLineUnderAList(t *testing.T) {
 	w.put(link)
 	w.pass(time.Second)
 	last := func() Cell { return w.win.frames[len(w.win.frames)-1].Topics[0] }
-	want(t, "all new", last().Rows, "11")
+	want(t, "all new", last().Rows, "ii")
 	want(t, "of a single topic", w.win.frames[0].Topics[1].Rows, "")
 
 	w.point(100, 1680) // the bar holds still now
 	w.bar.Click("prs", "", 90)
 	w.bar.ClickRow(w.win.rows[0])
-	want(t, "at once, after a click on a row", w.win.marked, []string{"prs 01 true"})
+	want(t, "at once, after a click on a row", w.win.marked, []string{"prs 0i true"})
 	w.bar.Click("prs", "", 90)
 	w.bar.DismissRow(w.win.rows[1])
 	want(t, "without a dismissed row", w.win.marked[1:], []string{"prs 0 false"})
@@ -760,9 +760,19 @@ func TestTheLineUnderAList(t *testing.T) {
 func TestTheLineUnderALongList(t *testing.T) {
 	v := topics.View{New: true, NewItems: []int{49}}
 	v.Items = make([]topics.Item, 50)
-	want(t, "last of 50 is new", pieces(v), "000000000001")
+	want(t, "last of 50 is new", pieces(v), "00000000000i")
 	v.Items, v.NewItems = v.Items[:13], []int{0}
-	want(t, "first of 13 is new", pieces(v), "100000000000")
+	want(t, "first of 13 is new", pieces(v), "i00000000000")
+	v.NewItems = nil
+	for i, l := range []string{"good", "", "warn", "urgent", "info"} {
+		v.Items[i].Level, v.NewItems = l, append(v.NewItems, i)
+	}
+	v.Items = v.Items[:6]
+	want(t, "each has the color of its item", pieces(v), "giwui0")
+	v.Items = make([]topics.Item, 24)
+	v.Items[0].Level, v.Items[1].Level, v.Items[2].Level, v.Items[3].Level = "warn", "good", "good", "urgent"
+	v.NewItems = []int{0, 1, 2}
+	want(t, "the worst of two, if it is new", pieces(v), "wg0000000000")
 }
 
 func TestMarkingShowsAtOnceAndQuietly(t *testing.T) {
@@ -782,7 +792,7 @@ func TestMarkingShowsAtOnceAndQuietly(t *testing.T) {
 	w.point(100, 1680) // the bar would hold still
 	w.bar.Mark("prs", true)
 	w.pass(50 * time.Millisecond)
-	want(t, "list", cell("prs").Rows, "11")
+	want(t, "list", cell("prs").Rows, "ii")
 	want(t, "quiet", []bool{cell("prs").Quiet, cell("prs").Arrived}, []bool{true, false})
 	w.bar.Mark("prs", false)
 	w.pass(50 * time.Millisecond)
@@ -792,7 +802,7 @@ func TestMarkingShowsAtOnceAndQuietly(t *testing.T) {
 	w.bar.Click("prs", "", 90)
 	w.bar.MarkRow(w.win.rows[1], true)
 	w.pass(50 * time.Millisecond)
-	want(t, "row", cell("prs").Rows, "01")
+	want(t, "row", cell("prs").Rows, "0i")
 	want(t, "in the open list", []bool{w.win.rows[0].New, w.win.rows[1].New}, []bool{false, true})
 	w.bar.MarkRow(w.win.rows[1], false)
 	w.pass(50 * time.Millisecond)

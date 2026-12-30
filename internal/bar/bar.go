@@ -56,7 +56,7 @@ type Cell struct {
 	Grew    bool   `json:"grew"`
 	Quiet   bool   `json:"-"` // true once, when the user made it new
 	Running bool   `json:"running"`
-	Rows    string `json:"rows"`    // the line under a list: a piece for each row, "1" if it is new, or else "0"
+	Rows    string `json:"rows"`    // the line under a list: a piece for each row: "0", or if it is new, the first letter of its level
 	Buttons string `json:"buttons"` // the names of its actions, one on each line
 	does    string // the actions, which stay here
 }
@@ -73,7 +73,6 @@ type Row struct {
 	Text    string `json:"text"`
 	URL     string `json:"url"`
 	Icon    string `json:"icon"`
-	Note    string `json:"note"`
 	Level   string `json:"level"`
 	New     bool   `json:"new"`
 	Stale   bool   `json:"stale"`
@@ -334,7 +333,7 @@ func (b *Bar) draw(now time.Time) {
 	}
 }
 
-// pieces is the line under a list. With many rows, a piece stands for several, and is new if one of them is.
+// pieces is the line under a list. With many rows, a piece stands for several, and shows the worst of those that are new.
 func pieces(v topics.View) string {
 	if v.Items == nil {
 		return ""
@@ -342,7 +341,14 @@ func pieces(v topics.View) string {
 	n := min(len(v.Items), maxPieces)
 	line := []byte(strings.Repeat("0", n))
 	for _, i := range v.NewItems {
-		line[i*n/len(v.Items)] = '1'
+		level := byte('i')
+		if l := v.Items[i].Level; l != "" {
+			level = l[0]
+		}
+		const worse = "uwig0" // as in levels
+		if p := &line[i*n/len(v.Items)]; strings.IndexByte(worse, level) < strings.IndexByte(worse, *p) {
+			*p = level
+		}
 	}
 	return string(line)
 }
@@ -595,7 +601,7 @@ func (b *Bar) rowsOf(id string) []Row {
 		}
 		for _, id := range behind {
 			if v, ok := find(views, id); ok {
-				rows = append(rows, Row{ID: id, Text: v.Text, URL: v.URL, Icon: v.Icon, Note: v.Note, Stale: v.Stale, Level: v.Level, New: v.New,
+				rows = append(rows, Row{ID: id, Text: v.Text, URL: v.URL, Icon: v.Icon, Stale: v.Stale, Level: v.Level, New: v.New,
 					Topic: true, List: v.Items != nil})
 				if v.Items == nil {
 					rows[len(rows)-1] = rows[len(rows)-1].about(v.Detail, v.Since).with(v.Actions, v.URL, v.Run)
@@ -606,7 +612,7 @@ func (b *Bar) rowsOf(id string) []Row {
 	}
 	v, _ := find(views, id)
 	for i, it := range v.Items {
-		rows = append(rows, Row{Index: i, run: it.Run, ID: id, Item: it.ID, Text: it.Text, URL: it.URL, Icon: it.Icon, Note: it.Note, Level: it.Level, Stale: v.ItemStale[i], New: slices.Contains(v.NewItems, i)}.about(it.Detail, v.ItemSince[i]).with(it.Actions, it.URL, it.Run))
+		rows = append(rows, Row{Index: i, run: it.Run, ID: id, Item: it.ID, Text: it.Text, URL: it.URL, Icon: it.Icon, Level: it.Level, Stale: v.ItemStale[i], New: slices.Contains(v.NewItems, i)}.about(it.Detail, v.ItemSince[i]).with(it.Actions, it.URL, it.Run))
 	}
 	return rows
 }

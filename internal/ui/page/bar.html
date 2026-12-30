@@ -92,7 +92,7 @@ function markRows(id, rows, isNew) {
   if (!e) return; // it is behind "+N"
   e.classList.toggle('new', isNew);
   const old = e.querySelector('.rows');
-  if (old?.childElementCount === rows.length) [...rows].forEach((r, i) => old.children[i].classList.toggle('on', r === '1')); // fades
+  if (old?.childElementCount === rows.length) [...rows].forEach((r, i) => old.children[i].className = piece(r)); // fades
   else old?.replaceWith(line(rows));
 }
 function markOpen(id) {

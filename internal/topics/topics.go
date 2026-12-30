@@ -43,7 +43,6 @@ type Item struct {
 	URL  string `json:"url,omitempty"`
 	Run  string `json:"run,omitempty"` // a shell command, instead of a link
 	Icon string `json:"icon,omitempty"`
-	Note string `json:"note,omitempty"`
 
 	Level      string `json:"level,omitempty"`
 	Detail     string `json:"detail,omitempty"` // shows when the pointer rests on it
@@ -69,7 +68,6 @@ type Topic struct {
 	TTL        int      `json:"ttl,omitempty"`
 	StaleAfter int      `json:"stale_after,omitempty"`
 	Quiet      bool     `json:"quiet,omitempty"`
-	Note       string   `json:"note,omitempty"`
 }
 
 // View is a topic as the bar shows it.
@@ -348,7 +346,7 @@ func (e *entry) replace(t Topic, now time.Time) {
 	}
 }
 
-// dateRows says since when each row is as it is. Its note doesn't count, which may be an age.
+// dateRows says since when each row is as it is.
 func (e *entry) dateRows(old []Item, now time.Time) {
 	was := map[string]Item{}
 	for _, it := range old {
@@ -706,7 +704,7 @@ func clean(t Topic) (Topic, error) {
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 
 func cleanItem(it Item) (Item, error) {
-	it.Text, it.Note = oneLine(it.Text), oneLine(it.Note)
+	it.Text = oneLine(it.Text)
 	switch _, known := ranks[it.Level]; {
 	case len(it.ID) > maxID:
 		return it, fmt.Errorf("id is longer than %d bytes", maxID)

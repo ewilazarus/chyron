@@ -211,8 +211,8 @@ curl -X PUT http://my-mac:7788/items/backup \
 |---|---|
 | **Click an item** | Opens its link, or runs its command |
 | **Click a topic** | Opens its list |
-| **Point at an item** | Shows its buttons, and a card with its detail, its note and how long ago it changed |
-| **The line under a topic** | Has a piece for each item. Lit ones are new |
+| **Point at an item** | Shows its buttons, and a card with its detail and how long ago it changed |
+| **The line under a topic** | Has a piece for each item, in the color of its level. It turns grey once you've seen it |
 | **Right-click an item or a topic** | Mark it as unseen, dismiss it or mute it. An item's buttons are there too |
 | **The TV** | Folds the bar into a dot. Click the dot to open it again |
 | **The dot** | Its ring has a piece for each item or topic. Point at it to see what's new, and click it as you would on the bar. What's urgent stays beside it until you've seen them. Drag it to any corner |
@@ -247,12 +247,11 @@ options of set:
   --icon CODE             a Nerd Font character or its code, such as f09b
   --level LEVEL           info, good, warn or urgent
   --detail TEXT           more about it, shown when you point at it
-  --note TEXT             a few words after the text
   --url LINK              opened by a click
   --run COMMAND           a shell command, run by a click instead of a link
   --action NAME           a button, followed by its own --url or --run
   --ttl SECONDS           when it disappears (default: a day; urgent stays)
-  --stale-after SECONDS   when it is dimmed as out of date
+  --stale-after SECONDS   when it is dimmed as stale, if not posted again
   --quiet                 this change is not news
 ```
 
@@ -288,8 +287,7 @@ curl -X DELETE http://127.0.0.1:7788/topics/prs
 | `text` | required |
 | `icon` | a [Nerd Font](https://www.nerdfonts.com/cheat-sheet) character or its code, such as `f09b` |
 | `level` | `info` (default), `good`, `warn` or `urgent` |
-| `detail` | more about it, for the card. `**Bold**`, `` `code` `` and lists with `-` work |
-| `note` | a few words, such as `took 38 s`: on the card, and at the end of the row in a topic |
+| `detail` | more about it, for the card, such as `took 38 s`. `**Bold**`, `` `code` `` and lists with `-` work |
 | `url` | opened by a click |
 | `run` | a shell command, run by a click instead of opening a link |
 | `actions` | buttons: `[{"name", "url" or "run"}]`, at most 8. Without a `url` or `run`, a click does the first one |
@@ -339,7 +337,7 @@ The traffic is not encrypted. On a network you don't trust, use something like T
 
 An item turns grey once you click it. A topic is new until you've clicked every new item in it.
 
-An item is new when it first arrives, when its text, link or command changes, and when its level gets worse. Another detail, note, icon or button
+An item is new when it first arrives, when its text, link or command changes, and when its level gets worse. Another detail, icon or button
 is not news.
 
 Clicking an urgent item on the bar also takes it off, unless it has two or more buttons: then it stays, so you can use the others.

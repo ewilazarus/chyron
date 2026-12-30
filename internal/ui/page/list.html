@@ -9,7 +9,6 @@ body.plain .icon { display: none; }
 .item.hot { background: rgb(var(--ink) / 8%); }
 .item.hot > small { color: var(--seen); }
 .item:not(.hot) > .acts { display: none; }
-.item.hot > .acts ~ small, .item.hot:has(> .acts) > small { display: none; }
 .item.hot:has(> .acts) { padding-right: 5px; }
 </style>
 <script type="module" src="/wails/runtime.js"></script>
@@ -20,7 +19,7 @@ body.plain .icon { display: none; }
 function render(rows, opened) {
   const at = opened ? 0 : document.body.scrollTop;
   document.body.replaceChildren(...rows.map(r => {
-    const e = el('div', `item ${level(r.level)}`, el('span', 'dot'), icon(r.icon), el('span', 'text', r.text), el('small', '', r.note));
+    const e = el('div', `item ${level(r.level)}`, el('span', 'dot'), icon(r.icon), el('span', 'text', r.text));
     if (r.buttons) e.append(acts(r));
     if (r.list) e.append(el('small', '', '›'));
     e.classList.toggle('new', r.new);

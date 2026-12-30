@@ -24,7 +24,7 @@ func TestItemsAndTopics(t *testing.T) {
 	s, port := start(t)
 	for _, args := range [][]string{
 		{"topic", "prs/me", "--text", "PRs", "--icon", "f09b"},
-		{"set", "a/1", "--topic", "prs/me", "--text", "#1 Fix a|b", "--url", "https://x.test/1", "--level", "urgent", "--icon", "f00d", "--note", "2h",
+		{"set", "a/1", "--topic", "prs/me", "--text", "#1 Fix a|b", "--url", "https://x.test/1", "--level", "urgent", "--icon", "f00d",
 			"--detail", "one\ntwo", "--ttl", "50", "--stale-after", "30", "--action", "Agent", "--run", "a | b", "--action", "PR", "--url", "https://x.test/pr"},
 		{"set", "2", "--run", "ps | grep x", "--text", "Restart", "--quiet", "--topic", "prs/me"},
 		{"set", "3", "--topic", "prs/me", "--text", "soon gone"},
@@ -37,7 +37,7 @@ func TestItemsAndTopics(t *testing.T) {
 		}
 	}
 	want := []topics.Item{
-		{ID: "a/1", Text: "#1 Fix a|b", URL: "https://x.test/1", Level: "urgent", Icon: "f00d", Note: "2h", Detail: "one\ntwo", TTL: 50, StaleAfter: 30,
+		{ID: "a/1", Text: "#1 Fix a|b", URL: "https://x.test/1", Level: "urgent", Icon: "f00d", Detail: "one\ntwo", TTL: 50, StaleAfter: 30,
 			Actions: []topics.Action{{Name: "Agent", Run: "a | b"}, {Name: "PR", URL: "https://x.test/pr"}}},
 		{ID: "2", Text: "Restart", Run: "ps | grep x", Quiet: true}}
 	if got := s.Views()[0]; got.Text != "PRs" || got.Icon != "f09b" || !reflect.DeepEqual(got.Items, want) {

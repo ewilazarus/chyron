@@ -8,7 +8,7 @@ description: Use when something should be shown on the user's chyron bar (the th
 Chyron is a thin bar on the edge of the user's screen. You put **items** on it with a command or an HTTP request. An item is on the bar by itself,
 or in a **topic**, which is a named list. Each item has an id, and posting to the same id replaces the whole item.
 
-This is for version 3 or later. If `chyron version` says 2, `--topic`, `--detail` and `--note` don't exist: ask the user to run `chyron update`.
+This is for version 3 or later. If `chyron version` says 2, `--topic` and `--detail` don't exist: ask the user to run `chyron update`.
 
 ## Quick start
 
@@ -53,7 +53,6 @@ chyron set review-114 --text "Review of #114 done" --level good --url https://gi
 - In a shell, put it in single quotes, or the backticks run as a command.
 - A link in it can't be clicked. Use `--url` or a button.
 - The card says by itself how long ago the item changed, so leave the time out.
-- `--note` is for a few words, such as `took 38 s`. It is on the card too, and at the end of the row in a topic.
 
 ## Progress
 
@@ -82,7 +81,7 @@ chyron rm 114 --topic prs
 - An id counts within its topic: `114` in `prs` and `114` in `issues` are two items.
 - Other agents may use the same topic. Change and remove only your own items, and don't run `chyron rm --topic` unless the user asks.
 - Without items, a topic doesn't show. It has no level or link: its color is that of the worst item the user hasn't seen.
-- Leave the number of items out of the topic's text. The bar draws a piece of a line for each.
+- Leave the number of items out of the topic's text. The bar draws a piece of a line for each, in the color of its level.
 
 ## Commands on click
 

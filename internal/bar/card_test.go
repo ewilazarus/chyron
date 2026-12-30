@@ -87,25 +87,25 @@ func TestTheCardGoesWhereThereIsRoom(t *testing.T) {
 	want(t, "left of the list", w.win.cardAt.X, l.X-Gap-200)
 }
 
-func TestTheNoteIsOnTheCard(t *testing.T) {
+func TestEveryItemHasItsDetailOnTheCard(t *testing.T) {
 	w := start(t)
-	w.put(topics.Topic{ID: "a", Text: "A", Note: "38 s"})
-	w.put(topics.Topic{ID: "prs", Text: "PRs", Items: []topics.Item{{Text: "one", Note: "in the row"}, {Text: "two", Note: "below the buttons", Actions: both}}})
+	w.put(topics.Topic{ID: "a", Text: "A", Detail: "38 s"})
+	w.put(topics.Topic{ID: "prs", Text: "PRs", Items: []topics.Item{{Text: "one", Detail: "2 comments"}, {Text: "two", Detail: "took 4 min", Actions: both}}})
 	w.pass(time.Second)
 	w.x, w.y = 110, 1680
 	over := func(page string, s Spot) string {
 		w.pass(100 * time.Millisecond)
 		w.bar.Over(page, s)
 		w.pass(time.Second)
-		return w.win.card.Note
+		return w.win.card.Detail
 	}
 	want(t, "on the bar", over("bar", Spot{ID: "a", Text: "A", Topic: true, X: 100, W: 80}), "38 s")
 	over("bar", Spot{ID: "prs", Text: "PRs", Topic: true, X: 200, W: 80})
 	want(t, "a topic has no card", w.win.card, Card{})
 	w.bar.Click("prs", "", 100)
 	w.x, w.y = w.win.list.X+10, w.win.list.Y+10
-	want(t, "a row shows its own", over("list", Spot{ID: "prs", Text: "one", Y: 5}), "")
-	want(t, "unless there are buttons", over("list", Spot{ID: "prs", Text: "two", Index: 1, Y: 39}), "below the buttons")
+	want(t, "in a list", over("list", Spot{ID: "prs", Text: "one", Y: 5}), "2 comments")
+	want(t, "with buttons", over("list", Spot{ID: "prs", Text: "two", Index: 1, Y: 39}), "took 4 min")
 }
 
 func TestTheArrowPointsAtTheItem(t *testing.T) {

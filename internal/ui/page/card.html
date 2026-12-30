@@ -19,16 +19,15 @@ body, .see-through #card { border: 1px solid rgb(var(--ink) / 9%); border-radius
 #detail .point { padding-left: 1em; background: radial-gradient(circle at .3em .68em, var(--dim) .14em, transparent .19em); }
 #detail b { font-weight: 700; }
 #detail code { font: .92em ui-monospace, Consolas, monospace; padding: .08em .35em; border-radius: 4px; background: rgb(var(--ink) / 9%); }
-#detail:empty, #note:empty { display: none; }
+#detail:empty { display: none; }
 #foot { display: flex; align-items: center; gap: .45em; font-size: .87em; color: var(--dim); }
 #detail:not(:empty) + #foot { margin-top: .45em; }
-#note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #foot > :not(:empty) ~ :not(:empty)::before { content: "·"; margin-right: .45em; }
 #stale { flex: none; } #stale:empty { display: none; }
 #age { flex: none; display: flex; align-items: center; } #age:empty { display: none; }
 #age > svg { width: 1em; height: 1em; margin-right: .38em; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 </style>
-<div id="card" class="off"><div id="arrow"></div><div id="detail"></div><div id="foot"><span id="note"></span><span id="age"></span><span id="stale"></span></div></div>
+<div id="card" class="off"><div id="arrow"></div><div id="detail"></div><div id="foot"><span id="age"></span><span id="stale"></span></div></div>
 <template id="clock"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.3"/><path d="M8 4.5V8l2.3 1.5"/></svg></template>
 <script type="module" src="/wails/runtime.js"></script>
 <script src="common.js"></script>
@@ -57,7 +56,6 @@ const markdown = text => text.split('\n').map(line => {
 // Called from Go. The answer is the size, and then the window shows.
 function render(c) {
   document.getElementById('detail').replaceChildren(...c.detail ? markdown(c.detail) : []);
-  document.getElementById('note').textContent = c.note;
   document.getElementById('stale').textContent = c.stale ? 'stale' : '';
   const when = age(c.since);
   document.getElementById('age').replaceChildren(...(when ? [document.getElementById('clock').content.cloneNode(true), when] : []));

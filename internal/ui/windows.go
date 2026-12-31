@@ -138,8 +138,16 @@ func (w *windows) DrawBar(f bar.Frame) {
 }
 
 func (w *windows) Undo(left time.Duration, held bool) {
-	call(w.bar, "undoSeen", left.Milliseconds(), held)
-	call(w.dot, "undoSeen", left.Milliseconds(), held)
+	call(w.bar, "undoSeen", undoLeft(left), held)
+	call(w.dot, "undoSeen", undoLeft(left), held)
+}
+
+// undoLeft is in milliseconds, for the pages. Less than zero is the end, and must not be rounded to zero.
+func undoLeft(left time.Duration) int64 {
+	if left < 0 {
+		return -1
+	}
+	return left.Milliseconds()
 }
 
 func (w *windows) DrawTip(t bar.Tip) { call(w.tip, "render", t) }

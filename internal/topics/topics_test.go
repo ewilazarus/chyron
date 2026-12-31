@@ -803,3 +803,40 @@ func TestHiddenTopicsMakeRoom(t *testing.T) {
 	putRow(t, s, "prs", Item{ID: "1", Text: "one"})
 	want(t, "topics", ids(s), "prs")
 }
+
+func TestWhatComesBackIsLast(t *testing.T) {
+	for name, c := range map[string]struct {
+		do   func(s *Store, c *clock)
+		want string
+	}{
+		"dismissed, and then it says something else": {func(s *Store, _ *clock) { s.Dismiss("a"); s.Put(Topic{ID: "a", Text: "news"}) }, "prs c a"},
+		"dismissed by mistake":                       {func(s *Store, _ *clock) { s.Dismiss("a"); s.Undismiss(View{Topic: Topic{ID: "a"}}) }, "a prs c"},
+		"it only changes":                            {func(s *Store, _ *clock) { s.Put(Topic{ID: "a", Text: "news"}) }, "a prs c"},
+		"a topic that was empty": {func(s *Store, _ *clock) {
+			s.RemoveItem("prs", "1")
+			s.PutItem("prs", Item{ID: "2", Text: "two"})
+		}, "a c prs"},
+		"a new row":           {func(s *Store, _ *clock) { s.PutItem("prs", Item{ID: "2", Text: "two"}) }, "a prs c"},
+		"unmuted":             {func(s *Store, _ *clock) { s.Mute("a", time.Time{}); s.Unmute("a") }, "prs c a"},
+		"a mute that ran out": {func(s *Store, c *clock) { s.Mute("a", c.now().Add(time.Minute)); c.forward(time.Hour) }, "prs c a"},
+	} {
+		s, k := newStore()
+		s.Put(Topic{ID: "a", Text: "a"})
+		s.PutItem("prs", Item{ID: "1", Text: "one"})
+		s.Put(Topic{ID: "c", Text: "c"})
+		c.do(s, k)
+		want(t, name, ids(s), c.want)
+	}
+}
+
+func TestADismissedRowThatComesBackIsLast(t *testing.T) {
+	s, _ := newStore()
+	for _, id := range []string{"1", "2", "3"} {
+		s.PutItem("prs", Item{ID: id, Text: id})
+	}
+	s.DismissRow("prs", Item{ID: "1"})
+	s.PutItem("prs", Item{ID: "1", Text: "1"})
+	want(t, "no news", len(s.Views()[0].Items), 2)
+	s.PutItem("prs", Item{ID: "1", Text: "news"})
+	want(t, "last", s.Views()[0].Items[2].Text, "news")
+}

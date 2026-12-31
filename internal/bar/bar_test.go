@@ -17,6 +17,8 @@ type screen struct {
 	undo      time.Duration
 	undoHeld  bool
 	bar, list Rect // zero when hidden
+	sub       Rect
+	subRows   []Row
 	dot       Rect
 	full      Rect
 	from      int
@@ -37,6 +39,9 @@ type screen struct {
 	runs      []string
 	onBar     [2]int
 	onList    [2]int
+	onSub     [2]int
+	onCard    [2]int
+	has       string // the page and the item with the card
 	onTip     [2]int
 }
 
@@ -52,6 +57,11 @@ func (s *screen) DrawBar(f Frame)             { s.frames = append(s.frames, f) }
 func (s *screen) ShowList(r Rect, rows []Row, opened bool) {
 	s.list, s.rows, s.opened = r, rows, opened
 }
+func (s *screen) ShowSub(r Rect, rows []Row, _ bool) { s.sub, s.subRows = r, rows }
+func (s *screen) MarkCard(page string, i Spot)       { s.has = page + " " + i.Text }
+func (s *screen) HideSub()                           { s.sub, s.subRows = Rect{}, nil }
+func (s *screen) PointSub(x, y int)                  { s.onSub = [2]int{x, y} }
+func (s *screen) PointCard(x, y int)                 { s.onCard = [2]int{x, y} }
 func (s *screen) HideList()                          { s.list, s.rows = Rect{}, nil }
 func (s *screen) DrawCard(c Card)                    { s.card = c }
 func (s *screen) PlaceCard(r Rect, a Arrow)          { s.cardAt, s.arrow = r, a }
@@ -405,18 +415,15 @@ func TestTheRestOpensAsAList(t *testing.T) {
 		t.Error("measurements of an older frame were used")
 	}
 	layout, ok := w.bar.Fit(f.Serial, []int{100, 100, 100}, 50, 180)
-	want(t, "layout", layout, Layout{Shown: []int{2}, Hidden: 2, HiddenNew: true})
+	want(t, "layout", layout, Layout{Shown: []int{0}, Hidden: 2, HiddenNew: true, HiddenLevel: "info"})
 	want(t, "ok", ok, true)
 
 	w.point(170, 1680)
 	w.bar.Click(More, "", 100)
 	want(t, "rows", ageless(w.win.rows), []Row{
-		{ID: "prs", Text: "2 PRs", New: true, Topic: true, List: true},
-		{ID: "log", Text: "Log", URL: link.URL, New: true, Topic: true}})
+		{ID: "log", Text: "Log", URL: link.URL, New: true, Topic: true},
+		{ID: "c", Text: "C", New: true, Topic: true}})
 	w.bar.ClickRow(w.win.rows[0])
-	want(t, "its list, in the same place", []any{w.win.rows[0].Text, w.win.list.X}, []any{"one", 104})
-	w.bar.Click(More, "", 100)
-	w.bar.ClickRow(w.win.rows[1])
 	want(t, "opened", w.win.links, []string{link.URL})
 	want(t, "list", w.win.list, Rect{})
 }
@@ -473,10 +480,11 @@ func TestFit(t *testing.T) {
 		shown, hidden []int
 	}{
 		"all fit exactly":              {"sns", []int{100, 100, 100}, 300, []int{0, 1, 2}, nil},
-		"oldest seen goes first":       {"snss", []int{100, 100, 100, 100}, 399, []int{1, 2, 3}, []int{0}},
-		"then the next seen":           {"snss", []int{100, 100, 100, 100}, 300, []int{1, 3}, []int{0, 2}},
-		"new ones after all seen":      {"nsn", []int{100, 100, 100}, 160, []int{2}, []int{0, 1}},
-		"urgent last, seen before new": {"Uuns", []int{100, 100, 100, 100}, 160, []int{0}, []int{1, 2, 3}},
+		"the newest goes first":        {"snss", []int{100, 100, 100, 100}, 399, []int{0, 1, 2}, []int{3}},
+		"then the one before it":       {"snss", []int{100, 100, 100, 100}, 300, []int{0, 1}, []int{2, 3}},
+		"new or not":                   {"ssn", []int{100, 100, 100}, 160, []int{0}, []int{1, 2}},
+		"urgent last":                  {"Uuns", []int{100, 100, 100, 100}, 160, []int{0}, []int{1, 2, 3}},
+		"urgent stays":                 {"unn", []int{100, 100, 100}, 260, []int{0, 1}, []int{2}},
 		"wider than everything":        {"sn", []int{100, 9000}, 500, []int{0}, []int{1}},
 		"wider than everything, first": {"ns", []int{9000, 100}, 500, []int{1}, []int{0}},
 		"no space at all":              {"s", []int{100}, 0, nil, []int{0}},

@@ -7,20 +7,20 @@
 #gear > svg { width: var(--logo); height: var(--logo); fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; } /* as thick as the TV */
 #home::after { content: ""; position: absolute; inset: -3px calc(0px - var(--gap)) -3px -20px; }
 #gear::after { content: ""; position: absolute; inset: -3px -20px -3px calc(0px - var(--gap)); }
-#bar { flex: 1; min-width: 0; }
+#bar { flex: 1; min-width: 0; overflow: hidden; } /* what slides in comes from under the gear or the TV */
 #bar, #ruler { display: flex; align-items: center; gap: 5px; height: 100%; padding: 0 5px; }
 #ruler { position: absolute; visibility: hidden; top: 0; left: 0; }
 .item { flex: none; gap: .6em; height: calc(100% - 6px); max-width: 36em; padding: 0 .8em; border-radius: 7px; }
 /* The gaps belong to the topics too, so a click at the very edge of the bar counts. */
 .item::before { content: ""; position: absolute; inset: -3px -2.5px; }
 .item + .item:not(#more)::after { content: ""; position: absolute; left: -3px; top: 25%; bottom: 25%; width: 1px; background: rgb(var(--ink) / 11%); }
-.item.hot::after, .item.hot + .item::after, .item.open::after, .item.open + .item::after { visibility: hidden; }
+.item.hot::after, .item.hot + .item::after, .item.told::after, .item.told + .item::after, .item.open::after, .item.open + .item::after { visibility: hidden; }
 #bar > #more { margin-left: auto; }
 .item > .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item > .icon:empty { display: none; }
 .item.warn:not(.new) > .icon:empty + .text { color: color-mix(in srgb, var(--c) 60%, var(--seen)); }
 .item.stale { opacity: .45; }
-.item.hot, .item.open { background: rgb(var(--ink) / 8%); }
+.item.hot, .item.open, .item.told { background: rgb(var(--ink) / 8%); }
 /* The icon sits where it is in the dot, and the gear is as far from its own end. */
 #home, .right #gear { margin: 0 calc(3px + var(--gap)) 0 calc((var(--dot) - var(--home)) / 2); }
 .right #home, #gear { margin: 0 calc((var(--dot) - var(--home)) / 2) 0 calc(3px + var(--gap)); }
@@ -40,40 +40,58 @@
 const bar = document.getElementById('bar'), ruler = document.getElementById('ruler');
 let frame = null, open = '', asked = 0, sweeping = 0;
 
-const more = (n, isNew) => {
-  const e = cell({ id: '+', text: '+' + n, list: true, new: isNew });
+const more = (n, isNew, l) => {
+  const e = cell({ id: '+', text: '+' + n, list: true, new: isNew, level: l });
   e.id = 'more';
   return e;
 };
 // What is new glows, one after the other from the TV on. It only lasts a moment: anything that kept moving would make
 // the system redraw all the time. When the topics are drawn again meanwhile, it goes on where it was.
 const glows = new Map(), glowTime = 1600;
-function shine(items) {
-  items.forEach((e, i) => glows.set(e.topic.id, performance.now() + i * 140));
+function shine(items, wait = 0) {
+  items.forEach((e, i) => glows.set(e.topic.id, performance.now() + wait + i * 140));
   for (const e of bar.children) {
-    const wait = glows.get(e.topic.id) - performance.now();
-    if (!(wait > -glowTime)) { glows.delete(e.topic.id); continue; }
-    e.getAnimations().forEach(a => a.cancel());
-    e.animate({ backgroundColor: ['transparent', 'color-mix(in srgb, var(--c) 40%, transparent)', 'transparent'], offset: [0, .15, 1] }, { duration: glowTime, delay: wait });
+    const delay = glows.get(e.topic.id) - performance.now();
+    if (!(delay > -glowTime)) { glows.delete(e.topic.id); continue; }
+    e.glow?.cancel();
+    e.glow = e.animate({ backgroundColor: ['transparent', 'color-mix(in srgb, var(--c) 40%, transparent)', 'transparent'], offset: [0, .15, 1] }, { duration: glowTime, delay });
   }
 }
 const glow = () => shine([...bar.children].filter(e => e.topic.new)); // called from Go
-async function layout() {
+// What is new comes from the gear and lines up last, or out of the TV if it is urgent. The others make room.
+const slide = { duration: 360, easing: 'cubic-bezier(.2,.75,.2,1)' }; // as in lists.go
+function move(was) {
+  if (!was.size || document.visibilityState === 'hidden') return;
+  const room = bar.getBoundingClientRect(), out = end.right ? -1 : 1; // the way to the gear
+  for (const e of bar.children) {
+    const x = e.offsetLeft, w = e.offsetWidth, old = was.get(e.topic.id);
+    if (e.id === 'more') continue;
+    let a = null;
+    if (old !== undefined) {
+      if (Math.abs(old - x) > 1) a = e.animate({ transform: [`translateX(${old - x}px)`, 'none'] }, slide);
+    } else if (level(e.topic.level) === 'urgent') a = e.animate({ transform: [`translateX(${-out * w}px)`, 'none'], clipPath: [end.right ? `inset(0 ${w}px 0 0)` : `inset(0 0 0 ${w}px)`, 'inset(0)'] }, slide);
+    else a = e.animate({ transform: [`translateX(${end.right ? room.left - x - w : room.right - x}px)`, 'none'] }, { ...slide, duration: 480 });
+    if (a) a.onfinish = () => pointer(px, py); // something else may be below it now
+  }
+}
+async function layout(still) {
   const f = frame, cells = f.topics.map(cell), last = more(888, true);
   ruler.replaceChildren(...cells, last);
-  reserve(cells);
   const gap = 5, width = e => Math.ceil(e.getBoundingClientRect().width) + gap;
   const mine = ++asked;
   if (!cells.length) return ruler.replaceChildren(), bar.replaceChildren(); // the bar is only there for the "Undo"
   const l = await ask('fit', { serial: f.serial, widths: cells.map(width).join(), more: width(last), space: bar.clientWidth - gap });
   if (!l || mine !== asked) return; // a newer frame or size is on its way
   ruler.replaceChildren();
-  bar.replaceChildren(...(l.shown ?? []).map(i => cells[i]), ...(l.hidden ? [more(l.hidden, l.hidden_new)] : []));
-  regrow([...bar.children]);
+  const was = new Map([...bar.children].map(e => [e.topic.id, e.getBoundingClientRect().left]));
+  bar.replaceChildren(...(l.shown ?? []).map(i => cells[i]), ...(l.hidden ? [more(l.hidden, l.hidden_new, l.hidden_level)] : []));
+  placed(bar.children);
   count([...bar.children]);
-  shine([...bar.children].filter(e => e.id === 'more' ? l.shown && f.topics.some((t, i) => (t.arrived || t.grew) && !l.shown.includes(i)) : e.topic.arrived || e.topic.grew));
+  shine([...bar.children].filter(e => e.id === 'more' ? l.shown && f.topics.some((t, i) => (t.arrived || t.grew) && !l.shown.includes(i)) : e.topic.arrived || e.topic.grew), was.size ? 200 : 0);
+  if (still !== true) move(was);
   f.topics.forEach(t => t.arrived = t.grew = false); // a resize is no news
   markOpen(open);
+  markCard();
   hot = button = null;
   pointer(px, py);
 }
@@ -113,10 +131,9 @@ addEventListener('click', async event => {
   if (down && Math.hypot(event.screenX - down.screenX, event.screenY - down.screenY) >= 5) return;
   if (event.target.closest?.('#gear')) return ask('settings/open');
   if (event.target.closest?.('#home')) return ask('fold');
-  const e = topicAt(event), button = event.target.closest?.('.act');
+  const e = topicAt(event);
   if (!e) return;
-  if (button) return act(button, { id: e.topic.id, text: e.topic.text, buttons: e.topic.buttons });
-  const isNew = await ask('click', { id: e.topic.id, url: e.topic.url ?? '', x: Math.round(e.getBoundingClientRect().left) });
+  const isNew = await ask('click', { id: e.topic.id, url: e.topic.url ?? '', x: e.offsetLeft });
   // At once, because the bar holds still while the pointer moves.
   if (e.topic.id !== '+') e.classList.toggle('new', e.topic.new &&= isNew);
 });
@@ -124,7 +141,7 @@ addEventListener('contextmenu', event => {
   event.preventDefault();
   ask('menu', { id: topicAt(event)?.topic.id ?? '', x: event.clientX, y: event.clientY });
 });
-addEventListener('resize', () => frame && layout());
+addEventListener('resize', () => frame && layout(true));
 // Called from Go. The dot turns into the bar: its window is there at once, and what can be seen of it grows.
 const all = document.getElementById('all');
 let end = { dot: 36, right: false }, rolling = null;

@@ -12,7 +12,7 @@ const (
 )
 
 // Tip is what shows beside the dot: a strip of topics, which can be clicked as on the bar. What is urgent is there by
-// itself until it was seen (unless the user turned that off), and the rest of what is new while the pointer is there. Without topics it says so.
+// itself until it was seen (unless the user turned that off), and the rest of what is new once the pointer was on the dot. Without topics it says so.
 type Tip struct {
 	Serial int    `json:"serial"`
 	Topics []Cell `json:"topics"`
@@ -69,15 +69,18 @@ func (b *Bar) PressBar() { b.pressed = true; b.NoCard(); b.closeList() }
 func (b *Bar) label(now time.Time) time.Duration {
 	wait := time.Minute
 	var want *Tip
-	if b.visible && b.look.Folded && !b.dragged {
-		all := b.open != "" // or only what is urgent
-		if there := (b.inBar || b.inTip) && !b.folded; there && !all {
+	if !b.visible || !b.look.Folded || b.dragged {
+		b.wide = false
+	} else {
+		// All of it, or only what is urgent. The dot opens the rest. What is on the strip only has a card or a list, which keep it as it is.
+		all := b.wide && !b.folded && (b.inBar || b.inTip || b.open != "" || b.card.shown != nil)
+		if b.inBar && !b.folded && !all {
 			due := b.over.Add(tipAfter).Sub(now)
 			if all = due <= 0; !all {
 				wait = due
 			}
 		}
-		if !all {
+		if b.wide = all; !all {
 			b.shown = nil
 		}
 		cells := []Cell{}
@@ -148,6 +151,7 @@ func (b *Bar) TipSize(serial, w, h int, over bool, hidden []string) {
 	}
 	b.tipRect, b.tucked = r, hidden
 	b.win.PlaceTip(r, Rect{b.at.X, b.rect.Y, b.at.W, b.rect.H})
+	b.refresh(More)
 	if b.inTip { // it is somewhere else on it now
 		b.win.PointTip(b.x-r.X, b.y-r.Y)
 	}

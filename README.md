@@ -54,7 +54,7 @@ things change. What's new is bright, what you've seen turns grey, and a click ta
 - **Items** with an icon, a link and a level, from *good* to *urgent*, each with its own color
 - **Topics:** "PRs for review" opens into a list of items, and is there only while it has any
 - **Details:** point at an item and a card says more about it, and how old it is
-- **Buttons:** an item can have several, such as opening the agent *or* the pull request
+- **Buttons:** the card can have several, such as opening the agent *or* the pull request
 - **Commands:** a click can run one, so "Nightly job failed" can also be the way to retry it
 - **Progress** that updates quietly, and dims by itself if the script behind it dies
 
@@ -62,6 +62,7 @@ things change. What's new is bright, what you've seen turns grey, and a click ta
 
 - **New items glow** when they arrive, and again every 30 seconds until you've seen them. You can change how often, or have them glow only once
 - **Only real news counts:** a topic lights up for a new item, not because one went away
+- **In the order it came:** the oldest is next to the TV, and nothing changes places while you clear things. Only what's urgent goes first
 - **Dismiss, mute or mark as unseen** any item, or a whole topic. Mute for an hour, until tomorrow or for good
 - **A dismissed item stays away** until it has something new to say
 
@@ -130,7 +131,7 @@ chyron topic prs --text "PRs for review" --icon f09b
 Then, with the [GitHub CLI](https://cli.github.com), run this every few minutes, for example with `cron`:
 
 ```sh
-gh search prs --review-requested=@me --state=open --json number,title,url \
+gh search prs --review-requested=@me --state=open --sort created --order asc --json number,title,url \
   --jq 'map({id: .url, text: "#\(.number) \(.title)", url})' |
   curl -fsS -X PUT http://127.0.0.1:7788/topics/prs/items -d @-
 ```
@@ -181,8 +182,7 @@ chyron set review-114 --text "Review of #114 done" --level good \
   --action PR --url "https://github.com/me/app/pull/114"
 ```
 
-Point at the item and it grows to show the buttons, with the detail in a card. Clicking the item itself does the first one. It's the same for an
-item in a topic.
+Point at the item, and a card shows the detail and the buttons. Clicking the item itself does the first one. It's the same for an item in a topic.
 
 #### Show progress without the noise
 
@@ -211,15 +211,16 @@ curl -X PUT http://my-mac:7788/items/backup \
 |---|---|
 | **Click an item** | Opens its link, or runs its command |
 | **Point at a topic** | Opens its list. A click does it at once |
-| **Point at an item** | Shows its buttons, and a card with its detail and how long ago it changed |
+| **Point at an item** | Opens a card with its detail, its buttons and how long ago it changed |
 | **The line under a topic** | Has a piece for each item, in the color of its level. It turns grey once you've seen it |
 | **Right-click an item or a topic** | Mark it as unseen, dismiss it or mute it. An item's buttons are there too |
 | **Undo** | Stands in for what you dismissed, for four seconds. A click brings it back |
 | **The TV** | Folds the bar into a dot. Click the dot to open it again |
-| **The dot** | Its ring has a piece for each item or topic. Point at it to see what's new, and click it as you would on the bar. What's urgent stays beside it until you've seen them. Drag it to any corner |
+| **The dot** | Its ring has a piece for each item or topic. Point at it to see what's new, and click that as you would on the bar. What's urgent stays beside it until you've seen it. Drag it to any corner |
 | **Right-click the TV** | Mark everything as seen, dismiss all that you've seen, fold or hide the bar, or quit. After dismissing all, the TV is the Undo |
 | **Drag the bar** | Moves it to the top or the bottom, also of another screen |
-| **+N** | Holds what didn't fit |
+| **The order** | The oldest is next to the TV, and in a list next to the bar. New things line up last, and so does what comes back after you dismissed it. What's urgent goes first |
+| **+N** | Holds the newest, when there's no room for them. They move up as you clear the older ones. A topic in it has its line upright, and opens beside the list |
 | **The gear** | Opens the settings. So does opening Chyron again |
 | **⌃⌥⇧T** (Ctrl+Alt+Shift+T) | Hides and shows the bar. Settings → Shortcuts has more |
 

@@ -13,11 +13,12 @@ import (
 
 // windows draws what package bar decides. The pages answer through /ui/... in pages.go.
 type windows struct {
-	bar, list, dot, tip, card *application.WebviewWindow
-	ripple                    *application.WebviewWindow // nil where windows can't be transparent
-	run                       func(id, command string)
+	bar, dot, tip, card *application.WebviewWindow
+	list, sub           listWindow                 // sub is beside the list behind "+N"
+	ripple              *application.WebviewWindow // nil where windows can't be transparent
+	run                 func(id, command string)
 
-	barHand, listHand, dotHand, tipHand atomic.Bool // the pointer is on something to click
+	barHand, dotHand, tipHand, cardHand atomic.Bool // the pointer is on something to click
 
 	// what is on the screen; only used on the goroutine of loop
 	barUp, dotUp, tipUp bool
@@ -27,6 +28,8 @@ type windows struct {
 	tipEnd              *time.Timer // hides or crops the strip once that can't be seen
 	tipWide             int
 	cardEnd             *time.Timer // hides the card once it has faded
+	cardAt              slider
+	cardUp, cardSame    bool // it has only moved, and not changed
 }
 
 func call(w *application.WebviewWindow, f string, args ...any) {
@@ -185,7 +188,8 @@ func (w *windows) PlaceTip(r, room bar.Rect) {
 	w.tipUp, w.tipWide = true, r.W
 }
 
-func (w *windows) HideList()          { w.PointList(-1, -1); w.list.Hide() }
+func (w *windows) HideList()          { w.list.hide() }
+func (w *windows) HideSub()           { w.sub.hide(); call(w.list.WebviewWindow, "markOpen", "") }
 func (w *windows) MarkOpen(id string) { call(w.bar, "markOpen", id); call(w.tip, "markOpen", id) }
 func (w *windows) MarkRows(id, rows string, isNew bool) {
 	call(w.bar, "markRows", id, rows, isNew)
@@ -203,7 +207,9 @@ func (w *windows) PointTip(x, y int) {
 	call(w.tip, "point", x, y)
 	w.keepHand(x)
 }
-func (w *windows) PointList(x, y int) { call(w.list, "pointer", x, y); w.keepHand(x) }
+func (w *windows) PointList(x, y int) { call(w.list.WebviewWindow, "point", x, y); w.keepHand(x) }
+func (w *windows) PointSub(x, y int)  { call(w.sub.WebviewWindow, "point", x, y); w.keepHand(x) }
+func (w *windows) PointCard(x, y int) { call(w.card, "pointer", x, y); w.keepHand(x) }
 
 // keepHand sets the hand again as the pointer moves, because the app in front may have set its own cursor.
 func (w *windows) keepHand(x int) {
@@ -213,21 +219,39 @@ func (w *windows) keepHand(x int) {
 }
 
 func (w *windows) hand() bool {
-	return w.barHand.Load() || w.listHand.Load() || w.dotHand.Load() || w.tipHand.Load()
+	return w.barHand.Load() || w.list.hand.Load() || w.sub.hand.Load() || w.dotHand.Load() || w.tipHand.Load() || w.cardHand.Load()
 }
 
 func (w *windows) ShowList(r bar.Rect, rows []bar.Row, opened bool) {
-	call(w.list, "render", rows, opened)
-	place(w.list, r)
+	w.list.show(r, rows, opened)
+}
+func (w *windows) ShowSub(r bar.Rect, rows []bar.Row, opened bool) {
+	w.sub.show(r, rows, opened)
+	call(w.list.WebviewWindow, "markOpen", rows[0].ID)
 }
 
-func (w *windows) DrawCard(c bar.Card) { call(w.card, "render", c) }
+func (w *windows) MarkCard(page string, s bar.Spot) {
+	for name, at := range map[string]*application.WebviewWindow{"bar": w.bar, "tip": w.tip, "list": w.list.WebviewWindow, "sub": w.sub.WebviewWindow} {
+		if name == page {
+			call(at, "markCard", s)
+		} else {
+			call(at, "markCard", nil)
+		}
+	}
+}
+
+func (w *windows) DrawCard(c bar.Card) { w.cardSame = false; call(w.card, "render", c) }
 
 func (w *windows) PlaceCard(r bar.Rect, arrow bar.Arrow) {
 	if w.cardEnd != nil {
 		w.cardEnd.Stop()
 	}
-	place(w.card, r)
+	w.cardAt.move(r, w.cardUp && w.cardSame, func(r bar.Rect) { setFrame(w.card, r) })
+	if !w.cardUp {
+		w.card.Show()
+		raise(w.card)
+	}
+	w.cardUp, w.cardSame = true, true
 	call(w.card, "appear", arrow.Side, arrow.At)
 }
 
@@ -235,6 +259,7 @@ func (w *windows) HideCard() {
 	if w.cardEnd != nil {
 		w.cardEnd.Stop()
 	}
+	w.cardUp = false
 	call(w.card, "leave")
 	w.cardEnd = time.AfterFunc(140*time.Millisecond, func() { w.card.Hide() })
 }

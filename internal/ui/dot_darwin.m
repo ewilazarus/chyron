@@ -58,15 +58,16 @@ static void follow(NSWindow *dot, NSWindow *bar) {
 		}];
 }
 
-void dotPrepare(void *dot, void *bar, void *tip, void *ripple, void *card) {
+void dotPrepare(void *dot, void *bar, void *tip, void *ripple, void *card, void *list, void *sub) {
 	NSWindow *d = (NSWindow *)dot, *b = (NSWindow *)bar, *t = (NSWindow *)tip, *r = (NSWindow *)ripple, *c = (NSWindow *)card;
+	NSWindow *l = (NSWindow *)list, *s = (NSWindow *)sub;
 	dispatch_async(dispatch_get_main_queue(), ^{
-		for (NSWindow *w in @[d, b, t, r, c]) seeThrough(w.contentView);
+		for (NSWindow *w in @[d, b, t, r, c, l, s]) seeThrough(w.contentView);
 		t.level = NSFloatingWindowLevel + 1; // the bar unrolls from under it
 		d.level = NSFloatingWindowLevel + 2; // and the strip starts below the dot
 		r.ignoresMouseEvents = YES;
 		// The system would make them grow and shrink a little as they come and go, with what is in them.
-		for (NSWindow *w in @[d, b, t, c]) w.animationBehavior = NSWindowAnimationBehaviorNone;
+		for (NSWindow *w in @[d, b, t, c, l, s]) w.animationBehavior = NSWindowAnimationBehaviorNone;
 		follow(d, b);
 	});
 }

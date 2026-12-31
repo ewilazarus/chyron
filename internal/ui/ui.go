@@ -52,6 +52,7 @@ type app struct {
 	wake        chan struct{}
 	barReady    atomic.Bool // the pages can be drawn on
 	listReady   atomic.Bool
+	subReady    atomic.Bool
 	dotReady    atomic.Bool
 	tipReady    atomic.Bool
 	cardReady   atomic.Bool
@@ -78,7 +79,9 @@ func Run(c Config) error {
 	window := func(name string) *application.WebviewWindow {
 		return a.wails.Window.NewWithOptions(panel(name, "/"+name+".html"))
 	}
-	a.win = &windows{bar: window("bar"), list: window("list"), dot: window("dot"), tip: window("tip"), card: window("card")}
+	a.win = &windows{bar: window("bar"), dot: window("dot"), tip: window("tip"), card: window("card")}
+	a.win.list.WebviewWindow = window("list")
+	a.win.sub.WebviewWindow = a.wails.Window.NewWithOptions(panel("sub", "/list.html?sub"))
 	if rolls {
 		a.win.ripple = window("ripple")
 	} else {
@@ -99,7 +102,7 @@ func Run(c Config) error {
 		m.AddRole(application.WindowMenu)
 		a.wails.Menu.SetApplicationMenu(m)
 	}
-	for _, w := range []*application.WebviewWindow{a.win.bar, a.win.list, a.win.dot, a.win.tip, a.win.card} {
+	for _, w := range []*application.WebviewWindow{a.win.bar, a.win.list.WebviewWindow, a.win.sub.WebviewWindow, a.win.dot, a.win.tip, a.win.card} {
 		w.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) { e.Cancel() }) // Alt+F4 must not end them
 	}
 	// Opening the app again is the way back to a hidden bar. Wails would show every hidden window instead.
@@ -132,7 +135,7 @@ func (a *app) run(f func()) {
 }
 
 func (a *app) loop() {
-	for !a.barReady.Load() || !a.listReady.Load() || !a.dotReady.Load() || !a.tipReady.Load() || !a.cardReady.Load() || !a.rippleReady.Load() || len(a.wails.Screen.GetAll()) == 0 {
+	for !a.barReady.Load() || !a.listReady.Load() || !a.subReady.Load() || !a.dotReady.Load() || !a.tipReady.Load() || !a.cardReady.Load() || !a.rippleReady.Load() || len(a.wails.Screen.GetAll()) == 0 {
 		time.Sleep(20 * time.Millisecond)
 		a.win.giveBack(a.before) // on Windows, a new web view takes the keyboard
 	}
@@ -215,12 +218,14 @@ func (a *app) show(s settings.Settings) {
 		return map[string]any{"size": l.TextSize, "row": bar.RowHeight(l), "dot": dot, "radius": radius, "theme": s.Theme, "colors": s.Colors,
 			"rolls": rolls}
 	}
-	for w, radius := range map[*application.WebviewWindow]int{a.win.bar: barRadius, a.win.list: listRadius, a.win.dot: dot / 2, a.win.tip: listRadius, a.win.card: listRadius} {
+	a.win.list.up, a.win.sub.up = !l.Top, !l.Top
+	list, sub := a.win.list.WebviewWindow, a.win.sub.WebviewWindow
+	for w, radius := range map[*application.WebviewWindow]int{a.win.bar: barRadius, list: listRadius, sub: listRadius, a.win.dot: dot / 2, a.win.tip: listRadius, a.win.card: listRadius} {
 		call(w, "look", style(radius))
-		if w != a.win.list && w != a.win.card {
+		if w != a.win.card {
 			call(w, "side", end)
 		}
-		if w == a.win.card && rolls { // the page rounds it, and its arrow is outside
+		if (w == a.win.card || w == list || w == sub) && rolls { // the page rounds it, and the arrow of a card is outside
 			radius = 0
 		}
 		prepare(w, s.OverFullScreen, radius)

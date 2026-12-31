@@ -94,6 +94,8 @@ type entry struct {
 	GoneRows  map[string]bool      `json:"gone_rows,omitempty"`  // keys of the rows that were dismissed
 	RowPosted map[string]time.Time `json:"row_posted,omitempty"` // when each row was last posted
 	Empty     bool                 `json:"empty,omitempty"`      // a topic without items, which would be saved like an item
+
+	away bool // it wasn't on the bar after the last change
 }
 
 // RowMute hides one row of a list, also when the source drops it and adds it again.
@@ -133,6 +135,7 @@ func (s *Store) change(f func(now time.Time) bool) bool {
 	now := s.now().Round(0)
 	s.purge(now)
 	changed := f(now)
+	s.lineUp()
 	listeners := slices.Clone(s.onChange)
 	s.mu.Unlock()
 	if changed {
@@ -162,6 +165,32 @@ func (s *Store) purge(now time.Time) {
 		}
 	}
 	s.rowMutes = slices.DeleteFunc(s.rowMutes, func(m RowMute) bool { return !m.Until.IsZero() && !now.Before(m.Until) })
+	s.lineUp()
+}
+
+// lineUp puts what came back to the bar last, as if it were new. In its old place it would push away what is there now.
+func (s *Store) lineUp() {
+	back := []*entry{}
+	s.entries = slices.DeleteFunc(s.entries, func(e *entry) bool {
+		was := e.away
+		e.away = !s.shows(e)
+		if was && !e.away {
+			back = append(back, e)
+			return true
+		}
+		return false
+	})
+	s.entries = append(s.entries, back...)
+}
+
+// shows says whether it is on the bar.
+func (s *Store) shows(e *entry) bool {
+	if _, muted := s.mutes[e.Topic.ID]; muted || e.Dismissed {
+		return false
+	}
+	return e.Topic.Items == nil || slices.ContainsFunc(e.Topic.Items, func(it Item) bool {
+		return !e.GoneRows[it.key()] && !s.rowMuted(e.Topic.ID, it.key())
+	})
 }
 
 func (s *Store) rowMuted(id, key string) bool {
@@ -639,6 +668,7 @@ func (s *Store) Undismiss(v View) {
 			return false
 		}
 		e := s.entries[i]
+		e.away = false // so it comes back where it was
 		if v.Items == nil {
 			was := e.Dismissed
 			e.Dismissed = false

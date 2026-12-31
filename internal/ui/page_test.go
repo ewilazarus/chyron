@@ -41,7 +41,7 @@ func TestPagesShareNoNamesWithCommon(t *testing.T) {
 		return string(b)
 	}
 	common := declared(read("page/common.js"))
-	for _, name := range []string{"px", "me", "grown", "ask", "pointer"} {
+	for _, name := range []string{"px", "me", "hot", "ask", "pointer"} {
 		if !common[name] {
 			t.Errorf("the test doesn't see %s in common.js", name)
 		}

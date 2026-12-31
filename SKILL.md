@@ -29,7 +29,9 @@ Use `chyron list`.
 - **Send everything every time.** What you leave out is cleared, not kept.
 - **Keep the text short**, with the outcome first. It is put on one line. The rest goes in `--detail`.
 - **Remove an item when it no longer matters.** Otherwise it goes after a day, or never if it is `urgent`.
-- **Don't `rm` and then `set` to update.** That forgets that the user saw or dismissed it. Just `set` again.
+- **Don't `rm` and then `set` to update.** That forgets that the user saw or dismissed it, and moves it to the end. Just `set` again: it keeps its place.
+- **The bar is in the order things came**, oldest first, and only `urgent` goes to the front. When it's full, the newest wait behind a "+N", so
+  remove what is over instead of leaving it to make others wait.
 
 | Level | For |
 |---|---|
@@ -67,7 +69,7 @@ chyron set myapp/deploy --text "Deployed" --level good --ttl 3600
 
 ## Topics
 
-Use a topic for several things of the same kind, such as pull requests. Add `--topic` to put an item in one:
+Use a topic for several things of the same kind, such as pull requests. Its list has the oldest next to the bar. Add `--topic` to put an item in one:
 
 ```sh
 chyron topic prs --text "PRs for review" --icon f09b     # its name and icon; safe to run again
@@ -93,7 +95,7 @@ chyron rm 114 --topic prs
 
 ## Buttons
 
-When there is more than one thing to do, give the item buttons. Each `--action NAME` is followed by its own `--url` or `--run`:
+When there is more than one thing to do, give the item buttons. They are in the card that opens when the user points at it. Each `--action NAME` is followed by its own `--url` or `--run`:
 
 ```sh
 chyron set review-114 --text "Review of #114 done" --level good \
@@ -120,7 +122,8 @@ curl -fsS -X DELETE http://127.0.0.1:7788/topics/prs/items/114
 ```
 
 - The fields are named like the options, except `actions` (`[{"name", "url" or "run"}]`) and `stale_after`. An unknown field is an error.
-- The fourth one replaces all items of the topic, also those of others. `[]` hides it, so a script can send its list as it is.
+- The fourth one replaces all items of the topic, also those of others, and shows them in the order you send, with the first next to the bar: put the oldest first. `[]` hides it, so a script can
+  send its list as it is.
 - Write a `/` in an id as `%2F` in the address. The command does this for you.
 - From another machine, the user must allow it in the settings, and you must send `Authorization: Bearer TOKEN`. Commands (`run`) are refused, also in actions.
 

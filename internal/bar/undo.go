@@ -94,8 +94,8 @@ func (b *Bar) bringBack(u *undo) {
 	if b.again.Before(b.now().Add(b.every())) {
 		b.again = b.now().Add(b.every())
 	}
-	if u.row != nil && b.open == v.ID {
-		b.showList(v.ID, b.openAt)
+	if u.row != nil {
+		b.refresh(v.ID)
 	}
 }
 
@@ -120,8 +120,8 @@ func (b *Bar) countUndos(now time.Time) time.Duration {
 			}
 		}
 		b.soon = true
-		if u.row != nil && b.open == u.view.ID {
-			b.showList(b.open, b.openAt)
+		if u.row != nil && (b.open == u.view.ID || b.sub == u.view.ID) {
+			b.refresh(u.view.ID)
 			if b.open != "" {
 				b.left = now.Add(settle) // the list got shorter, as in rowGone
 			}
@@ -131,8 +131,11 @@ func (b *Bar) countUndos(now time.Time) time.Duration {
 }
 
 func (b *Bar) pointsAt(u *undo) bool {
-	if b.inList {
+	if b.inList || b.inSub {
 		s := b.spots["list"]
+		if b.inSub {
+			s = b.spots["sub"]
+		}
 		return s.ID == u.view.ID && (u.row == nil && s.Topic || u.row != nil && !s.Topic && s.Text == u.row.Text)
 	}
 	return u.row == nil && (b.inBar && !b.look.Folded && b.spots["bar"].ID == u.view.ID || b.inTip && b.spots["tip"].ID == u.view.ID)

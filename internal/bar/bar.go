@@ -25,6 +25,9 @@ const (
 	hold      = time.Second            // the bar holds still until the pointer on it has rested this long
 	settle    = 2 * time.Second        // after this, the pointer is at rest, and is read less often
 	near      = 150                    // pixels from the bar at which the pointer is read often
+	rowsPad   = 5                      // around the rows of a list, as in list.html
+	slideTime = 450 * time.Millisecond // how long things take to move on the bar, and a little more
+	leaves    = 40                     // pixels after which a pointer isn't where it was
 )
 
 type Rect struct{ X, Y, W, H int }
@@ -57,10 +60,8 @@ type Cell struct {
 	Grew    bool   `json:"grew"`
 	Quiet   bool   `json:"-"` // true once, when the user made it new
 	Running bool   `json:"running"`
-	Undo    bool   `json:"undo"`    // it was dismissed, and a click brings it back
-	Rows    string `json:"rows"`    // the line under a list: a piece for each row: "0", or if it is new, the first letter of its level
-	Buttons string `json:"buttons"` // the names of its actions, one on each line
-	does    string // the actions, which stay here
+	Undo    bool   `json:"undo"` // it was dismissed, and a click brings it back
+	Rows    string `json:"rows"` // the line under a list: a piece for each row: "0", or if it is new, the first letter of its level
 }
 
 type Frame struct {
@@ -82,19 +83,21 @@ type Row struct {
 	Topic   bool   `json:"topic"`
 	List    bool   `json:"list"`
 	Undo    bool   `json:"undo"` // it was dismissed, and a click brings it back
+	Rows    string `json:"rows"` // of a topic, as in Cell
 	Index   int    `json:"index"`
-	Buttons string `json:"buttons"` // the names of its actions, one on each line
-	does    string // the actions, which stay here too
-	run     string // stays here: the page says which row was clicked, never what to run
+	buttons string // the names of its actions, one on each line
+	does    string // the actions
+	run     string // stays here, as they do: the page says which row was clicked, never what to run
 	detail  string
 	since   int64 // in milliseconds
 }
 
 // Layout answers the page's measurements: which topics to show, by index, and how many are behind "+N".
 type Layout struct {
-	Shown     []int `json:"shown"`
-	Hidden    int   `json:"hidden"`
-	HiddenNew bool  `json:"hidden_new"`
+	Shown       []int  `json:"shown"`
+	Hidden      int    `json:"hidden"`
+	HiddenNew   bool   `json:"hidden_new"`
+	HiddenLevel string `json:"hidden_level"` // the worst of what is new there
 }
 
 // Windows is what the bar needs from the screen. A pointer position of -1, -1 means it left.
@@ -114,16 +117,23 @@ type Windows interface {
 	// ShowList opens a list, or brings the open one up to date: then it must not jump.
 	ShowList(r Rect, rows []Row, opened bool)
 	HideList()
+	// ShowSub does the same for the list beside it, of a topic behind "+N".
+	ShowSub(r Rect, rows []Row, opened bool)
+	HideSub()
 	// DrawCard prepares what there is to say about a topic or a row. CardSize answers with where to put it.
 	DrawCard(Card)
 	PlaceCard(Rect, Arrow)
 	HideCard()
+	// MarkCard says which item has the card: it looks as if the pointer were still there. No page is none.
+	MarkCard(page string, s Spot)
 	MarkOpen(id string)
 	// MarkRows changes the line under a list, without waiting for the next DrawBar. No topic moves.
 	MarkRows(id, rows string, isNew bool)
 	PointBar(x, y int) // or the dot
 	PointTip(x, y int)
 	PointList(x, y int)
+	PointSub(x, y int)
+	PointCard(x, y int) // with its arrow
 	// Undo makes the TV an "Undo" for this long, and its circle stands still while held. Less than zero ends it.
 	Undo(left time.Duration, held bool)
 	OpenLink(link string)
@@ -169,6 +179,15 @@ type Bar struct {
 	listRect Rect
 	rows     []Row
 
+	sub     string // the topic behind "+N" whose list is open beside the first
+	subY    int    // where its row is on the screen
+	subRect Rect
+	subRows []Row
+
+	slid         bool // things have moved, and the pointer hasn't since
+	slidX, slidY int  // where it was
+	slidAt       time.Time
+
 	spots   map[string]Spot // by page, what the pointer is on
 	card    cardState
 	hovered hoverState
@@ -179,9 +198,11 @@ type Bar struct {
 	x, y          int
 	moved         time.Time
 	inBar, inList bool
+	inSub, inCard bool
 	left          time.Time // when the pointer left an open list; zero if it didn't
 
-	over    time.Time // when the pointer came
+	over    time.Time // when the pointer came to the dot
+	wide    bool      // the strip shows all that is new
 	pressed bool      // the dot is, or the bar is being dragged
 	tip     *Tip      // the label there is
 	dragged bool      // the dot is
@@ -264,7 +285,7 @@ func (b *Bar) Tick(pointer func() (x, y int)) time.Duration {
 
 // held is true while the pointer moves over the bar: a click must hit what the user saw.
 func (b *Bar) held(now time.Time) bool {
-	return (b.inBar && !b.look.Folded || b.inTip || b.inList) && now.Sub(b.moved) < hold
+	return (b.inBar && !b.look.Folded || b.inTip || b.inLists()) && now.Sub(b.moved) < hold
 }
 
 // Scrolled is as good as a moved pointer: somebody is reading.
@@ -305,10 +326,6 @@ func (b *Bar) draw(now time.Time) {
 		_, running := b.running[v.ID]
 		cells = append(cells, Cell{Running: running, ID: v.ID, Text: v.Text, Icon: v.Icon, Level: v.Level, URL: v.URL, List: v.Items != nil,
 			New: v.New, Stale: v.Stale, Rows: pieces(v)})
-		c := &cells[len(cells)-1]
-		if v.Items == nil {
-			c.Buttons, c.does = buttons(v.Actions, v.URL, v.Run)
-		}
 	}
 	grew := b.grew()
 	if force || len(grew) > 0 || !slices.Equal(cells, b.cells) {
@@ -347,8 +364,10 @@ func (b *Bar) draw(now time.Time) {
 		b.again = now.Add(b.every())
 		b.rippleFor(news, now)
 	}
-	if b.open != "" && b.open != More {
-		b.showList(b.open, b.openAt)
+	if b.open != More {
+		b.refresh(b.open)
+	} else if b.sub != "" {
+		b.refresh(b.sub)
 	}
 }
 
@@ -383,6 +402,7 @@ func (b *Bar) markRows(id string) {
 		c.Rows, c.New = rows, v.New
 		b.win.MarkRows(id, rows, v.New)
 	}
+	b.refresh(More) // which may have it too
 }
 
 func rank(v topics.View) int {
@@ -404,14 +424,13 @@ func (b *Bar) Fit(serial int, widths []int, more, space int) (Layout, bool) {
 		b.behind = append(b.behind, b.views[i].ID)
 		l.HiddenNew = l.HiddenNew || b.views[i].New
 	}
-	if b.open == More {
-		b.showList(More, b.openAt)
-	}
+	l.HiddenLevel = worst(b.cells, func(c Cell) bool { return c.New && slices.Contains(b.behind, c.ID) })
+	b.refresh(More)
 	return l, true
 }
 
-// Fit says which topics fit side by side. The others go behind a "+N" of the given width: first what can't fit
-// anyway, then seen topics before new ones and the oldest first, with urgent ones last.
+// Fit says which topics fit side by side. The others go behind a "+N" of the given width: first what can't fit anyway, and
+// then the newest. What is on the bar stays there, and when it goes, what has waited longest comes. Urgent ones go last.
 func Fit(widths []int, views []topics.View, more, space int) (shown, hidden []int) {
 	total := 0
 	for _, w := range widths {
@@ -420,32 +439,19 @@ func Fit(widths []int, views []topics.View, more, space int) (shown, hidden []in
 	out := make([]bool, len(widths))
 	if total > space {
 		space -= more
-		order := []int{}
 		for i, w := range widths {
 			if w > space {
 				out[i] = true
 				total -= w
-			} else {
-				order = append(order, i)
 			}
 		}
-		keep := func(i int) int { // the higher, the longer it stays
-			k := 0
-			if views[i].Level == "urgent" {
-				k = 2
+		for _, urgent := range []bool{false, true} {
+			for i := len(widths) - 1; i >= 0 && total > space; i-- {
+				if !out[i] && (views[i].Level == "urgent") == urgent {
+					out[i] = true
+					total -= widths[i]
+				}
 			}
-			if views[i].New {
-				k++
-			}
-			return k
-		}
-		slices.SortStableFunc(order, func(i, j int) int { return keep(i) - keep(j) })
-		for _, i := range order {
-			if total <= space {
-				break
-			}
-			out[i] = true
-			total -= widths[i]
 		}
 	}
 	for i := range widths {
@@ -461,6 +467,9 @@ func Fit(widths []int, views []topics.View, more, space int) (shown, hidden []in
 // Click is a click on a topic or "+N" at x on the bar. The page sends the link too, so what opens is what was
 // shown, even if the topic has changed since.
 func (b *Bar) Click(id, url string, x int) {
+	if b.slides() {
+		return
+	}
 	b.NoCard()
 	if u := b.undoOf(id); u != nil {
 		b.bringBack(u)
@@ -500,8 +509,18 @@ func (b *Bar) Click(id, url string, x int) {
 }
 
 func (b *Bar) ClickRow(r Row) {
+	if b.slides() {
+		return
+	}
 	b.NoCard()
-	if r.Topic {
+	rows := b.rows
+	if b.sub == r.ID && !r.Topic {
+		rows = b.subRows
+	}
+	if v, _ := find(b.store.Views(), r.ID); r.Topic && b.open == More && v.Items != nil && b.undoOf(r.ID) == nil {
+		b.showSub(r.ID, b.listRect.Y+b.spots["list"].Y)
+		b.markRows(r.ID)
+	} else if r.Topic {
 		b.Click(r.ID, r.URL, b.openAt)
 	} else if r.Undo {
 		for _, u := range b.undos {
@@ -515,8 +534,8 @@ func (b *Bar) ClickRow(r Row) {
 		b.openLink(r.URL)
 		b.store.SeenRow(r.ID, r.item())
 		b.markRows(r.ID)
-	} else if r.Index >= 0 && r.Index < len(b.rows) {
-		row := b.rows[r.Index]
+	} else if r.Index >= 0 && r.Index < len(rows) {
+		row := rows[r.Index]
 		if row.ID != r.ID || row.Item != r.Item || row.Text != r.Text {
 			return
 		}
@@ -526,8 +545,12 @@ func (b *Bar) ClickRow(r Row) {
 			b.closeList()
 			b.run(row.ID, row.Text, row.run)
 		} else if row.New { // the list stays open, so the dot has to go now
-			b.rows[r.Index].New = false
-			b.win.ShowList(b.listRect, slices.Clone(b.rows), false)
+			rows[r.Index].New = false
+			if b.sub == r.ID {
+				b.win.ShowSub(b.subRect, slices.Clone(rows), false)
+			} else {
+				b.win.ShowList(b.listRect, slices.Clone(rows), false)
+			}
 		}
 	}
 }
@@ -566,10 +589,13 @@ func (b *Bar) MarkRow(r Row, isNew bool) {
 func (b *Bar) rowGone(r Row) {
 	b.soon = true
 	b.markRows(r.ID)
-	if !b.visible || b.open != "" && b.open != r.ID {
+	if b.sub != "" && b.sub == r.ID {
+		b.refresh(r.ID)
+	} else if !b.visible || b.open != "" && b.open != r.ID {
 		return
+	} else {
+		b.showList(r.ID, b.openAt) // it may have closed while the pointer was on the menu
 	}
-	b.showList(r.ID, b.openAt) // it may have closed while the pointer was on the menu
 	if b.open != "" {
 		b.left = b.now().Add(settle) // the list got shorter, so give the pointer time to come back to it
 	}
@@ -602,21 +628,34 @@ func (b *Bar) showList(id string, x int) {
 		b.closeList()
 		return
 	}
-	if b.open == id && slices.Equal(rows, b.rows) {
+	if b.open == id && x == b.openAt && slices.Equal(rows, b.rows) {
 		return
 	}
-	r := Rect{W: min(int(34*b.look.TextSize), b.at.W), Y: b.rect.Y + b.rect.H + Gap}
-	r.H = min(min(len(rows), maxRows)*RowHeight(b.look)+10, b.screen.H-b.look.Margin-b.rect.H-2*Gap)
+	r := Rect{W: min(int(34*b.look.TextSize), b.at.W), Y: b.rect.Y + b.rect.H + Gap, H: b.listHeight(len(rows))}
+	if id == More { // on a small screen, leave room for another one and a card
+		r.W = min(r.W, max(int(20*b.look.TextSize), (b.at.W-int(26*b.look.TextSize))/2-2*Gap))
+	}
 	r.X = max(b.at.X, min(b.at.X+x, b.at.X+b.at.W-r.W))
 	if !b.look.Top {
 		r.Y = b.rect.Y - Gap - r.H
 	}
 	opened := b.open != id
 	if opened {
+		b.closeSub()
+		b.hideCard() // it would be in the way
 		b.win.MarkOpen(id)
 	}
+	old := b.rows
 	b.open, b.openAt, b.rows, b.listRect, b.left = id, x, rows, r, time.Time{}
 	b.win.ShowList(r, slices.Clone(rows), opened)
+	if !opened {
+		b.followSub(old)
+		b.followCard()
+	}
+}
+
+func (b *Bar) listHeight(rows int) int {
+	return min(min(rows, maxRows)*RowHeight(b.look)+2*rowsPad, b.screen.H-b.look.Margin-b.rect.H-2*Gap)
 }
 
 func RowHeight(l Look) int { return int(l.TextSize*2.5 + 0.5) }
@@ -636,7 +675,7 @@ func (b *Bar) rowsOf(id string) []Row {
 			}
 			if v, ok := find(views, id); ok {
 				rows = append(rows, Row{ID: id, Text: v.Text, URL: v.URL, Icon: v.Icon, Stale: v.Stale, Level: v.Level, New: v.New,
-					Topic: true, List: v.Items != nil})
+					Topic: true, List: v.Items != nil, Rows: pieces(v)})
 				if v.Items == nil {
 					rows[len(rows)-1] = rows[len(rows)-1].about(v.Detail, v.Since).with(v.Actions, v.URL, v.Run)
 				}
@@ -655,6 +694,11 @@ func (b *Bar) closeList() {
 	if b.open == "" {
 		return
 	}
+	b.closeSub()
+	if b.card.on == "list" {
+		b.hideCard()
+	}
+	b.card.gone = b.now() // the next item needs no more time than the next list would
 	b.open, b.rows, b.listRect, b.inList, b.left = "", nil, Rect{}, false, time.Time{}
 	b.hovered.opened = false
 	b.win.HideList()
@@ -670,8 +714,10 @@ func (b *Bar) point(pointer func() (x, y int), now time.Time) {
 	if moved {
 		b.x, b.y, b.moved = x, y, now
 	}
-	inBar, inList := b.rect.has(x, y), b.open != "" && b.listRect.has(x, y)
+	b.stillThere()
+	inBar, inList, inSub := b.rect.has(x, y), b.open != "" && b.listRect.has(x, y), b.sub != "" && b.subRect.has(x, y)
 	inTip := !inBar && b.strip().has(x, y)
+	inCard := b.card.window.has(x, y)
 	if inTip && (moved || !b.inTip) {
 		b.win.PointTip(x-b.tipRect.X, y-b.tipRect.Y)
 	} else if !inTip && b.inTip {
@@ -687,13 +733,24 @@ func (b *Bar) point(pointer func() (x, y int), now time.Time) {
 	} else if !inList && b.inList {
 		b.win.PointList(-1, -1)
 	}
-	if (inBar || inTip) && !b.inBar && !b.inTip {
+	for _, p := range []struct {
+		is, was bool
+		r       Rect
+		tell    func(x, y int)
+	}{{inSub, b.inSub, b.subRect, b.win.PointSub}, {inCard, b.inCard, b.card.window, b.win.PointCard}} {
+		if p.is && (moved || !p.was) {
+			p.tell(x-p.r.X, y-p.r.Y)
+		} else if !p.is && p.was {
+			p.tell(-1, -1)
+		}
+	}
+	if inBar && !b.inBar {
 		b.over = now
 	}
 	b.folded = b.folded && (inBar || inTip)
-	b.inBar, b.inTip, b.inList = inBar, inTip, inList
+	b.inBar, b.inTip, b.inList, b.inSub, b.inCard = inBar, inTip, inList, inSub, inCard
 	switch {
-	case b.open == "" || inBar || inTip || inList:
+	case b.open == "" || b.slid || inBar || inTip || b.inLists():
 		b.left = time.Time{}
 	case b.left.IsZero():
 		b.left = now
@@ -709,7 +766,7 @@ func (b *Bar) pointerWait(now time.Time) time.Duration {
 	if s := b.strip(); s.W > 0 {
 		r = s
 	}
-	isNear := b.x >= r.X-near && b.x < r.X+r.W+near && b.y >= r.Y-near && b.y < r.Y+r.H+near
+	isNear := b.card.shown != nil || b.x >= r.X-near && b.x < r.X+r.W+near && b.y >= r.Y-near && b.y < r.Y+r.H+near
 	switch {
 	case (b.open != "" || isNear) && still < settle:
 		return 33 * time.Millisecond

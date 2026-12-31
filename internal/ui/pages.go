@@ -39,7 +39,7 @@ func (a *app) pages() http.Handler {
 	number := func(s string) int { n, _ := strconv.Atoi(s); return n }
 
 	on("ready", func(get func(string) string) any {
-		map[string]*atomic.Bool{"bar": &a.barReady, "list": &a.listReady, "dot": &a.dotReady, "tip": &a.tipReady, "card": &a.cardReady, "ripple": &a.rippleReady}[get("page")].Store(true)
+		map[string]*atomic.Bool{"bar": &a.barReady, "list": &a.listReady, "sub": &a.subReady, "dot": &a.dotReady, "tip": &a.tipReady, "card": &a.cardReady, "ripple": &a.rippleReady}[get("page")].Store(true)
 		if a.running.Load() { // the page had to reload and is empty, which happens after sleep
 			a.run(func() { a.show(a.live.Get()) })
 		}
@@ -75,16 +75,20 @@ func (a *app) pages() http.Handler {
 		return nil
 	})
 	on("act", func(get func(string) string) any {
-		var r bar.Row
-		if json.Unmarshal([]byte(get("row")), &r) == nil {
-			a.run(func() { a.bar.ClickAction(r, number(get("n")), get("page") == "list") })
-		}
+		a.run(func() { a.bar.ClickAction(number(get("serial")), number(get("n"))) })
 		return nil
 	})
 	on("over", func(get func(string) string) any {
 		var s bar.Spot
 		json.Unmarshal([]byte(get("spot")), &s)
 		a.run(func() { a.bar.Over(get("page"), s) })
+		return nil
+	})
+	on("placed", func(get func(string) string) any {
+		var at map[string]bar.Place
+		if json.Unmarshal([]byte(get("at")), &at) == nil {
+			a.run(func() { a.bar.Placed(get("page"), at) })
+		}
 		return nil
 	})
 	on("card", func(get func(string) string) any {
@@ -97,7 +101,9 @@ func (a *app) pages() http.Handler {
 		window, x := a.win.bar, number(get("x"))
 		switch get("from") {
 		case "list":
-			window = a.win.list
+			window = a.win.list.WebviewWindow
+		case "sub":
+			window = a.win.sub.WebviewWindow
 		case "dot":
 			window = a.win.dot
 		case "tip": // the strip can go while its menu is open
@@ -113,7 +119,7 @@ func (a *app) pages() http.Handler {
 	})
 
 	on("hand", func(get func(string) string) any {
-		if hand := map[string]*atomic.Bool{"bar": &a.win.barHand, "list": &a.win.listHand, "dot": &a.win.dotHand, "tip": &a.win.tipHand}[get("page")]; hand != nil {
+		if hand := map[string]*atomic.Bool{"bar": &a.win.barHand, "list": &a.win.list.hand, "sub": &a.win.sub.hand, "card": &a.win.cardHand, "dot": &a.win.dotHand, "tip": &a.win.tipHand}[get("page")]; hand != nil {
 			hand.Store(get("on") != "")
 		}
 		cursor(a.win.hand())

@@ -2,7 +2,6 @@ package bar
 
 import (
 	"encoding/json"
-	"slices"
 	"strings"
 
 	"github.com/ewilazarus/chyron/internal/topics"
@@ -22,28 +21,22 @@ func buttons(actions []topics.Action, link, run string) (names, does string) {
 }
 
 func (r Row) with(actions []topics.Action, link, run string) Row {
-	r.Buttons, r.does = buttons(actions, link, run)
+	r.buttons, r.does = buttons(actions, link, run)
 	return r
 }
 
 // item is enough of it for the store to know it.
 func (r Row) item() topics.Item { return topics.Item{ID: r.Item, Text: r.Text, URL: r.URL} }
 
-// ClickAction is a click on the nth button of a topic, or of a row of the open list. It does what was shown.
-func (b *Bar) ClickAction(clicked Row, n int, inList bool) {
-	rows := b.rows
-	if !inList {
-		rows = nil
-		for _, c := range b.cells {
-			rows = append(rows, Row{ID: c.ID, Text: c.Text, URL: c.URL, Topic: true, Buttons: c.Buttons, does: c.does})
-		}
-	}
-	i := slices.IndexFunc(rows, func(r Row) bool {
-		return r.ID == clicked.ID && r.Index == clicked.Index && r.Text == clicked.Text && r.Buttons == clicked.Buttons
-	})
+// ClickAction is a click on the nth button of a card. It does what was shown.
+func (b *Bar) ClickAction(serial, n int) {
+	c := &b.card
 	var actions []topics.Action
-	if i >= 0 && json.Unmarshal([]byte(rows[i].does), &actions) == nil && n >= 0 && n < len(actions) {
-		b.Do(rows[i], actions[n])
+	if c.shown == nil || c.shown.Serial != serial || b.slides() || json.Unmarshal([]byte(c.of.does), &actions) != nil {
+		return
+	}
+	if n >= 0 && n < len(actions) {
+		b.Do(c.of, actions[n])
 	}
 }
 

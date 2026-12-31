@@ -249,8 +249,16 @@ func TestClickingOnTheStrip(t *testing.T) {
 	want(t, "what is urgent", w.tips(), []string{"fire"})
 	w.x, w.y = dot.X-50, dot.Y+5 // on the strip, not on the dot
 	w.pass(time.Second)
-	want(t, "all that is new", w.tips(), []string{"fire", "prs", "log"})
+	w.bar.Over("tip", Spot{ID: "fire", Text: "Fire", Topic: true, X: 20, W: 80})
+	w.pass(3 * time.Second)
+	want(t, "that has its card", w.win.has, "tip Fire")
+	want(t, "and opens nothing else", w.tips(), []string{"fire"})
+	w.bar.Over("tip", Spot{})
+	w.x = dot.X + 5
+	w.pass(time.Second)
+	want(t, "the dot opens all that is new", w.tips(), []string{"fire", "prs", "log"})
 	size(500)
+	w.x = dot.X - 50
 	w.pass(time.Second)
 	want(t, "the page knows the pointer", w.win.onTip, [2]int{w.x - w.win.tipAt.X, 5})
 
@@ -324,4 +332,19 @@ func TestUrgentTopicsCanStayInTheDot(t *testing.T) {
 	w.bar.SetLook(folded)
 	w.pass(time.Second)
 	want(t, "turned on", w.tips(), []string{"fire"})
+}
+
+func TestAnUrgentTopicOnTheStripOpensOnlyItsList(t *testing.T) {
+	w := start(t)
+	w.bar.SetLook(folded)
+	w.put(link)
+	w.put(topics.Topic{ID: "alarms", Text: "Alarms", Items: []topics.Item{{Text: "smoke", Level: "urgent"}}})
+	w.pass(time.Second)
+	w.bar.TipSize(w.win.tip.Serial, 200, w.win.dot.H, true, nil)
+	w.x, w.y = w.win.dot.X-50, w.win.dot.Y+5
+	w.pass(50 * time.Millisecond)
+	w.bar.Over("tip", Spot{ID: "alarms", Text: "Alarms", Topic: true, X: 20, W: 80})
+	w.pass(3 * time.Second)
+	want(t, "its list", w.bar.open, "alarms")
+	want(t, "the strip", w.tips(), []string{"alarms"})
 }

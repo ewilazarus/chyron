@@ -22,19 +22,23 @@ body, .see-through #card { border: 1px solid rgb(var(--ink) / 9%); border-radius
 #detail b { font-weight: 700; }
 #detail code { font: .92em ui-monospace, Consolas, monospace; padding: .08em .35em; border-radius: 4px; background: rgb(var(--ink) / 9%); }
 #detail:empty { display: none; }
-#foot { display: flex; align-items: center; gap: .45em; font-size: .87em; color: var(--dim); }
-#detail:not(:empty) + #foot { margin-top: .45em; }
-#foot > :not(:empty) ~ :not(:empty)::before { content: "·"; margin-right: .45em; }
+#foot { display: flex; flex-wrap: wrap; align-items: center; gap: .5em .9em; }
+#detail:not(:empty) + #foot { margin-top: .45em; } #detail:not(:empty) + #foot:has(.act) { margin-top: .7em; }
+#acts { display: flex; flex-wrap: wrap; gap: 5px; } #acts:empty { display: none; }
+#acts:not(:empty) + #note { margin-left: auto; }
+#note { flex: none; display: flex; align-items: center; gap: .45em; font-size: .87em; color: var(--dim); white-space: nowrap; }
+#note > :not(:empty) ~ :not(:empty)::before { content: "·"; margin-right: .45em; }
 #stale { flex: none; } #stale:empty { display: none; }
 #age { flex: none; display: flex; align-items: center; } #age:empty { display: none; }
 #age > svg { width: 1em; height: 1em; margin-right: .38em; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 </style>
-<div id="card" class="off"><div id="arrow"></div><div id="detail"></div><div id="foot"><span id="age"></span><span id="stale"></span></div></div>
+<div id="card" class="off"><div id="arrow"></div><div id="detail"></div><div id="foot"><div id="acts"></div><div id="note"><span id="age"></span><span id="stale"></span></div></div></div>
 <template id="clock"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.3"/><path d="M8 4.5V8l2.3 1.5"/></svg></template>
 <script type="module" src="/wails/runtime.js"></script>
 <script src="common.js"></script>
 <script>
 const card = document.getElementById('card');
+let shown = 0;
 function age(since) {
   const minutes = Math.floor((Date.now() - since) / 60e3), some = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'} ago`;
   if (!(since > 0)) return ''; // an older version saved it
@@ -58,6 +62,9 @@ const markdown = text => text.split('\n').map(line => {
 // Called from Go. The answer is the size, and then the window shows.
 function render(c) {
   document.getElementById('detail').replaceChildren(...c.detail ? markdown(c.detail) : []);
+  shown = c.serial;
+  button = null;
+  document.getElementById('acts').replaceChildren(...(c.buttons ? c.buttons.split('\n') : []).map((name, n) => Object.assign(el('span', 'act', name), { n })));
   document.getElementById('stale').textContent = c.stale ? 'stale' : '';
   const when = age(c.since);
   document.getElementById('age').replaceChildren(...(when ? [document.getElementById('clock').content.cloneNode(true), when] : []));
@@ -65,11 +72,16 @@ function render(c) {
   card.style.maxWidth = c.width - border + 'px';
   const r = card.getBoundingClientRect();
   ask('card', { serial: c.serial, w: Math.ceil(r.width) + border, h: Math.ceil(r.height) + border });
+  pointer(px, py);
 }
 function appear(side, at) {
   card.className = side;
   card.style.setProperty('--at', at + 'px');
 }
 const leave = () => card.classList.add('off');
+addEventListener('click', event => {
+  const hit = event.target.closest?.('.act');
+  if (hit) ask('act', { serial: shown, n: hit.n });
+});
 start('card');
 </script>

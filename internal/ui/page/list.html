@@ -1,58 +1,116 @@
 <!doctype html><meta charset="utf-8"><title>Chyron</title><link rel="stylesheet" href="style.css">
 <style>
-.see-through, .see-through body { background: var(--bg); } /* its window is not transparent: the system's own grey would show */
-body { border: 1px solid rgb(var(--ink) / 9%); border-radius: var(--radius); padding: 4px; overflow-y: auto; }
+/* The page can be higher than the list, and the window shows the part with the list: see lists.go. The list is where the bar is. */
+#list { position: absolute; left: 0; right: 0; top: 0; max-height: var(--high); overflow-y: auto; padding: 4px; border: 1px solid rgb(var(--ink) / 9%); border-radius: var(--radius); background: var(--bg); }
+.up > #list { top: auto; bottom: 0; }
 .item { height: var(--row); padding: 0 11px; gap: 10px; border-radius: max(4px, var(--radius) - 4px); }
 .item > .text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.item > small { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); font-size: .92em; }
-body.plain .icon { display: none; }
-.item.stale > :not(.acts) { opacity: .45; }
-.item.hot { background: rgb(var(--ink) / 8%); }
-.item.hot > small { color: var(--seen); }
-.item:not(.hot) > .acts { display: none; }
-.item.hot:has(> .acts) { padding-right: 5px; }
+.plain .icon { display: none; }
+.item.stale > * { opacity: .45; }
+.item.hot, .item.open, .item.told { background: rgb(var(--ink) / 8%); }
+/* A topic has the line that is under it on the bar, but upright, where an item has its dot. */
+.mark { flex: none; display: flex; flex-direction: column; gap: 2px; width: 3px; height: 18px; margin: 0 1.5px; }
+.up .mark { flex-direction: column-reverse; } /* as its rows are */
+.mark > i { flex: 1; border-radius: 1px; background: rgb(var(--ink) / 15%); }
+.mark > .on { background: var(--c); }
 </style>
 <script type="module" src="/wails/runtime.js"></script>
 <script src="common.js"></script>
 <body>
+<div id="list"></div>
 <script>
-// Called from Go.
-function render(rows, opened) {
-  const at = opened ? 0 : document.body.scrollTop;
-  document.body.replaceChildren(...rows.map(r => {
+const list = document.getElementById('list');
+let up = false, high = 0, open = '', known = new Set(), moving = [];
+const through = () => document.documentElement.classList.contains('see-through');
+const key = r => JSON.stringify([r.id, r.topic, r.topic ? '' : r.item || r.text]);
+above = () => up ? Math.max(0, innerHeight - high) : 0;
+function side(s) {
+  up = !s.top;
+  document.body.classList.toggle('up', up);
+}
+// With many items, a piece for each would be a speck, so there is one for each color.
+function mark(rows) {
+  const pieces = rows.length > 5 ? [...'uwig0'].filter(p => rows.includes(p)) : [...rows];
+  return el('span', 'mark', ...pieces.map(p => el('i', piece(p))));
+}
+// Called from Go, with the oldest first, which is next to the bar.
+function render(rows, opened, h) {
+  settle();
+  high = h;
+  list.style.setProperty('--high', h + 'px');
+  const top = list.scrollTop, rest = list.scrollHeight - top;
+  const cells = rows.map(r => {
     if (r.undo) return Object.assign(undo({}), { topic: undefined, row: r });
-    const e = el('div', `item ${level(r.level)}`, el('span', 'dot'), icon(r.icon), el('span', 'text', r.text));
-    if (r.buttons) e.append(acts(r));
-    if (r.list) e.append(el('small', '', '›'));
+    const e = el('div', `item ${level(r.level)}`, r.rows ? mark(r.rows) : el('span', 'dot'), icon(r.icon), el('span', 'text', r.text));
     e.classList.toggle('new', r.new);
     e.classList.toggle('stale', r.stale);
     e.row = r;
     return e;
-  }));
-  document.body.classList.toggle('plain', !rows.some(r => r.icon));
-  document.body.scrollTop = at;
-  count([...document.body.children]);
+  });
+  const fresh = cells.filter(e => !known.has(key(e.row)));
+  known = new Set(rows.map(key));
+  list.replaceChildren(...(up ? cells.slice().reverse() : cells));
+  list.classList.toggle('plain', !rows.some(r => r.icon));
+  list.scrollTop = opened ? up ? list.scrollHeight : 0 : up ? list.scrollHeight - rest : top;
+  count(cells);
   hot = button = null;
+  markOpen(open);
+  markCard();
+  if (opened) unfold(cells);
+  else fresh.forEach(enter);
   pointer(px, py);
 }
+function markOpen(id) { // the topic whose list is open beside this one
+  open = id;
+  for (const e of list.children) e.classList.toggle('open', !!id && e.row.id === id && e.row.topic);
+}
+const ease = 'cubic-bezier(.2,.75,.2,1)';
+function settle() {
+  for (const a of moving.splice(0)) a.cancel();
+  list.style.visibility = '';
+}
+const clip = shut => `inset(${shut && up ? 100 : 0}% 0 ${shut && !up ? 100 : 0}% 0 round var(--radius))`;
+// It opens from the bar, and its rows come after it.
+function unfold(cells) {
+  if (through()) moving.push(list.animate({ clipPath: [clip(true), clip(false)] }, { duration: 160, easing: ease, fill: 'backwards' }));
+  cells.slice(0, 12).forEach((e, i) => moving.push(e.animate({ transform: [`translateY(${up ? 12 : -12}px)`, 'none'], opacity: [0, 1] }, { duration: 150, delay: 15 + i * 20, easing: ease, fill: 'backwards' })));
+  const mine = [...moving];
+  mine.forEach(a => a.pause());
+  requestAnimationFrame(() => requestAnimationFrame(() => mine.forEach(a => a.playState === 'paused' && a.play()))); // the window has just come up
+}
+// A new row comes from behind the one before it.
+function enter(e) {
+  e.style.overflow = 'hidden';
+  const a = e.animate({ height: ['0px', e.offsetHeight + 'px'], opacity: [0, 1] }, { duration: 240, easing: ease });
+  a.onfinish = a.oncancel = () => { e.style.overflow = ''; };
+  moving.push(a);
+}
+// Called from Go, before the window goes.
+function leave() {
+  settle();
+  const a = list.animate({ clipPath: [clip(false), clip(true)] }, { duration: 110, easing: 'ease-in', fill: 'forwards' });
+  a.onfinish = () => { list.style.visibility = 'hidden'; };
+  moving.push(a);
+}
+// Called from Go. y is on the list, and not on the page.
+function point(x, y) { pointer(x, x < 0 ? y : y + above()); }
+const rowAt = event => event.target.closest?.('.item')?.row;
 addEventListener('click', event => {
-  const button = event.target.closest?.('.act');
-  if (button) return act(button, button.closest('.item').row);
-  const row = event.target.closest?.('.item')?.row;
+  const row = rowAt(event);
   if (row) ask('row', { row: JSON.stringify(row) });
 });
 addEventListener('contextmenu', event => {
   event.preventDefault();
-  const row = event.target.closest?.('.item')?.row;
+  const row = rowAt(event);
   if (row?.undo) return;
-  ask('menu', { from: 'list', id: row?.id ?? '', row: row ? JSON.stringify(row) : '', x: event.clientX, y: event.clientY });
+  ask('menu', { from: me, id: row?.id ?? '', row: row ? JSON.stringify(row) : '', x: event.clientX, y: event.clientY });
 });
-document.body.addEventListener('scroll', () => pointer(px, py));
+list.addEventListener('scroll', () => pointer(px, py));
 let scrolled = 0;
 addEventListener('wheel', event => {
   if (event.timeStamp - scrolled < 300) return;
   scrolled = event.timeStamp;
   ask('scroll');
 }, { passive: true });
-start('list');
+start(location.search ? 'sub' : 'list');
 </script>

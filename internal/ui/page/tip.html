@@ -27,10 +27,10 @@ function render(t) {
     tip.tucked = [];
   }
   markOpen(open);
+  markCard();
   const r = tip.getBoundingClientRect();
   [serial, base, high] = [t.serial, Math.ceil(r.width), Math.ceil(r.height)];
   tip.style.maxWidth = t.topics.length ? t.space - (through() ? 0 : dot + 8) + 'px' : '';
-  regrow(t.topics.length ? [...tip.children] : []);
   if (t.topics.length) count([...tip.children]);
   sized();
   if (was && isStrip() && through()) change(old, was, at);
@@ -60,14 +60,10 @@ function change(old, was, at) {
   }
 }
 let serial = 0, base = 0, high = 0, wide = 0;
-// Go gets the width it will have, also while it is still growing.
-// When it gets smaller, that is after the topics have closed: Go cuts off the rest.
-let report = 0;
-function sized(after) {
-  clearTimeout(report);
-  if (after) return void (report = setTimeout(sized, after));
-  wide = Math.min(base + Math.ceil(extra()), parseFloat(tip.style.maxWidth) || Infinity);
-  ask('tip', { serial, w: wide, h: high, over: isStrip() && through() ? 1 : '', hidden: tip.tucked.join('\n') });
+async function sized() {
+  wide = Math.min(base, parseFloat(tip.style.maxWidth) || Infinity);
+  await ask('tip', { serial, w: wide, h: high, over: isStrip() && through() ? 1 : '', hidden: tip.tucked.join('\n') });
+  if (isStrip()) placed(tip.children);
 }
 function point(x, y) {
   const r = tip.getBoundingClientRect();
@@ -84,10 +80,9 @@ function markRows(id, rows, isNew) {
 }
 const topicAt = event => event.target.closest?.('.tail > .item');
 addEventListener('click', async event => {
-  const e = topicAt(event), button = event.target.closest?.('.act');
+  const e = topicAt(event);
   if (!e) return;
-  if (button) return act(button, { id: e.topic.id, text: e.topic.text, buttons: e.topic.buttons });
-  const isNew = await ask('click', { page: 'tip', id: e.topic.id, url: e.topic.url ?? '', x: Math.round(e.getBoundingClientRect().left - tip.getBoundingClientRect().left) });
+  const isNew = await ask('click', { page: 'tip', id: e.topic.id, url: e.topic.url ?? '', x: e.offsetLeft });
   if (e.topic.id !== '+') e.classList.toggle('new', e.topic.new &&= isNew);
 });
 addEventListener('contextmenu', event => {

@@ -43,7 +43,9 @@ func (s *Store) PutItem(topic string, it Item) error {
 	}
 	return s.inTopic(topic, true, func(e *entry, now time.Time) error {
 		items := slices.Clone(e.Topic.Items)
-		if n := slices.IndexFunc(items, func(o Item) bool { return o.key() == it.ID }); n >= 0 {
+		if n := slices.IndexFunc(items, func(o Item) bool { return o.key() == it.ID }); n >= 0 && e.GoneRows[it.ID] {
+			items = append(slices.Delete(items, n, n+1), it) // if it comes back, then last, as in lineUp
+		} else if n >= 0 {
 			items[n] = it
 		} else if len(items) >= maxItems {
 			return fmt.Errorf("more than %d items", maxItems)

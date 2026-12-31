@@ -45,7 +45,7 @@ function small(on, now) {
   home.getBoundingClientRect();
   document.body.classList.remove('still');
 }
-addEventListener('pointerdown', event => { if (!event.button) ask('drag'); }); // a Mac doesn't send it
+addEventListener('mousedown', event => { if (!event.button) ask('drag'); }); // a Mac doesn't send it
 addEventListener('contextmenu', event => { event.preventDefault(); ask('menu', { from: 'dot', id: '', x: event.clientX, y: event.clientY }); });
 start('dot');
 </script>

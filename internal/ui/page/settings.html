@@ -57,8 +57,8 @@ h1 + h2 { margin-top: 0; }
 .row { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 7px 13px; }
 .row + .row { border-top: 1px solid rgb(var(--ink) / 5%); }
 .row > :first-child { flex: 1; min-width: 0; }
-small { display: block; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; font-weight: 450; color: var(--faint); }
-small.wrap { white-space: normal; }
+small { display: block; margin-top: 1px; font-size: 11.5px; font-weight: 450; color: var(--faint); }
+small:has(> code), #mutes small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 code { font: 11.5px ui-monospace, Consolas, monospace; }
 main button, select, input[type=number], .hex { flex: none; background: var(--control); border-radius: 6px; padding: 5px 11px; box-shadow: 0 0 0 1px rgb(var(--ink) / 6%); }
 main button:hover, select:hover { background-color: var(--control-hot); }
@@ -124,7 +124,7 @@ main .link:hover { background: none; text-decoration: underline; }
     <h2>Position</h2>
     <div class="card">
       <div class="row"><span>Show as<small id="shape"></small></span><div class="choice"><label><input type="radio" name="folded" value="">Bar</label><label><input type="radio" name="folded" value="1">Dot</label></div></div>
-      <div class="row"><span>Corner<small class="wrap" id="where"></small></span>
+      <div class="row"><span>Corner<small id="where"></small></span>
         <div class="desk" id="corners" role="radiogroup" aria-label="Corner"><i class="strip"></i></div></div>
       <label class="row"><span>Screen</span><select id="screen"></select></label>
     </div>
@@ -166,7 +166,7 @@ main .link:hover { background: none; text-decoration: underline; }
   <section id="connection"><h1>Connection</h1>
     <div class="card">
       <label class="row"><span>Port<small id="open"></small></span><button id="retry">Try again</button><input id="port" type="number" min="1024" max="65535"></label>
-      <label class="row"><span>Accept from other machines<small class="wrap" id="risk"></small></span><input id="network" type="checkbox"></label>
+      <label class="row"><span>Accept from other machines<small id="risk"></small></span><input id="network" type="checkbox"></label>
       <div class="row" id="remote"><span>Token<small><code id="token"></code></small></span><button id="copy">Copy</button><button id="replace">Replace</button></div>
     </div>
     <h2>Try it</h2>
@@ -177,7 +177,7 @@ main .link:hover { background: none; text-decoration: underline; }
   </section>
   <section id="muted"><h1>Muted</h1>
     <div class="card" id="mutes"></div>
-    <div class="empty" id="no_mutes"><b>&#xf0f3;</b>Nothing is muted<small class="wrap">To mute something, right-click an item or a topic.</small></div>
+    <div class="empty" id="no_mutes"><b>&#xf0f3;</b>Nothing is muted<small>To mute something, right-click an item or a topic.</small></div>
     <div class="after" id="after_mutes"><span id="undo_text"></span><button id="undo">Undo</button><button id="unmute_all">Unmute all</button></div>
   </section>
   <section id="about"><h1>About</h1>
@@ -335,7 +335,7 @@ function fill(s) {
   $('corners').className = `desk ${v.edge} ${v.side} ${v.folded ? 'dot' : ''}`;
   document.querySelector(`[name=glow_repeat][value="${v.glow_repeat ? 1 : ''}"]`).checked = true;
   $('glow_time').hidden = !v.glow_repeat;
-  $('glow_about').textContent = v.glow_repeat ? 'When they arrive, and again until you have seen them' : 'Only when they arrive';
+  $('glow_about').textContent = v.glow_repeat ? 'When they arrive, and again until seen' : 'Only when they arrive';
   $('urgent_about').textContent = v.show_urgent ? 'Until you have seen them' : 'Only while you point at the dot';
   $('shape').textContent = v.folded ? 'Click the dot to open the bar' : 'Click the TV on the bar to fold it';
   $('where').textContent = v.folded ? 'You can also drag the dot there' : 'Where the TV is. You can also drag the bar up or down';

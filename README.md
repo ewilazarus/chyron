@@ -416,7 +416,7 @@ HTTP side, and `internal/ui` the windows.
 
 GitHub tests and builds every push. To release a version, push a tag: `git tag v1.2.3 && git push origin v1.2.3`.
 
-The picture at the top is made from [`.github/banner.html`](.github/banner.html), which says how. The animation is [`.github/demo.svg`](.github/demo.svg).
+The picture at the top is made from [`.github/banner.html`](.github/banner.html), which says how. The animation is [`.github/demo.svg`](.github/demo.svg). The icons of both apps are made by [`icon/make.swift`](icon/make.swift).
 
 </details>
 

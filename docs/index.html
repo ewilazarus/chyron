@@ -102,9 +102,8 @@ footer { padding: 90px 0 30px; display: flex; flex-wrap: wrap; gap: 8px 26px; fo
 :has(> .grown) > .topic:not(.grown, #more) { flex-shrink: 1; min-width: 0; } #tip { max-width: 100%; }
 .right .topic > .acts { right: auto; left: 5px; } .right .topic.grown, .right #tip .topic.grown { padding-right: 12px; padding-left: calc(var(--acts) + 17px); }
 .row > .acts { display: none; margin: -3px -6px -3px auto; } .row .act { height: 2em; } .row:hover > .acts, .row:focus-visible > .acts { display: flex; }
-#gear { position: relative; flex: none; width: 46px; height: 100%; display: grid; place-items: center; color: var(--seen); } #gear:hover, #gear[aria-expanded=true] { color: var(--text); }
-#gear::before { content: ""; position: absolute; left: 0; top: 28%; bottom: 28%; width: 1px; background: rgb(var(--ink) / 11%); } .right #gear::before { left: auto; right: 0; }
-#gear svg { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
+#gear { position: relative; flex: none; width: var(--h); height: 100%; display: grid; place-items: center; color: var(--seen); } #gear:hover, #gear[aria-expanded=true] { color: var(--text); }
+#gear svg { width: calc(var(--h) * .44); height: calc(var(--h) * .44); fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
 /* A small copy of the settings window: internal/ui/page/settings.html */
 #prefs { position: fixed; z-index: 6; left: 50%; top: calc(50% - 20px); translate: -50% -50%; width: min(580px, 100vw - 28px); height: min(500px, 100vh - 150px); display: flex; overflow: hidden; border-radius: 12px; background: var(--page); color: var(--text);
   font-size: 13.5px; font-weight: 500; line-height: 1.35; box-shadow: 0 0 0 1px var(--edge), 0 30px 90px rgb(0 0 0 / 55%); user-select: none; -webkit-user-select: none; }
@@ -218,7 +217,7 @@ chyron set 117 --topic prs --text "#117 Add export"</code></pre></div>
 
 <aside id="chyron" class="skin" aria-label="A copy of Chyron, running in this page">
   <div id="ripple"></div>
-  <div id="bar"><button id="fold" aria-label="Fold the bar into a dot"><svg class="tv" width="22" height="22" viewBox="0 0 16 16"><path d="M5 .9 8 3.9 11 .9M4.3 4.2h7.4a2.6 2.6 0 0 1 2.6 2.6v4.8a2.6 2.6 0 0 1-2.6 2.6H4.3a2.6 2.6 0 0 1-2.6-2.6V6.8a2.6 2.6 0 0 1 2.6-2.6z"/><path class="line" d="M5 11h6"/></svg></button><div id="topics"></div><button id="gear" aria-label="Settings" aria-expanded="false"><svg width="17" height="17" viewBox="0 0 16 16"><path d="M6.8 1h2.4l.4 1.9 1.2.5 1.6-1.1 1.7 1.7L13 5.6l.5 1.2 1.9.4v2.4l-1.9.4-.5 1.2 1.1 1.6-1.7 1.7-1.6-1.1-1.2.5L9.2 15.8H6.8l-.4-1.9-1.2-.5-1.6 1.1-1.7-1.7L3 11.2 2.5 10 .6 9.6V7.2l1.9-.4.5-1.2L1.9 4l1.7-1.7 1.6 1.1 1.2-.5z"/><circle cx="8" cy="8.4" r="2.3"/></svg></button></div>
+  <div id="bar"><button id="fold" aria-label="Fold the bar into a dot"><svg class="tv" width="22" height="22" viewBox="0 0 16 16"><path d="M5 .9 8 3.9 11 .9M4.3 4.2h7.4a2.6 2.6 0 0 1 2.6 2.6v4.8a2.6 2.6 0 0 1-2.6 2.6H4.3a2.6 2.6 0 0 1-2.6-2.6V6.8a2.6 2.6 0 0 1 2.6-2.6z"/><path class="line" d="M5 11h6"/></svg></button><div id="topics"></div><button id="gear" aria-label="Settings" aria-expanded="false"><svg width="17" height="17" viewBox="-1.2 -.8 18.4 18.4"><path d="M6.8 1h2.4l.4 1.9 1.2.5 1.6-1.1 1.7 1.7L13 5.6l.5 1.2 1.9.4v2.4l-1.9.4-.5 1.2 1.1 1.6-1.7 1.7-1.6-1.1-1.2.5L9.2 15.8H6.8l-.4-1.9-1.2-.5-1.6 1.1-1.7-1.7L3 11.2 2.5 10 .6 9.6V7.2l1.9-.4.5-1.2L1.9 4l1.7-1.7 1.6 1.1 1.2-.5z"/><circle cx="8" cy="8.4" r="2.3"/></svg></button></div>
   <button id="open" aria-label="Open the bar" hidden><svg id="ring" viewBox="0 0 44 44"></svg><svg class="tv" width="22" height="22" viewBox="0 0 16 16"><path d="M5 .9 8 3.9 11 .9M4.3 4.2h7.4a2.6 2.6 0 0 1 2.6 2.6v4.8a2.6 2.6 0 0 1-2.6 2.6H4.3a2.6 2.6 0 0 1-2.6-2.6V6.8a2.6 2.6 0 0 1 2.6-2.6z"/><path class="line" d="M5 11h6"/></svg></button>
   <div id="tip" hidden></div>
   <div id="list" hidden></div>

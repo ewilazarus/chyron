@@ -57,7 +57,7 @@ func place(w *application.WebviewWindow, r bar.Rect) {
 // ShowBar and ShowDot hold up the loop while one turns into the other, for less than a second.
 // strip is how wide the strip is that the bar grows out of, or 0 if there is only the dot.
 func (w *windows) ShowBar(r bar.Rect, strip int) {
-	turn := w.dotUp && rolls
+	turn := w.dotUp && rolls && !calm()
 	if w.barEnd != nil {
 		w.barEnd.Stop()
 	}
@@ -80,7 +80,7 @@ func (w *windows) ShowBar(r bar.Rect, strip int) {
 }
 
 func (w *windows) ShowDot(r, full bar.Rect) {
-	turn := w.barUp && rolls
+	turn := w.barUp && rolls && !calm()
 	call(w.dot, "small", turn, true)
 	if turn {
 		call(w.bar, "roll", false)
@@ -175,7 +175,7 @@ func (w *windows) PlaceTip(r, room bar.Rect) {
 	if w.tipEnd != nil {
 		w.tipEnd.Stop()
 	}
-	if w.tipUp && rolls && r.W < w.tipWide { // once it has shrunk
+	if w.tipUp && rolls && r.W < w.tipWide && !calm() { // once it has shrunk
 		w.tipEnd = time.AfterFunc(320*time.Millisecond, func() { crop(w.tip, r, room) })
 	} else {
 		crop(w.tip, r, room)
@@ -246,7 +246,7 @@ func (w *windows) PlaceCard(r bar.Rect, arrow bar.Arrow) {
 	if w.cardEnd != nil {
 		w.cardEnd.Stop()
 	}
-	w.cardAt.move(r, w.cardUp && w.cardSame, func(r bar.Rect) { setFrame(w.card, r) })
+	w.cardAt.move(r, w.cardUp && w.cardSame && !calm(), func(r bar.Rect) { setFrame(w.card, r) })
 	if !w.cardUp {
 		w.card.Show()
 		raise(w.card)

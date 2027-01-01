@@ -33,7 +33,7 @@ function render(t) {
   tip.style.maxWidth = t.topics.length ? t.space - (through() ? 0 : dot + 8) + 'px' : '';
   if (t.topics.length) count([...tip.children]);
   sized();
-  if (was && isStrip() && through()) change(old, was, at);
+  if (was && isStrip() && through() && !calm.matches) change(old, was, at);
   hot = button = null;
   pointer(px, py);
 }
@@ -100,7 +100,7 @@ function appear(grow) {
   settle();
   tip.style.visibility = '';
   if (!grow) return;
-  const a = tip.animate(isStrip() && through() ? { clipPath: [upTo(dot), upTo(tip.offsetWidth)] } : { opacity: [0, 1] }, ease);
+  const a = tip.animate(isStrip() && through() && !calm.matches ? { clipPath: [upTo(dot), upTo(tip.offsetWidth)] } : { opacity: [0, 1] }, ease);
   moving.push(a);
   a.pause();
   requestAnimationFrame(() => requestAnimationFrame(() => a.playState === 'paused' && a.play())); // the window has just come up
@@ -109,7 +109,7 @@ async function leave(slowly) {
   up = false;
   settle();
   if (slowly && through()) {
-    const a = tip.animate(isStrip() ? { clipPath: [upTo(tip.offsetWidth), upTo(dot)] } : { opacity: [1, 0] }, { ...ease, duration: 240, fill: 'both' });
+    const a = tip.animate(isStrip() && !calm.matches ? { clipPath: [upTo(tip.offsetWidth), upTo(dot)] } : { opacity: [1, 0] }, { ...ease, duration: 240, fill: 'both' });
     try { await a.finished; } catch { return; }
     a.cancel();
   }

@@ -82,7 +82,7 @@ func (l *listWindow) show(r bar.Rect, rows []bar.Row, opened bool) {
 		l.end.Stop()
 	}
 	call(l.WebviewWindow, "render", rows, opened, r.H)
-	l.at.move(r, l.there && !opened, func(r bar.Rect) {
+	l.at.move(r, l.there && !opened && !calm(), func(r bar.Rect) {
 		room := r
 		room.H = max(r.H, 1000)
 		if l.up {

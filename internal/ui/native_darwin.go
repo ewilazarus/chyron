@@ -14,6 +14,8 @@ static void pointerAt(double *x, double *y) {
 	*x = p.x; *y = p.y;
 }
 
+static bool calm(void) { return NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion; }
+
 static BOOL yes(id self, SEL cmd, NSEvent *event) { return YES; }
 
 static void patch(NSView *view) {
@@ -74,6 +76,9 @@ import (
 
 	"github.com/ewilazarus/chyron/internal/bar"
 )
+
+// calm is true if the user asked the system to reduce motion.
+func calm() bool { return bool(C.calm()) }
 
 func pointer() (int, int) {
 	var x, y C.double

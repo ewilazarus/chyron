@@ -64,4 +64,5 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(-
 .again > svg + svg { stroke: var(--icon); width: 100%; stroke-width: 2.2; transform: rotate(-90deg); transition: none; }
 .again circle:first-child { stroke: rgb(var(--ink) / 20%); }
 .undoing > .again { opacity: 1; } .undoing > .again > svg:first-child { transform: none; }
+@media (prefers-reduced-motion: reduce) { .again > svg, #corners .strip, input[type=checkbox]::after { transition: none !important; } }
 #logo { transition: opacity .16s; } .undoing > #logo, .undoing > #ring { opacity: 0; }

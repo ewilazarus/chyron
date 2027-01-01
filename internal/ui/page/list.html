@@ -72,8 +72,9 @@ function settle() {
 const clip = shut => `inset(${shut && up ? 100 : 0}% 0 ${shut && !up ? 100 : 0}% 0 round var(--radius))`;
 // It opens from the bar, and its rows come after it.
 function unfold(cells) {
-  if (through()) moving.push(list.animate({ clipPath: [clip(true), clip(false)] }, { duration: 160, easing: ease, fill: 'backwards' }));
-  cells.slice(0, 12).forEach((e, i) => moving.push(e.animate({ transform: [`translateY(${up ? 12 : -12}px)`, 'none'], opacity: [0, 1] }, { duration: 150, delay: 15 + i * 20, easing: ease, fill: 'backwards' })));
+  if (calm.matches) moving.push(list.animate({ opacity: [0, 1] }, { duration: 150, fill: 'backwards' }));
+  else if (through()) moving.push(list.animate({ clipPath: [clip(true), clip(false)] }, { duration: 160, easing: ease, fill: 'backwards' }));
+  if (!calm.matches) cells.slice(0, 12).forEach((e, i) => moving.push(e.animate({ transform: [`translateY(${up ? 12 : -12}px)`, 'none'], opacity: [0, 1] }, { duration: 150, delay: 15 + i * 20, easing: ease, fill: 'backwards' })));
   const mine = [...moving];
   mine.forEach(a => a.pause());
   requestAnimationFrame(() => requestAnimationFrame(() => mine.forEach(a => a.playState === 'paused' && a.play()))); // the window has just come up
@@ -81,14 +82,14 @@ function unfold(cells) {
 // A new row comes from behind the one before it.
 function enter(e) {
   e.style.overflow = 'hidden';
-  const a = e.animate({ height: ['0px', e.offsetHeight + 'px'], opacity: [0, 1] }, { duration: 240, easing: ease });
+  const a = e.animate(calm.matches ? { opacity: [0, 1] } : { height: ['0px', e.offsetHeight + 'px'], opacity: [0, 1] }, { duration: 240, easing: ease });
   a.onfinish = a.oncancel = () => { e.style.overflow = ''; };
   moving.push(a);
 }
 // Called from Go, before the window goes.
 function leave() {
   settle();
-  const a = list.animate({ clipPath: [clip(false), clip(true)] }, { duration: 110, easing: 'ease-in', fill: 'forwards' });
+  const a = list.animate(calm.matches ? { opacity: [1, 0] } : { clipPath: [clip(false), clip(true)] }, { duration: 110, easing: 'ease-in', fill: 'forwards' });
   a.onfinish = () => { list.style.visibility = 'hidden'; };
   moving.push(a);
 }

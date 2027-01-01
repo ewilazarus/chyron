@@ -68,7 +68,11 @@ func (a *app) dropped(w *application.WebviewWindow, screen bar.Screen, to bar.Re
 	if screen.Name == "" {
 		return
 	}
-	glide(w, to, 0.26)
+	if calm() {
+		setFrame(w, to)
+	} else {
+		glide(w, to, 0.26)
+	}
 	a.edit(func(s *settings.Settings) {
 		if s.Screen != "" || !screen.Main { // or it stays with the main one, whichever that is
 			s.Screen = screen.Name

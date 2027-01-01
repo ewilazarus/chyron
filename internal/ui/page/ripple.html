@@ -6,7 +6,7 @@
 <script type="module" src="/wails/runtime.js"></script>
 <script src="common.js"></script>
 <script>
-const drop = document.getElementById('ripple'), calm = matchMedia('(prefers-reduced-motion: reduce)');
+const drop = document.getElementById('ripple');
 // Called from Go, with the window just big enough for the end of it.
 async function ripple(level) {
   drop.className = level;

@@ -222,18 +222,19 @@ chyron set 117 --topic prs --text "#117 Add export"</code></pre></div>
   <div id="card" hidden></div>
 </aside>
 <div id="prefs" class="skin" role="dialog" aria-label="Chyron settings" hidden>
-  <nav><b>Chyron</b><button data-page="general" aria-pressed="true">General</button><button data-page="appearance" aria-pressed="false">Appearance</button></nav>
+  <nav><b>Chyron</b><button data-page="position" aria-pressed="true">Position</button><button data-page="appearance" aria-pressed="false">Appearance</button><button data-page="behavior" aria-pressed="false">Behavior</button></nav>
   <button id="shut" aria-label="Close the settings">×</button>
   <div class="pages">
-    <section id="general"><h3>Position</h3><div class="card">
+    <section id="position"><h3>Position</h3><div class="card">
       <div><span>Show as</span><span class="pick" id="shape"><button>Bar</button><button>Dot</button></span></div>
-      <div><span>Corner<small>Where the TV is. You can also drag it there</small></span><span id="corners"></span></div></div>
-      <h3>Behavior</h3><div class="card"><label><span>Show urgent items beside the dot<small id="urgent_about"></small></span><input type="checkbox" id="show_urgent" checked></label></div>
+      <div><span>Corner<small>Where the TV is. You can also drag it there</small></span><span id="corners"></span></div>
+      <label><span>Margin</span><input type="number" id="margin" min="0" max="40" value="14"></label></div></section>
+    <section id="appearance" hidden><h3>Theme</h3><div class="card"><div><span>Colors of the bar</span><span class="pick" id="themes"><button>Light</button><button>Dark</button><button>System</button></span></div></div>
+      <h3>Size</h3><div class="card"><label><span>Height</span><input type="number" id="height" min="20" max="80" value="50"></label><label><span>Text size</span><input type="number" id="text_size" min="9" max="35" step="0.5" value="15"></label></div>
+      <h3>Colors</h3><div class="card" id="colors"></div><button id="own">Restore defaults</button></section>
+    <section id="behavior" hidden><h3>Behavior</h3><div class="card"><label><span>Show urgent items beside the dot<small id="urgent_about"></small></span><input type="checkbox" id="show_urgent" checked></label></div>
       <h3>Glow</h3><div class="card"><div><span>New items glow<small id="glow_about"></small></span><span class="pick" id="repeat"><button>Never</button><button>Once</button><button>Until seen</button></span></div>
       <label id="glow_time"><span>Seconds between glows</span><input type="number" id="every" min="5" max="3600" step="5" value="30"></label></div></section>
-    <section id="appearance" hidden><h3>Theme</h3><div class="card"><div><span>Colors of the bar</span><span class="pick" id="themes"><button>Light</button><button>Dark</button><button>System</button></span></div></div>
-      <h3>Size</h3><div class="card"><label><span>Height</span><input type="number" id="height" min="20" max="80" value="50"></label><label><span>Text size</span><input type="number" id="text_size" min="9" max="35" step="0.5" value="15"></label><label><span>Margin</span><input type="number" id="margin" min="0" max="40" value="14"></label></div>
-      <h3>Colors</h3><div class="card" id="colors"></div><button id="own">Restore defaults</button></section>
   </div>
 </div>
 <div id="menu" role="menu" hidden></div>

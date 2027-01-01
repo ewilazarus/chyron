@@ -11,6 +11,8 @@ function icon(value) {
   return el('span', 'icon', value || '');
 }
 const level = l => ['good', 'warn', 'urgent'].includes(l) ? l : 'info';
+// With "Reduce motion" in the system's settings, things fade or are just there, and nothing moves. Go has its own: see calm.
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const ask = async (path, args = {}) => (await fetch(`/ui/${path}?` + new URLSearchParams(args))).json();
 
 // What was dismissed can come back for a while. "Undo" is as wide as what was there, so nothing moves before it goes.
@@ -35,7 +37,7 @@ function count(cells) {
     e.down = e.querySelector('.left').animate({ transform: ['none', 'scaleX(0)'] }, { duration: undoFor, fill: 'forwards' });
     if (old && old.playState !== 'finished') e.down.currentTime = old.currentTime;
     downs.set(key, e.down);
-    e.down.finished.then(() => e.animate(e.row ? { height: [e.offsetHeight + 'px', 0], opacity: [1, 0] } : { width: [e.offsetWidth + 'px', 0], minWidth: [0, 0], padding: ['0 .8em', 0], opacity: [1, 0] }, { duration: 220, easing: 'cubic-bezier(.3,0,.1,1)', fill: 'forwards' }));
+    e.down.finished.then(() => e.animate(calm.matches ? { opacity: [1, 0] } : e.row ? { height: [e.offsetHeight + 'px', 0], opacity: [1, 0] } : { width: [e.offsetWidth + 'px', 0], minWidth: [0, 0], padding: ['0 .8em', 0], opacity: [1, 0] }, { duration: 220, easing: 'cubic-bezier(.3,0,.1,1)', fill: 'forwards' }));
   }
 }
 // Called from Go, for the TV on the bar and in the dot: after "Dismiss all seen" it is an "Undo", and a circle runs out.

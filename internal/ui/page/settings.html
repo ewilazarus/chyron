@@ -112,36 +112,23 @@ main .link:hover { background: none; text-decoration: underline; }
 </style>
 <nav>
   <div class="brand"><svg id="logo" viewBox="0 0 16 16"><path d="M5 .9 8 3.9 11 .9M4.3 4.2h7.4a2.6 2.6 0 0 1 2.6 2.6v4.8a2.6 2.6 0 0 1-2.6 2.6H4.3a2.6 2.6 0 0 1-2.6-2.6V6.8a2.6 2.6 0 0 1 2.6-2.6z"/><path class="line" d="M5 11h6"/></svg>Chyron</div>
-  <button data-page="general" data-icon="&#xf013;">General</button>
+  <button data-page="position" data-icon="&#xf047;">Position</button>
   <button data-page="appearance" data-icon="&#xf1fc;">Appearance</button>
+  <button data-page="behavior" data-icon="&#xf1de;">Behavior</button>
   <button data-page="shortcuts" data-icon="&#xf11c;">Shortcuts</button>
   <button data-page="connection" data-icon="&#xf0ac;">Connection</button>
   <button data-page="muted" data-icon="&#xf1f6;">Muted<i id="count"></i></button>
   <button data-page="about" data-icon="&#xf05a;">About</button>
 </nav>
 <main>
-  <section id="general"><h1>General</h1>
-    <h2>Position</h2>
+  <section id="position"><h1>Position</h1>
     <div class="card">
       <div class="row"><span>Show as<small id="shape"></small></span><div class="choice"><label><input type="radio" name="folded" value="">Bar</label><label><input type="radio" name="folded" value="1">Dot</label></div></div>
       <div class="row"><span>Corner<small id="where"></small></span>
         <div class="desk" id="corners" role="radiogroup" aria-label="Corner"><i class="strip"></i></div></div>
       <label class="row"><span>Screen</span><select id="screen"></select></label>
+      <label class="row"><span>Margin<small>Around the bar and the dot</small></span><input id="margin" type="number" min="0" max="40" data-steps></label>
     </div>
-    <h2>Behavior</h2>
-    <div class="card">
-      <label class="row"><span>Stay when there is nothing to show<small id="empty_about"></small></span><input id="show_empty" type="checkbox"></label>
-      <label class="row"><span>Show urgent items beside the dot<small id="urgent_about"></small></span><input id="show_urgent" type="checkbox"></label>
-      <label class="row"><span>Show over full-screen apps</span><input id="over_full_screen" type="checkbox"></label>
-      <label class="row"><span>Start at login</span><input id="start_at_login" type="checkbox"></label>
-    </div>
-    <h2>Glow</h2>
-    <div class="card">
-      <div class="row"><span>New items glow<small id="glow_about"></small></span><div class="choice"><label><input type="radio" name="glow" value="never">Never</label><label><input type="radio" name="glow" value="once">Once</label><label><input type="radio" name="glow" value="repeat">Until seen</label></div></div>
-      <label class="row" id="glow_time"><span>Seconds between glows<small>From 5 to 3600, which is an hour</small></span><input id="glow_every" type="number" min="5" max="3600" step="5" data-steps></label>
-    </div>
-    <h2>Files</h2>
-    <div class="card"><div class="row"><span>Settings, topics and log</span><button id="folder">Open folder</button><button id="log">Open log</button></div></div>
   </section>
   <section id="appearance"><h1>Appearance</h1>
     <h2>Theme</h2>
@@ -154,11 +141,23 @@ main .link:hover { background: none; text-decoration: underline; }
     <div class="card">
       <label class="row"><span>Height<small>How thick the bar and the dot are</small></span><input id="height" type="number" min="20" max="80" data-steps></label>
       <label class="row"><span>Text size<small>On the bar and in its lists</small></span><input id="text_size" type="number" min="9" max="56" step="0.5" data-steps></label>
-      <label class="row"><span>Margin<small>Around the bar and the dot</small></span><input id="margin" type="number" min="0" max="40" data-steps></label>
     </div>
     <h2>Colors</h2>
     <div class="card" id="levels"></div>
     <div class="after"><span>The dot of a new item has the color of its level.</span><button id="own">Restore defaults</button></div>
+  </section>
+  <section id="behavior"><h1>Behavior</h1>
+    <div class="card">
+      <label class="row"><span>Stay when there is nothing to show<small id="empty_about"></small></span><input id="show_empty" type="checkbox"></label>
+      <label class="row"><span>Show urgent items beside the dot<small id="urgent_about"></small></span><input id="show_urgent" type="checkbox"></label>
+      <label class="row"><span>Show over full-screen apps</span><input id="over_full_screen" type="checkbox"></label>
+      <label class="row"><span>Start at login</span><input id="start_at_login" type="checkbox"></label>
+    </div>
+    <h2>Glow</h2>
+    <div class="card">
+      <div class="row"><span>New items glow<small id="glow_about"></small></span><div class="choice"><label><input type="radio" name="glow" value="never">Never</label><label><input type="radio" name="glow" value="once">Once</label><label><input type="radio" name="glow" value="repeat">Until seen</label></div></div>
+      <label class="row" id="glow_time"><span>Seconds between glows<small>From 5 to 3600, which is an hour</small></span><input id="glow_every" type="number" min="5" max="3600" step="5" data-steps></label>
+    </div>
   </section>
   <section id="shortcuts"><h1>Shortcuts</h1>
     <div class="card" id="actions"></div>
@@ -186,6 +185,8 @@ main .link:hover { background: none; text-decoration: underline; }
       <div class="row hero"><span class="big"></span><span><span id="version"></span><small>A thin bar for whatever your scripts have to say</small></span></div>
       <div class="row"><span>Updates<small><span id="latest">Checked only when you ask</span><button id="notes" class="link" hidden>What’s new</button></small></span><button id="check">Check for updates</button><button id="update" class="primary" hidden>Update and restart</button></div>
     </div>
+    <h2>Files</h2>
+    <div class="card"><div class="row"><span>Settings, topics and log</span><button id="folder">Open folder</button><button id="log">Open log</button></div></div>
     <h2>Developer</h2>
     <div class="card">
       <div class="row"><span>Gabriel Lima<small>gvclima@gmail.com</small></span><button id="mail">Send email</button></div>
@@ -486,7 +487,7 @@ function press(e) {
 }
 // Called from Go, when the dot was dragged or clicked.
 function refresh() { if (!recording && !waiting) ask('settings').then(fill); }
-turn('general');
+turn('position');
 ask('settings').then(fill);
 addEventListener('focus', refresh); // a topic may have been muted since
 </script>

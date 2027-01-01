@@ -21,6 +21,7 @@ var (
 	setWindowLong       = user32.NewProc("SetWindowLongW")
 	isZoomed            = user32.NewProc("IsZoomed")
 	setWindowPos        = user32.NewProc("SetWindowPos")
+	systemParameters    = user32.NewProc("SystemParametersInfoW")
 	setWindowAttribute  = syscall.NewLazyDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
 )
 
@@ -41,6 +42,14 @@ func (w *windows) giveBack(to uintptr) {
 			setForegroundWindow.Call(to)
 		}
 	}
+}
+
+// calm is true if the user turned off the animation effects of Windows.
+func calm() bool {
+	const getClientAreaAnimation = 0x1042
+	on := int32(1)
+	systemParameters.Call(getClientAreaAnimation, 0, uintptr(unsafe.Pointer(&on)), 0)
+	return on == 0
 }
 
 func pointer() (int, int) {

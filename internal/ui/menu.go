@@ -132,15 +132,8 @@ func (a *app) openSettings() {
 	if a.dark(theme) {
 		background = application.NewRGB(0x1b, 0x1c, 0x24)
 	}
-	height := 760 // the longest page fits without scrolling
-	if runtime.GOOS == "windows" {
-		height += 40 // for the title bar
-	}
-	if s := a.wails.Screen.GetPrimary(); s != nil && s.WorkArea.Height > 0 {
-		height = min(height, s.WorkArea.Height)
-	}
 	w := a.wails.Window.NewWithOptions(application.WebviewWindowOptions{
-		Name: "settings", Title: "Chyron Settings", URL: "/settings.html", Width: 700, Height: height,
+		Name: "settings", Title: "Chyron Settings", URL: "/settings.html", Width: 700, Height: 700,
 		DisableResize: true, DefaultContextMenuDisabled: true, BackgroundColour: background,
 		Mac: application.MacWindow{Appearance: map[string]application.MacAppearanceType{
 			"light": application.NSAppearanceNameAqua, "dark": application.NSAppearanceNameDarkAqua}[theme], TitleBar: application.MacTitleBarHidden},

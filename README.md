@@ -68,6 +68,7 @@ things change. What's new is bright, what you've seen turns grey, and a click ta
 
 **🫥 Forget it's there**
 
+- **It respects Reduce motion:** with that on in your system's settings, things fade instead of moving
 - **Fold it into a dot** that sits in any corner of any screen, and sends out a ripple when something is new
 - **It never takes the keyboard,** doesn't scroll, and can hide when there is nothing to show
 - **Shortcuts** hide it, fold it or mark everything as seen from any app
@@ -104,7 +105,7 @@ The bar is empty at first, so give it something:
 chyron set hello --text "Hello"
 ```
 
-If you'd rather not see it while it's empty, turn off Settings → General → Stay when there is nothing to show.
+If you'd rather not see it while it's empty, turn off Settings → Behavior → Stay when there is nothing to show.
 
 To update, run `chyron update`, or use Settings → About.
 

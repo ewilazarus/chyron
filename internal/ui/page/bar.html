@@ -68,7 +68,9 @@ function move(was) {
     const x = e.offsetLeft, w = e.offsetWidth, old = was.get(e.topic.id);
     if (e.id === 'more') continue;
     let a = null;
-    if (old !== undefined) {
+    if (calm.matches) {
+      if (old === undefined) e.animate({ opacity: [0, 1] }, 240);
+    } else if (old !== undefined) {
       if (Math.abs(old - x) > 1) a = e.animate({ transform: [`translateX(${old - x}px)`, 'none'] }, slide);
     } else if (level(e.topic.level) === 'urgent') a = e.animate({ transform: [`translateX(${-out * w}px)`, 'none'], clipPath: [end.right ? `inset(0 ${w}px 0 0)` : `inset(0 0 0 ${w}px)`, 'inset(0)'] }, slide);
     else a = e.animate({ transform: [`translateX(${end.right ? room.left - x - w : room.right - x}px)`, 'none'] }, { ...slide, duration: 480 });
@@ -100,12 +102,13 @@ async function layout(still) {
   hot = button = null;
   pointer(px, py);
 }
+const apart = 60; // milliseconds between two that leave after "Dismiss all seen"
 // Called from Go.
 function render(f) {
   frame = f;
   clearTimeout(sweeping);
   const there = new Set(f.topics.map(t => t.id)), go = f.swept ? [...bar.children].filter(e => e.id !== 'more' && !there.has(e.topic.id)).reverse() : [];
-  if (!go.length) return void layout();
+  if (!go.length || calm.matches) return void layout();
   go.forEach((e, i) => { // from the settings to the TV
     e.style.overflow = 'hidden';
     e.animate({ width: [e.offsetWidth + 'px', 0], padding: ['0 .8em', 0], margin: [0, '0 -2.5px'], opacity: [1, 0] }, { duration: 220, delay: i * apart, easing: 'cubic-bezier(.3,0,.1,1)', fill: 'both' });

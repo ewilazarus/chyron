@@ -55,7 +55,7 @@ func (b *Bar) every() time.Duration {
 // remind repeats it for what is still new, and returns how long until the next time. It doesn't while the user is there.
 func (b *Bar) remind(now time.Time) time.Duration {
 	level := worst(b.cells, func(c Cell) bool { return c.New })
-	if !b.visible || level == "" || b.look.Once {
+	if !b.visible || level == "" || b.look.Once || b.look.Never {
 		b.again = time.Time{}
 		return time.Minute
 	}

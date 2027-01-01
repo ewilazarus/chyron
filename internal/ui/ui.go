@@ -203,7 +203,7 @@ func (a *app) allScreens() []bar.Screen {
 
 func lookOf(s settings.Settings) bar.Look {
 	return bar.Look{Top: s.Edge == "top", Right: s.Side == "right", Folded: s.Folded, Height: s.Height, Margin: s.Margin, TextSize: s.TextSize, Arrows: rolls,
-		Stay: s.ShowEmpty, HideUrgent: !s.ShowUrgent, Once: !s.GlowRepeat, Every: time.Duration(s.GlowEvery) * time.Second}
+		Stay: s.ShowEmpty, HideUrgent: !s.ShowUrgent, Never: !s.Glow, Once: !s.GlowRepeat, Every: time.Duration(s.GlowEvery) * time.Second}
 }
 
 func (a *app) show(s settings.Settings) {

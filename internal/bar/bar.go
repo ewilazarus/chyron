@@ -43,11 +43,13 @@ type Look struct {
 
 	Stay       bool          // also when there is nothing to show
 	HideUrgent bool          // not beside the dot, unless the pointer is there
+	Never      bool          // nothing glows, and the dot sends out no ripples
 	Once       bool          // what is new glows only when it arrives
 	Every      time.Duration // or else again after this, until it was seen; zero is 30 seconds
 }
 
-// Cell is a topic on the bar. Arrived is true once, when it becomes new, and Grew when a list that was here gets a new row.
+// Cell is a topic on the bar. Arrived is true once, when it becomes new, and Grew when a list that was here gets a new row:
+// then it glows, unless the user wants no glow.
 type Cell struct {
 	ID      string `json:"id"`
 	Text    string `json:"text"`
@@ -239,7 +241,7 @@ func (b *Bar) SetLook(l Look) {
 	if l.TextSize != b.look.TextSize { // it has to be measured again
 		b.hideTip(false)
 	}
-	if l.Once != b.look.Once || l.Every != b.look.Every {
+	if l.Never != b.look.Never || l.Once != b.look.Once || l.Every != b.look.Every {
 		b.again = time.Time{}
 	}
 	b.look, b.force = l, true
@@ -333,8 +335,8 @@ func (b *Bar) draw(now time.Time) {
 		b.cells = slices.Clone(cells)
 		for i := range cells {
 			cells[i].Quiet = cells[i].ID == b.unseen
-			cells[i].Grew = slices.Contains(grew, cells[i].ID)
-			cells[i].Arrived = cells[i].New && !wasNew[cells[i].ID] && !cells[i].Quiet
+			cells[i].Grew = !b.look.Never && slices.Contains(grew, cells[i].ID)
+			cells[i].Arrived = !b.look.Never && cells[i].New && !wasNew[cells[i].ID] && !cells[i].Quiet
 		}
 		news = worst(cells, func(c Cell) bool { return c.Arrived || c.Grew })
 		b.serial++

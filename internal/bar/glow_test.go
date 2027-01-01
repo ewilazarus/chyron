@@ -1,6 +1,7 @@
 package bar
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -140,4 +141,36 @@ func TestHowOftenItGlows(t *testing.T) {
 	w.put(list)
 	w.pass(time.Hour)
 	want(t, "the dot ripples when something arrives", len(w.win.ripples), 1)
+}
+
+func TestNothingGlowsIfTheUserWantsThat(t *testing.T) {
+	look := Look{Height: 32, Margin: 4, TextSize: 13.5, Never: true}
+	w := start(t)
+	w.bar.SetLook(look)
+	w.put(link)
+	w.put(list)
+	w.pass(time.Second)
+	want(t, "on arrival", w.news(), "")
+	more := list
+	more.Items = append(slices.Clone(list.Items), topics.Item{Text: "three"})
+	w.put(more)
+	w.pass(time.Second)
+	want(t, "a new row", w.news(), "")
+	w.pass(time.Hour)
+	want(t, "later", w.win.glows, 0)
+	want(t, "it is still new", w.bar.IsNew("log"), true)
+
+	look.Folded = true
+	w.bar.SetLook(look)
+	w.put(topics.Topic{ID: "fire", Text: "Fire", Level: "urgent"})
+	w.pass(time.Hour)
+	want(t, "no ripples", len(w.win.ripples), 0)
+	want(t, "urgent ones are beside the dot", w.tips(), []string{"fire"})
+
+	look.Folded, look.Never = false, false
+	w.bar.SetLook(look)
+	w.pass(time.Second)
+	want(t, "turned on, what was there is no news", w.news(), "")
+	w.pass(30 * time.Second)
+	want(t, "but it glows in time", w.win.glows, 1)
 }

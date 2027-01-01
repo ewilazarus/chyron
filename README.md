@@ -60,7 +60,7 @@ things change. What's new is bright, what you've seen turns grey, and a click ta
 
 **👀 Notice what matters**
 
-- **New items glow** when they arrive, and again every 30 seconds until you've seen them. You can change how often, or have them glow only once
+- **New items glow** when they arrive, and again every 30 seconds until you've seen them. You can change how often, or have them glow only once or never
 - **Only real news counts:** a topic lights up for a new item, not because one went away
 - **In the order it came:** the oldest is next to the TV, and nothing changes places while you clear things. Only what's urgent goes first
 - **Dismiss, mute or mark as unseen** any item, or a whole topic. Mute for an hour, until tomorrow or for good

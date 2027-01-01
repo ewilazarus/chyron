@@ -24,6 +24,7 @@ type Settings struct {
 	TextSize       float64 `json:"text_size"`
 	ShowEmpty      bool    `json:"show_empty"`  // the bar or the dot stays when there is nothing on it
 	ShowUrgent     bool    `json:"show_urgent"` // beside the dot, until it was seen
+	Glow           bool    `json:"glow"`        // what is new does
 	GlowRepeat     bool    `json:"glow_repeat"` // until it was seen, or else only once
 	GlowEvery      int     `json:"glow_every"`  // seconds
 	OverFullScreen bool    `json:"over_full_screen"`
@@ -76,7 +77,7 @@ func (s *Settings) Keys(a Action) *string {
 func Default() Settings {
 	return Settings{
 		Theme: "dark", Edge: "bottom", Side: "left", Height: 40, Margin: 14, TextSize: 13.5,
-		ShowEmpty: true, ShowUrgent: true, GlowRepeat: true, GlowEvery: 30,
+		ShowEmpty: true, ShowUrgent: true, Glow: true, GlowRepeat: true, GlowEvery: 30,
 		// On Windows, full-screen apps are mostly games.
 		OverFullScreen: runtime.GOOS == "darwin",
 		Shortcut:       "Ctrl+OptionOrAlt+Shift+T",

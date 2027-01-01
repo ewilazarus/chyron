@@ -229,7 +229,7 @@ chyron set 117 --topic prs --text "#117 Add export"</code></pre></div>
       <div><span>Show as</span><span class="pick" id="shape"><button>Bar</button><button>Dot</button></span></div>
       <div><span>Corner<small>Where the TV is. You can also drag it there</small></span><span id="corners"></span></div></div>
       <h3>Behavior</h3><div class="card"><label><span>Show urgent items beside the dot<small id="urgent_about"></small></span><input type="checkbox" id="show_urgent" checked></label></div>
-      <h3>Glow</h3><div class="card"><div><span>New items glow<small id="glow_about"></small></span><span class="pick" id="repeat"><button>Once</button><button>Until seen</button></span></div>
+      <h3>Glow</h3><div class="card"><div><span>New items glow<small id="glow_about"></small></span><span class="pick" id="repeat"><button>Never</button><button>Once</button><button>Until seen</button></span></div>
       <label id="glow_time"><span>Seconds between glows</span><input type="number" id="every" min="5" max="3600" step="5" value="30"></label></div></section>
     <section id="appearance" hidden><h3>Theme</h3><div class="card"><div><span>Colors of the bar</span><span class="pick" id="themes"><button>Light</button><button>Dark</button><button>System</button></span></div></div>
       <h3>Size</h3><div class="card"><label><span>Height</span><input type="number" id="height" min="20" max="80" value="50"></label><label><span>Text size</span><input type="number" id="text_size" min="9" max="35" step="0.5" value="15"></label><label><span>Margin</span><input type="number" id="margin" min="0" max="40" value="14"></label></div>
@@ -314,6 +314,7 @@ function undoSwept() { // true if the click was for this
   return true;
 }
 function announce(ts) {
+  if (!prefs.glow) return;
   if (!folded) {
     const shown = ts.map(t => [...$('topics').children].find(e => e.dataset.id === t.id) ?? $('more')).filter(Boolean);
     [...new Set(shown)].forEach((e, i) => e.animate({ backgroundColor: ['transparent', 'color-mix(in srgb, var(--c) 40%, transparent)', 'transparent'], offset: [0, .15, 1] }, { duration: 1600, delay: i * 140 }));
@@ -324,10 +325,10 @@ function announce(ts) {
   else { $('ripple').animate({ transform: ['none', 'scale(2.4)'] }, { duration: 1600, easing: 'cubic-bezier(.2,.6,.4,1)' }); $('ripple').animate({ opacity: [1, 1, 0], offset: [0, .45, 1] }, 1600); }
 }
 // What is new asks for attention again after a while, if that is wanted, but not while the pointer is there.
-const prefs = { urgent: true, repeat: true, every: 30000, theme: 'dark', height: 50, text: 15, margin: 14, colors: {} }, size = () => prefs.height; let due = 0;
+const prefs = { urgent: true, glow: true, repeat: true, every: 30000, theme: 'dark', height: 50, text: 15, margin: 14, colors: {} }, size = () => prefs.height; let due = 0;
 setInterval(() => {
   const ts = topics.filter(t => t.new), now = Date.now();
-  if (!ts.length || !prefs.repeat) due = now + prefs.every;
+  if (!ts.length || !prefs.glow || !prefs.repeat) due = now + prefs.every;
   else if (opened || !$('menu').hidden || at()) due = Math.max(due, now + 2000);
   else if (now >= due) { due = now + prefs.every; announce(ts.map(t => ({ ...t, news: false }))); }
 }, 500);
@@ -635,10 +636,10 @@ const pressed = (id, n) => [...$(id).children].forEach((b, i) => b.setAttribute(
 const bright = matchMedia('(prefers-color-scheme: light)');
 function show() {
   $('urgent_about').textContent = prefs.urgent ? 'Until you’ve seen them' : 'Only while you point at the dot';
-  $('glow_about').textContent = prefs.repeat ? 'And again until you’ve seen them' : 'Only when they arrive';
-  $('glow_time').hidden = !prefs.repeat; $('show_urgent').checked = prefs.urgent; $('every').value = prefs.every / 1000;
+  $('glow_about').textContent = !prefs.glow ? 'They only have their color' : prefs.repeat ? 'And again until you’ve seen them' : 'Only when they arrive';
+  $('glow_time').hidden = !prefs.glow || !prefs.repeat; $('show_urgent').checked = prefs.urgent; $('every').value = prefs.every / 1000;
   $('height').value = prefs.height; $('text_size').value = prefs.text; $('margin').value = prefs.margin; $('text_size').max = Math.floor(prefs.height * 1.4) / 2;
-  pressed('repeat', +prefs.repeat); pressed('shape', +folded); pressed('themes', schemes.indexOf(prefs.theme));
+  pressed('repeat', prefs.glow ? 1 + prefs.repeat : 0); pressed('shape', +folded); pressed('themes', schemes.indexOf(prefs.theme));
   pressed('corners', ($('chyron').classList.contains('top') ? 0 : 2) + right());
   for (const l of ranks) $('color_' + l).value = getComputedStyle($('prefs')).getPropertyValue('--' + l).trim();
   $('own').disabled = !Object.values(prefs.colors).some(Boolean);
@@ -659,7 +660,7 @@ $('shut').onclick = () => settings(false);
 document.querySelectorAll('[data-page]').forEach(b => b.onclick = () => { for (const o of document.querySelectorAll('[data-page]')) { o.setAttribute('aria-pressed', o === b); $(o.dataset.page).hidden = o !== b; } });
 const picks = (id, does) => [...$(id).children].forEach((b, i) => b.onclick = () => does(i));
 $('corners').append(...['Top left', 'Top right', 'Bottom left', 'Bottom right'].map((name, i) => { const b = el('button', (i % 2 ? 'r ' : '') + (i > 1 ? 'b' : '')); b.setAttribute('aria-label', name); return b; }));
-picks('shape', i => fold(!!i)); picks('repeat', i => choose({ repeat: !!i })); picks('themes', i => choose({ theme: schemes[i] }));
+picks('shape', i => fold(!!i)); picks('repeat', i => choose(i ? { glow: true, repeat: i > 1 } : { glow: false })); picks('themes', i => choose({ theme: schemes[i] }));
 picks('corners', i => { $('chyron').classList.toggle('top', i < 2); $('chyron').classList.toggle('right', i % 2 === 1); choose({}); });
 $('show_urgent').onchange = e => choose({ urgent: e.target.checked });
 for (const [id, key, times] of [['every', 'every', 1000], ['height', 'height', 1], ['text_size', 'text', 1], ['margin', 'margin', 1]])

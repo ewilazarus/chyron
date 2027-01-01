@@ -137,7 +137,7 @@ main .link:hover { background: none; text-decoration: underline; }
     </div>
     <h2>Glow</h2>
     <div class="card">
-      <div class="row"><span>New items glow<small id="glow_about"></small></span><div class="choice"><label><input type="radio" name="glow_repeat" value="">Once</label><label><input type="radio" name="glow_repeat" value="1">Until seen</label></div></div>
+      <div class="row"><span>New items glow<small id="glow_about"></small></span><div class="choice"><label><input type="radio" name="glow" value="never">Never</label><label><input type="radio" name="glow" value="once">Once</label><label><input type="radio" name="glow" value="repeat">Until seen</label></div></div>
       <label class="row" id="glow_time"><span>Seconds between glows<small>From 5 to 3600, which is an hour</small></span><input id="glow_every" type="number" min="5" max="3600" step="5" data-steps></label>
     </div>
     <h2>Files</h2>
@@ -334,9 +334,10 @@ function fill(s) {
   document.querySelector(`[name=corner][value="${v.edge} ${v.side}"]`).checked = true;
   document.querySelector(`[name=folded][value="${v.folded ? 1 : ''}"]`).checked = true;
   $('corners').className = `desk ${v.edge} ${v.side} ${v.folded ? 'dot' : ''}`;
-  document.querySelector(`[name=glow_repeat][value="${v.glow_repeat ? 1 : ''}"]`).checked = true;
-  $('glow_time').hidden = !v.glow_repeat;
-  $('glow_about').textContent = v.glow_repeat ? 'When they arrive, and again until seen' : 'Only when they arrive';
+  const glow = !v.glow ? 'never' : v.glow_repeat ? 'repeat' : 'once';
+  document.querySelector(`[name=glow][value=${glow}]`).checked = true;
+  $('glow_time').hidden = glow !== 'repeat';
+  $('glow_about').textContent = { never: 'They only have their color', once: 'Only when they arrive', repeat: 'When they arrive, and again until seen' }[glow];
   $('empty_about').textContent = v.show_empty ? `The ${v.folded ? 'dot' : 'bar'} is always there` : `The ${v.folded ? 'dot' : 'bar'} hides until something arrives`;
   $('urgent_about').textContent = v.show_urgent ? 'Until you have seen them' : 'Only while you point at the dot';
   $('shape').textContent = v.folded ? 'Click the dot to open the bar' : 'Click the TV on the bar to fold it';
@@ -386,7 +387,7 @@ for (const edge of ['top', 'bottom']) for (const side of ['left', 'right']) {
   $('corners').append(el('label', `${edge[0]} ${side[0]}`, radio));
 }
 for (const r of document.querySelectorAll('[name=folded]')) r.onchange = () => change({ folded: !!r.value });
-for (const r of document.querySelectorAll('[name=glow_repeat]')) r.onchange = () => change({ glow_repeat: !!r.value });
+for (const r of document.querySelectorAll('[name=glow]')) r.onchange = () => change(r.value === 'never' ? { glow: false } : { glow: true, glow_repeat: r.value === 'repeat' });
 for (const id of numbers) $(id).onchange = e => change({ [id]: e.target.valueAsNumber });
 for (const id of checks) $(id).onchange = e => change({ [id]: e.target.checked });
 

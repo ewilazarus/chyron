@@ -69,7 +69,7 @@ things change. What's new is bright, what you've seen turns grey, and a click ta
 **🫥 Forget it's there**
 
 - **Fold it into a dot** that sits in any corner of any screen, and sends out a ripple when something is new
-- **It never takes the keyboard,** doesn't scroll, and hides when there is nothing to show
+- **It never takes the keyboard,** doesn't scroll, and can hide when there is nothing to show
 - **Shortcuts** hide it, fold it or mark everything as seen from any app
 
 **🎨 Make it yours**
@@ -98,11 +98,13 @@ curl -fsSL https://raw.githubusercontent.com/ewilazarus/chyron/main/install.sh |
 irm https://raw.githubusercontent.com/ewilazarus/chyron/main/install.ps1 | iex
 ```
 
-The bar hides while it has nothing to show, so give it something:
+The bar is empty at first, so give it something:
 
 ```sh
 chyron set hello --text "Hello"
 ```
+
+If you'd rather not see it while it's empty, turn off Settings → General → Stay when there is nothing to show.
 
 To update, run `chyron update`, or use Settings → About.
 

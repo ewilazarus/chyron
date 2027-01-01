@@ -39,6 +39,7 @@
 <script>
 const bar = document.getElementById('bar'), ruler = document.getElementById('ruler');
 let frame = null, open = '', asked = 0, sweeping = 0;
+let bare = false; // the bar was there with nothing on it, so what comes slides in
 
 const more = (n, isNew, l) => {
   const e = cell({ id: '+', text: '+' + n, list: true, new: isNew, level: l });
@@ -61,7 +62,7 @@ const glow = () => shine([...bar.children].filter(e => e.topic.new)); // called 
 // What is new comes from the gear and lines up last, or out of the TV if it is urgent. The others make room.
 const slide = { duration: 360, easing: 'cubic-bezier(.2,.75,.2,1)' }; // as in lists.go
 function move(was) {
-  if (!was.size || document.visibilityState === 'hidden') return;
+  if (!was.size && !bare || document.visibilityState === 'hidden') return;
   const room = bar.getBoundingClientRect(), out = end.right ? -1 : 1; // the way to the gear
   for (const e of bar.children) {
     const x = e.offsetLeft, w = e.offsetWidth, old = was.get(e.topic.id);
@@ -79,7 +80,10 @@ async function layout(still) {
   ruler.replaceChildren(...cells, last);
   const gap = 5, width = e => Math.ceil(e.getBoundingClientRect().width) + gap;
   const mine = ++asked;
-  if (!cells.length) return ruler.replaceChildren(), bar.replaceChildren(); // the bar is only there for the "Undo"
+  if (!cells.length) { // the bar is only there for the "Undo", or because the user wants it to stay
+    bare = !!end.stay;
+    return ruler.replaceChildren(), bar.replaceChildren();
+  }
   const l = await ask('fit', { serial: f.serial, widths: cells.map(width).join(), more: width(last), space: bar.clientWidth - gap });
   if (!l || mine !== asked) return; // a newer frame or size is on its way
   ruler.replaceChildren();
@@ -89,6 +93,7 @@ async function layout(still) {
   count([...bar.children]);
   shine([...bar.children].filter(e => e.id === 'more' ? l.shown && f.topics.some((t, i) => (t.arrived || t.grew) && !l.shown.includes(i)) : e.topic.arrived || e.topic.grew), was.size ? 200 : 0);
   if (still !== true) move(was);
+  bare = false;
   f.topics.forEach(t => t.arrived = t.grew = false); // a resize is no news
   markOpen(open);
   markCard();

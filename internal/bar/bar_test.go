@@ -162,6 +162,45 @@ func TestShownWhileThereIsSomethingToShow(t *testing.T) {
 	want(t, "after expiry", w.win.bar, Rect{})
 }
 
+func TestItCanStayWithNothingToShow(t *testing.T) {
+	w := start(t)
+	look := Look{Height: 32, Margin: 4, TextSize: 13.5, Stay: true}
+	w.bar.SetLook(look)
+	w.pass(time.Second)
+	there := Rect{4, 1668, 2992, 28}
+	want(t, "empty bar", w.win.bar, there)
+	w.put(topics.Topic{ID: "a", Text: "A", TTL: 60})
+	w.pass(time.Second)
+	want(t, "texts", w.win.texts(), "A")
+	w.pass(time.Minute)
+	want(t, "after expiry", w.win.bar, there)
+	want(t, "nothing on it", w.win.texts(), "")
+
+	w.bar.Toggle()
+	w.pass(time.Second)
+	want(t, "hidden by the user", w.win.bar, Rect{})
+	w.bar.Toggle()
+	w.pass(time.Second)
+	want(t, "and back", w.win.bar, there)
+	w.bar.SetCovered(true)
+	w.pass(time.Second)
+	want(t, "below a full-screen app", w.win.bar, Rect{})
+	w.bar.SetCovered(false)
+
+	look.Folded = true
+	w.bar.SetLook(look)
+	w.pass(time.Second)
+	want(t, "the dot", w.win.dot, DotRect(Rect{0, 0, 3000, 1700}, look))
+	w.x, w.y = 20, 1680
+	w.pass(time.Second)
+	want(t, "says that there is nothing", w.tips(), []string{})
+	w.point(500, 100)
+	look.Stay = false
+	w.bar.SetLook(look)
+	w.pass(time.Second)
+	want(t, "turned off", w.win.dot, Rect{})
+}
+
 func TestAtTheTop(t *testing.T) {
 	w := start(t)
 	w.bar.SetLook(Look{Top: true, Height: 40, Margin: 4, TextSize: 13.5})

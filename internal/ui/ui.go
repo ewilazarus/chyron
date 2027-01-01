@@ -203,13 +203,13 @@ func (a *app) allScreens() []bar.Screen {
 
 func lookOf(s settings.Settings) bar.Look {
 	return bar.Look{Top: s.Edge == "top", Right: s.Side == "right", Folded: s.Folded, Height: s.Height, Margin: s.Margin, TextSize: s.TextSize, Arrows: rolls,
-		HideUrgent: !s.ShowUrgent, Once: !s.GlowRepeat, Every: time.Duration(s.GlowEvery) * time.Second}
+		Stay: s.ShowEmpty, HideUrgent: !s.ShowUrgent, Once: !s.GlowRepeat, Every: time.Duration(s.GlowEvery) * time.Second}
 }
 
 func (a *app) show(s settings.Settings) {
 	l := lookOf(s)
 	dot := bar.DotRect(bar.Rect{}, l).W
-	end := map[string]any{"top": l.Top, "right": l.Right, "bar": l.Height - bar.Gap, "dot": dot, "rolls": rolls, "urgent": s.ShowUrgent}
+	end := map[string]any{"top": l.Top, "right": l.Right, "bar": l.Height - bar.Gap, "dot": dot, "rolls": rolls, "urgent": s.ShowUrgent, "stay": s.ShowEmpty}
 	barRadius, listRadius := radii(l.Height - bar.Gap)
 	if l.Margin == 0 { // it fills the corners of the screen
 		barRadius = 0

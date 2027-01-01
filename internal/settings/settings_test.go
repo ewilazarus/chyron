@@ -9,7 +9,7 @@ import (
 
 func TestDefaults(t *testing.T) {
 	got, err := Load(filepath.Join(t.TempDir(), "none.json"))
-	want := Settings{Edge: "bottom", Height: 40, Margin: 14, TextSize: 13.5, ShowUrgent: true, GlowRepeat: true, GlowEvery: 30, OverFullScreen: runtime.GOOS == "darwin",
+	want := Settings{Edge: "bottom", Height: 40, Margin: 14, TextSize: 13.5, ShowEmpty: true, ShowUrgent: true, GlowRepeat: true, GlowEvery: 30, OverFullScreen: runtime.GOOS == "darwin",
 		Shortcut: "Ctrl+OptionOrAlt+Shift+T", Port: 7788, Theme: "dark", Side: "left"}
 	if err != nil || got != want {
 		t.Errorf("got %+v, %v", got, err)
@@ -31,7 +31,7 @@ func TestSaveAndLoad(t *testing.T) {
 func TestMissingFieldsKeepTheirDefaults(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 	os.WriteFile(path, []byte(`{"edge":"top"}`), 0o600)
-	if got, err := Load(path); err != nil || got.Edge != "top" || got.Height != 40 || got.Margin != 14 || !got.ShowUrgent || !got.GlowRepeat || got.GlowEvery != 30 {
+	if got, err := Load(path); err != nil || got.Edge != "top" || got.Height != 40 || got.Margin != 14 || !got.ShowEmpty || !got.ShowUrgent || !got.GlowRepeat || got.GlowEvery != 30 {
 		t.Errorf("got %+v, %v", got, err)
 	}
 }

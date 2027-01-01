@@ -130,6 +130,7 @@ main .link:hover { background: none; text-decoration: underline; }
     </div>
     <h2>Behavior</h2>
     <div class="card">
+      <label class="row"><span>Stay when there is nothing to show<small id="empty_about"></small></span><input id="show_empty" type="checkbox"></label>
       <label class="row"><span>Show urgent items beside the dot<small id="urgent_about"></small></span><input id="show_urgent" type="checkbox"></label>
       <label class="row"><span>Show over full-screen apps</span><input id="over_full_screen" type="checkbox"></label>
       <label class="row"><span>Start at login</span><input id="start_at_login" type="checkbox"></label>
@@ -197,7 +198,7 @@ main .link:hover { background: none; text-decoration: underline; }
 <script src="common.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const numbers = ['height', 'margin', 'text_size', 'glow_every', 'port'], checks = ['show_urgent', 'over_full_screen', 'start_at_login', 'network'];
+const numbers = ['height', 'margin', 'text_size', 'glow_every', 'port'], checks = ['show_empty', 'show_urgent', 'over_full_screen', 'start_at_login', 'network'];
 const actions = { shortcut: 'Hide or show the bar', shortcut_fold: 'Fold the bar into a dot, or open it', shortcut_settings: 'Open the settings', shortcut_seen: 'Mark all as seen' };
 let mac = true, last = null, recording = '', drawing = false;
 
@@ -336,6 +337,7 @@ function fill(s) {
   document.querySelector(`[name=glow_repeat][value="${v.glow_repeat ? 1 : ''}"]`).checked = true;
   $('glow_time').hidden = !v.glow_repeat;
   $('glow_about').textContent = v.glow_repeat ? 'When they arrive, and again until seen' : 'Only when they arrive';
+  $('empty_about').textContent = v.show_empty ? `The ${v.folded ? 'dot' : 'bar'} is always there` : `The ${v.folded ? 'dot' : 'bar'} hides until something arrives`;
   $('urgent_about').textContent = v.show_urgent ? 'Until you have seen them' : 'Only while you point at the dot';
   $('shape').textContent = v.folded ? 'Click the dot to open the bar' : 'Click the TV on the bar to fold it';
   $('where').textContent = v.folded ? 'You can also drag the dot there' : 'Where the TV is. You can also drag the bar up or down';

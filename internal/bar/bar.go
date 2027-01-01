@@ -41,6 +41,7 @@ type Look struct {
 	TextSize float64
 	Arrows   bool // cards can have one, which takes transparent windows
 
+	Stay       bool          // also when there is nothing to show
 	HideUrgent bool          // not beside the dot, unless the pointer is there
 	Once       bool          // what is new glows only when it arrives
 	Every      time.Duration // or else again after this, until it was seen; zero is 30 seconds
@@ -304,7 +305,7 @@ func (b *Bar) draw(now time.Time) {
 	b.force, b.soon = false, false
 	defer func() { b.unseen = "" }()
 
-	if b.hidden || b.covered || len(b.views) == 0 && b.swept == nil || b.screen.W == 0 {
+	if b.hidden || b.covered || len(b.views) == 0 && b.swept == nil && !b.look.Stay || b.screen.W == 0 {
 		b.closeList()
 		if b.visible {
 			b.visible, b.inBar = false, false

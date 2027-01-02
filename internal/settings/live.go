@@ -2,7 +2,6 @@ package settings
 
 import (
 	"fmt"
-	"maps"
 	"reflect"
 	"slices"
 	"sync"
@@ -45,7 +44,6 @@ func (l *Live) Edit(f func(*Settings) error) error {
 	defer l.mu.Unlock()
 	old := l.Get()
 	s := old
-	s.Plugins = maps.Clone(old.Plugins) // the windows may be reading the other one
 	if err := f(&s); err != nil {
 		return err
 	}

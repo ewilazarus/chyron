@@ -7,8 +7,8 @@ import (
 	"github.com/ewilazarus/chyron/internal/topics"
 )
 
-// PluginPlace is where the user wants the items of a plugin. At is tv or gear for that end of the bar, and anything else is in
-// line with the others. Beside the dot they stay for as long as they are there, seen or not.
+// PluginPlace is where the user wants an item that a plugin draws. At is tv or gear for that end of the bar, and anything else is in
+// line with the others. Beside the dot it stays for as long as it is there, seen or not.
 type PluginPlace struct {
 	At        string
 	BesideDot bool
@@ -26,7 +26,7 @@ func (l Look) placeOf(v topics.View) PluginPlace {
 	if v.Items != nil || v.Renderer == "" {
 		return PluginPlace{}
 	}
-	return l.Places[pluginOf(v.Renderer)]
+	return l.Places[pluginOf(v.Renderer)][v.ID]
 }
 
 func pluginOf(renderer string) string {
@@ -34,8 +34,18 @@ func pluginOf(renderer string) string {
 	return plugin
 }
 
-// besideDot is also for the pinned cards of this renderer.
-func (l Look) besideDot(renderer string) bool { return l.Places[pluginOf(renderer)].BesideDot }
+// besideDot is for the card of an item, which can also be in a topic.
+func (l Look) besideDot(renderer string, of cardOf) bool {
+	return l.Places[pluginOf(renderer)][ItemKey(of.topic, of.item)].BesideDot
+}
+
+// ItemKey is the name of an item in the settings of a plugin.
+func ItemKey(topic, item string) string {
+	if topic == "" {
+		return item
+	}
+	return topic + "/" + item
+}
 
 func (l Look) zone(v topics.View) int {
 	switch at := l.placeOf(v).At; {

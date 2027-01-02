@@ -41,7 +41,7 @@ type Look struct {
 	TextSize float64
 	Arrows   bool // cards can have one, which takes transparent windows
 
-	Places map[string]PluginPlace // by plugin
+	Places map[string]map[string]PluginPlace // by plugin, and then by ItemKey
 
 	Stay       bool          // also when there is nothing to show
 	HideUrgent bool          // not beside the dot, unless the pointer is there

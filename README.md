@@ -259,7 +259,8 @@ options of set:
   --stale-after SECONDS   when it is dimmed as stale, if not posted again
   --quiet                 this change is not news
   --renderer NAME         what draws its card, such as chart/line, from a plugin
-  --data JSON             for the renderer, added to what the item has already
+  --data JSON             for the renderer, added to what the item has already;
+                          @FILE reads it from a file, which needs no quoting
 ```
 
 `set` replaces the whole item: what you leave out is cleared. Only `--data` is added to what was there.
@@ -361,7 +362,10 @@ A topic without items doesn't show, but keeps its text and icon until you remove
 <summary><i>Draw your own cards (experimental)</i></summary>
 <br/>
 
-**This will still change.** [Writing a plugin](docs/plugins.md) has all of it, and this is the short version. A plugin can draw the card of an item, such as a chart or the last lines of a log. It is a folder with a `plugin.json`
+**This will still change.** Settings → Plugins has a plugin to install: [Time series](https://github.com/ewilazarus/chyron-timeseries), for readings, limits and
+charts. It is also where you set the place and the look of each item that a plugin draws.
+
+To make your own, [Writing a plugin](docs/plugins.md) has all of it, and this is the short version. A plugin can draw the card of an item, such as a chart or the last lines of a log. It is a folder with a `plugin.json`
 and a page for each of its renderers:
 
 ```json
@@ -376,7 +380,7 @@ and a page for each of its renderers:
 <script>
 const show = entries => { if (entries.length) document.getElementById('last').textContent = entries.at(-1).v; };
 chyron.start({
-  show({ item, history, theme, pinned }) { show(history); },  // once, first
+  show({ item, history, theme, pinned, settings }) { show(history); },  // once, first
   add(entries) { show(entries); },                            // new data
   change(item) {},                                            // the item was posted again
   look(theme) {},                                             // other colors, or another size of the text
@@ -398,21 +402,15 @@ chyron set cpu --text "CPU 41%" --renderer chart/line --data '{"v": 41}' --quiet
 - The page draws everything in the card. `chyron.resize(width, height)` changes its size, and `chyron.act(n)` does the nth of the item's
   `actions`, counted from 0. The page gets their names, but not their links or commands.
 - With `"pin": true` the card has a pin. Any number of cards can stay open, side by side from the first item on, each with the
-  text of its item at its top. They stay there while the bar is folded if the plugin has `beside_dot`, and are hidden if not.
+  text of its item at its top. They stay there while the bar is folded if the item shows beside the dot, and are hidden if not.
 - The user can drag the edges of a pinned card. From then on `chyron.resize` does nothing until it is unpinned, so let the page fit any size.
   Pins and sizes are still there after a restart, as long as the item is.
 - The colors of the theme are there as `var(--bg)`, `--text`, `--dim`, `--line`, `--brand`, `--info`, `--good`, `--warn` and `--urgent`.
 - The page is one file, with its scripts and styles in it. It can't load anything, from the network or from the folder.
 - If the plugin isn't there, or its page doesn't call `chyron.start` within a second, the item has its usual card.
 
-Where the items of a plugin go is up to you. There is no page for it yet, so quit Chyron and add it to `settings.json`:
-
-```json
-"plugins": { "chart": { "place": "gear", "beside_dot": true } }
-```
-
-`place` is `tv` (between the TV and what is urgent), `gear` (before the gear), or empty for the order things came in. With `beside_dot` they
-also show beside the TV when the bar is folded, as urgent items do.
+Where an item goes is up to you: under Settings → Plugins, add it and choose next to the TV, next to the gear, or in line with the others. It can also
+show beside the dot when the bar is folded, as urgent items do.
 
 </details>
 

@@ -44,8 +44,9 @@ func (a *app) topicMenu(menu *application.Menu, id string, row *bar.Row) bool {
 	}
 	v := views[i]
 	title, isNew, actions := v.Text, v.New, v.Actions
+	renderer, drawn := v.Renderer, pluginItem{Item: id}
 	if v.Items != nil {
-		actions = nil
+		actions, renderer = nil, ""
 	}
 	clicked := bar.Row{ID: id, Text: v.Text, URL: v.URL, Topic: true}
 	mark := func(isNew bool) { a.bar.Mark(id, isNew) }
@@ -54,7 +55,7 @@ func (a *app) topicMenu(menu *application.Menu, id string, row *bar.Row) bool {
 	if row != nil {
 		title, clicked, actions = row.Text, *row, nil
 		if i := slices.IndexFunc(v.Items, func(it topics.Item) bool { return it.ID == row.Item && it.Text == row.Text && it.URL == row.URL }); i >= 0 {
-			actions = v.Items[i].Actions
+			actions, renderer, drawn.Item = v.Items[i].Actions, v.Items[i].Renderer, bar.ItemKey(id, row.Item)
 		}
 		isNew = slices.ContainsFunc(v.NewItems, func(i int) bool {
 			it := v.Items[i]
@@ -86,6 +87,10 @@ func (a *app) topicMenu(menu *application.Menu, id string, row *bar.Row) bool {
 	item(sub, "For 1 hour", func() { a.run(func() { mute(time.Now().Add(time.Hour)) }) })
 	item(sub, "Until tomorrow", func() { a.run(func() { mute(bar.Tomorrow(time.Now())) }) })
 	item(sub, "Until I unmute", func() { a.run(func() { mute(time.Time{}) }) })
+	if r, ok := a.Plugins.Find(renderer); ok && (row == nil || row.Item != "") {
+		drawn.Plugin = r.Plugin
+		item(menu, "Settings for this item…", func() { go a.openItem(drawn) })
+	}
 	menu.AddSeparator()
 	a.appMenu(menu.AddSubmenu("Chyron"))
 	return true

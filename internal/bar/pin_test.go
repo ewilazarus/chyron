@@ -349,7 +349,7 @@ func TestPinnedCardsStayWhenTheBarFolds(t *testing.T) {
 	for _, right := range []bool{false, true} {
 		for _, top := range []bool{false, true} {
 			w := drawing(t, drawn("other", ""), drawn("a", "p/pin"), drawn("b", "p/pin"))
-			w.looks(func(l *Look) { l.Top, l.Right, l.Places = top, right, map[string]PluginPlace{"p": {BesideDot: true}} })
+			w.looks(func(l *Look) { l.Top, l.Right, l.Places = top, right, besideDot("a", "b", "c", "d", "e") })
 			w.itemsAt("bar", map[string]int{"other": 50, "a": 1000, "b": 2000})
 			a, b := w.pin("a", 1000), w.pin("b", 2000)
 			w.away()
@@ -412,7 +412,7 @@ func TestACardAndItsItemLightUpTogether(t *testing.T) {
 
 func TestPinningAtTheDot(t *testing.T) {
 	w := drawing(t, drawn("a", "p/pin"))
-	w.looks(func(l *Look) { l.Folded, l.Places = true, map[string]PluginPlace{"p": {BesideDot: true}} })
+	w.looks(func(l *Look) { l.Folded, l.Places = true, besideDot("a", "b", "c", "d", "e") })
 	w.bar.TipSize(w.win.tip.Serial, 300, 28, false, nil)
 	w.x, w.y = w.win.tipAt.X+20, 1680
 	w.pass(50 * time.Millisecond)
@@ -481,7 +481,7 @@ func TestNoPinWithoutRoom(t *testing.T) {
 
 func TestPinnedCardsNeverOverlap(t *testing.T) {
 	w := drawing(t, drawn("a", "p/pin"), drawn("b", "p/pin"), drawn("c", "p/pin"), drawn("d", "p/pin"), drawn("e", "p/pin"))
-	w.looks(func(l *Look) { l.Places = map[string]PluginPlace{"p": {BesideDot: true}} })
+	w.looks(func(l *Look) { l.Places = besideDot("a", "b", "c", "d", "e") })
 	serials := []int{}
 	for i, id := range []string{"a", "b", "c", "d", "e"} {
 		serials = append(serials, w.pin(id, 100+50*i))
@@ -569,4 +569,13 @@ func TestAPinnedCardByItselfHasATitle(t *testing.T) {
 	w := drawing(t, drawn("a", "p/pin"))
 	a := w.pin("a", 100)
 	want(t, "above what the page asked for", []int{w.win.marks[a].Tag, w.win.pins[a].H}, []int{27, 227})
+}
+
+// besideDot is for these items of the plugin p.
+func besideDot(items ...string) map[string]map[string]PluginPlace {
+	of := map[string]PluginPlace{}
+	for _, item := range items {
+		of[item] = PluginPlace{BesideDot: true}
+	}
+	return map[string]map[string]PluginPlace{"p": of}
 }

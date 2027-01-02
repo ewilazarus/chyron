@@ -95,6 +95,10 @@ func run(args []string) error {
 	if err != nil {
 		log.Println(err)
 	}
+	installer := &plugins.Installer{Dir: filepath.Join(dir, "plugins"), Set: loaded, Known: plugins.List}
+	if err := installer.Load(); err != nil {
+		log.Println(err)
+	}
 	stopHistory := store.KeepHistory(filepath.Join(dir, "history"), loaded.Find, time.Second, func(err error) {
 		if err != nil {
 			log.Println("history:", err)
@@ -138,7 +142,7 @@ func run(args []string) error {
 	stop := func() { stopTopics(); stopHistory() }
 	defer server.Close()
 	return ui.Run(ui.Config{
-		Store: store, Plugins: loaded, Path: settingsPath, PinsPath: filepath.Join(dir, "pins.json"), OrderPath: filepath.Join(dir, "order.json"), Version: version, Stored: stored, Used: used, Listen: listen, Listening: server.Listening, Show: show, Stopped: stop,
+		Store: store, Plugins: loaded, Installer: installer, Path: settingsPath, PinsPath: filepath.Join(dir, "pins.json"), OrderPath: filepath.Join(dir, "order.json"), Version: version, Stored: stored, Used: used, Listen: listen, Listening: server.Listening, Show: show, Stopped: stop,
 		Token: func() string { return *token.Load() },
 		ReplaceToken: func() error {
 			secret, err := api.ReplaceToken(tokenPath)

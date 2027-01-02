@@ -9,11 +9,13 @@ import (
 	"github.com/ewilazarus/chyron/internal/topics"
 )
 
-// placed is a bar on which the user gave plugins a place. Each of them has a renderer called x.
+// placed is a bar on which the user gave these items a place, if the plugin p draws them.
 func placed(t *testing.T, right, folded bool) *world {
 	w := start(t)
-	w.bar.SetLook(Look{Right: right, Folded: folded, Height: 32, Margin: 4, TextSize: 13.5, Places: map[string]PluginPlace{
-		"first": {At: "tv"}, "end": {At: "gear"}, "plain": {At: "line"}, "dot": {BesideDot: true}}})
+	w.bar.SetLook(Look{Right: right, Folded: folded, Height: 32, Margin: 4, TextSize: 13.5, Places: map[string]map[string]PluginPlace{"p": {
+		"tv": {At: "tv"}, "tv1": {At: "tv"}, "tv2": {At: "tv"}, "gear": {At: "gear"}, "gear1": {At: "gear"}, "gear2": {At: "gear"}, "b": {At: "line"}, "t1": {At: "tv"}, "t2": {At: "tv"}, "t3": {At: "tv"}, "t4": {At: "tv"},
+		"g1": {At: "gear"}, "g2": {At: "gear"}, "g3": {At: "gear"}, "g4": {At: "gear"}, "list/row": {At: "tv"},
+		"always": {BesideDot: true}, "more": {BesideDot: true}}}})
 	return w
 }
 
@@ -30,8 +32,8 @@ func TestPlacesOnTheBar(t *testing.T) {
 		w := placed(t, right, false)
 		urgent := from("u", "")
 		urgent.Level = "urgent"
-		for _, v := range []topics.Topic{from("gear1", "end"), from("a", ""), from("tv1", "first"), urgent, from("b", "plain"), from("gear2", "end"), from("tv2", "first"), from("c", "other"),
-			{ID: "list", Text: "list", Items: []topics.Item{{Text: "row", Renderer: "first/x"}}}} {
+		for _, v := range []topics.Topic{from("gear1", "p"), from("a", ""), from("tv1", "p"), urgent, from("b", "p"), from("gear2", "p"), from("tv2", "p"), from("c", "p"),
+			{ID: "list", Text: "list", Items: []topics.Item{{ID: "row", Text: "row", Renderer: "p/x"}}}} {
 			w.put(v)
 		}
 		w.pass(time.Second)
@@ -42,6 +44,15 @@ func TestPlacesOnTheBar(t *testing.T) {
 		}
 		want(t, "ends", strings.Join(ends, ","), "tv,tv,,,,,,gear,gear")
 	}
+}
+
+func TestAPlaceIsOfOneItem(t *testing.T) {
+	w := placed(t, false, false)
+	for _, v := range []topics.Topic{from("a", "p"), from("tv", ""), from("tv1", "other"), from("tv2", "p")} {
+		w.put(v)
+	}
+	w.pass(time.Second)
+	want(t, "order", w.win.texts(), "tv2, a, tv, tv1")
 }
 
 func TestWhatHidesFirst(t *testing.T) {
@@ -58,7 +69,7 @@ func TestWhatHidesFirst(t *testing.T) {
 
 func TestDismissAllSeenLeavesPlaces(t *testing.T) {
 	w := placed(t, false, false)
-	for _, v := range []topics.Topic{from("a", ""), from("tv", "first"), from("gear", "end"), from("b", "plain")} {
+	for _, v := range []topics.Topic{from("a", ""), from("tv", "p"), from("gear", "p"), from("b", "p")} {
 		w.put(v)
 	}
 	w.pass(time.Second)
@@ -76,7 +87,7 @@ func TestDismissAllSeenLeavesPlaces(t *testing.T) {
 
 func TestBesideTheDot(t *testing.T) {
 	w := placed(t, false, true)
-	for _, v := range []topics.Topic{from("a", ""), from("tv", "first"), from("always", "dot")} {
+	for _, v := range []topics.Topic{from("a", ""), from("tv", "p"), from("always", "p")} {
 		w.put(v)
 	}
 	w.pass(time.Second)
@@ -86,7 +97,7 @@ func TestBesideTheDot(t *testing.T) {
 		t.Fatalf("tip: %+v", w.win.tip)
 	}
 	w.bar.look.HideUrgent = true
-	w.put(from("more", "dot"))
+	w.put(from("more", "p"))
 	w.pass(time.Second)
 	if w.win.tip == nil || len(w.win.tip.Topics) != 2 {
 		t.Errorf("without urgent ones: %+v", w.win.tip)

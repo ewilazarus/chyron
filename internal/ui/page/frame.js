@@ -13,7 +13,7 @@ const chyron = (() => {
     handlers?.[type]?.(...args);
   });
   return Object.freeze({
-    // show({ item, history, theme, pinned }), add(entries), change(item), look(theme), pin(pinned), pointer(x, y)
+    // show({ item, history, theme, pinned, settings }), add(entries), settings(values), change(item), look(theme), pin(pinned), pointer(x, y)
     start(on) { handlers = on; say('started'); },
     resize(width, height) { say('resize', width, height); },
     act(n) { say('act', n); },

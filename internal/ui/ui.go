@@ -28,10 +28,11 @@ const ShortcutTopic = "chyron/shortcut"
 type Config struct {
 	Store        *topics.Store
 	Plugins      *plugins.Set
-	Path         string // of the settings file; the log is beside it
-	PinsPath     string // of the file with the pinned cards
-	OrderPath    string // of the file with the order that the user gave to items
-	Version      string // empty if this isn't a release
+	Installer    *plugins.Installer // for the same set
+	Path         string             // of the settings file; the log is beside it
+	PinsPath     string             // of the file with the pinned cards
+	OrderPath    string             // of the file with the order that the user gave to items
+	Version      string             // empty if this isn't a release
 	Stored, Used settings.Settings
 	Listen       func(port int, network bool) error
 	Listening    func() bool
@@ -68,6 +69,7 @@ type app struct {
 	running     atomic.Bool
 	updating    atomic.Bool
 	settings    atomic.Pointer[application.WebviewWindow]
+	goTo        atomic.Pointer[pluginItem] // what the settings should show next
 }
 
 // Run shows the bar until the user quits.
@@ -246,9 +248,12 @@ func (a *app) allScreens() []bar.Screen {
 }
 
 func lookOf(s settings.Settings) bar.Look {
-	places := map[string]bar.PluginPlace{}
+	places := map[string]map[string]bar.PluginPlace{}
 	for name, p := range s.Plugins {
-		places[name] = bar.PluginPlace{At: p.Place, BesideDot: p.BesideDot}
+		places[name] = map[string]bar.PluginPlace{}
+		for item, i := range p.Items {
+			places[name][item] = bar.PluginPlace{At: i.Place, BesideDot: i.BesideDot}
+		}
 	}
 	return bar.Look{Top: s.Edge == "top", Right: s.Side == "right", Folded: s.Folded, Height: s.Height, Margin: s.Margin, TextSize: s.TextSize, Arrows: rolls, Places: places,
 		Stay: s.ShowEmpty, HideUrgent: !s.ShowUrgent, Never: !s.Glow, Once: !s.GlowRepeat, Every: time.Duration(s.GlowEvery) * time.Second}
@@ -283,6 +288,7 @@ func (a *app) show(s settings.Settings) {
 		frame(w, s.Theme, a.dark(s.Theme))
 	}
 	a.bar.SetLook(l)
+	a.win.more() // the settings of an item are read with its history
 	a.look()
 }
 

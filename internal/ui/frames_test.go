@@ -9,6 +9,7 @@ import (
 
 	"github.com/ewilazarus/chyron/internal/bar"
 	"github.com/ewilazarus/chyron/internal/plugins"
+	"github.com/ewilazarus/chyron/internal/settings"
 	"github.com/ewilazarus/chyron/internal/topics"
 )
 
@@ -52,18 +53,19 @@ func TestThePageReadsTheHistory(t *testing.T) {
 	if err := a.Store.PutItem("", topics.Item{ID: "cpu", Text: "CPU", Renderer: "probe/main", Data: json.RawMessage(`[1,{"v":2}]`)}); err != nil {
 		t.Fatal(err)
 	}
+	a.live = settings.NewLive("", settings.Settings{}, settings.Settings{Plugins: map[string]settings.Plugin{"probe": {Items: map[string]settings.PluginItem{"cpu": {Settings: map[string]any{"rows": 7.0}}}}}}, settings.System{})
 	get := func(after string) string {
-		r := httptest.NewRequest("GET", "/ui/history?topic=&item=cpu", nil) // always the same: see history
+		r := httptest.NewRequest("GET", "/ui/history?topic=&item=cpu&renderer=probe%2Fmain", nil) // always the same: see history
 		r.Header.Set("X-After", after)
 		r.Header.Set("X-Chyron", "1")
 		w := httptest.NewRecorder()
 		guard(a.pages()).ServeHTTP(w, r)
 		return strings.TrimSpace(w.Body.String())
 	}
-	if got := get("0"); got != `{"entries":[1,{"v":2}],"last":2}` {
+	if got := get("0"); got != `{"entries":[1,{"v":2}],"last":2,"settings":{"rows":7}}` {
 		t.Error(got)
 	}
-	if got := get("2"); got != `{"entries":[],"last":2}` {
+	if got := get("2"); got != `{"entries":[],"last":2,"settings":{"rows":7}}` {
 		t.Error(got)
 	}
 }

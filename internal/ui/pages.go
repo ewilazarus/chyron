@@ -171,7 +171,11 @@ func (a *app) pages() http.Handler {
 	})
 	on("repository/open", func(get func(string) string) any { a.win.OpenLink("https://github.com/ewilazarus/chyron"); return nil })
 	on("settings/open", func(get func(string) string) any { go a.openSettings(); return nil })
-	on("settings", func(get func(string) string) any { return a.state(nil) })
+	on("settings", func(get func(string) string) any {
+		s := a.state(nil)
+		s.GoTo = a.goTo.Swap(nil)
+		return s
+	})
 	on("settings/change", func(get func(string) string) any {
 		return a.state(a.live.Edit(func(s *settings.Settings) error {
 			if err := json.Unmarshal([]byte(get("json")), s); err != nil {
@@ -179,6 +183,30 @@ func (a *app) pages() http.Handler {
 			}
 			return nil
 		}))
+	})
+	on("plugins/item", func(get func(string) string) any {
+		return a.state(a.changeItem(get("plugin"), get("item"), get("json")))
+	})
+	on("plugins/forget", func(get func(string) string) any {
+		return a.state(a.live.Edit(func(s *settings.Settings) error { s.ForgetItem(get("plugin"), get("item")); return nil }))
+	})
+	on("plugins/install", func(get func(string) string) any { return a.state(a.pluginsChange(a.Installer.Install(get("plugin")))) })
+	on("plugins/remove", func(get func(string) string) any { return a.state(a.pluginsChange(a.Installer.Remove(get("plugin")))) })
+	on("plugins/check", func(get func(string) string) any {
+		latest, newer, err := a.Installer.Check(get("plugin"))
+		answer := map[string]any{"latest": latest, "newer": newer}
+		if err != nil {
+			answer["error"] = err.Error()
+		}
+		return answer
+	})
+	on("plugins/open", func(get func(string) string) any {
+		for _, k := range a.Installer.Known {
+			if k.Name == get("plugin") {
+				a.win.OpenLink("https://github.com/" + k.Repo)
+			}
+		}
+		return nil
 	})
 	on("port/retry", func(get func(string) string) any { return a.state(a.live.Retry()) })
 	on("token/copy", func(get func(string) string) any {
@@ -283,7 +311,9 @@ type state struct {
 	Defaults map[settings.Action]string   `json:"defaults"`
 	Version  string                       `json:"version"`
 	Muted    []muted                      `json:"muted"`
-	Tomorrow int64                        `json:"tomorrow"` // when a mute until tomorrow ends
+	Plugins  []pluginState                `json:"plugins"`
+	GoTo     *pluginItem                  `json:"go_to,omitempty"` // only once
+	Tomorrow int64                        `json:"tomorrow"`        // when a mute until tomorrow ends
 	Example  string                       `json:"example"`
 	Screens  []string                     `json:"screens"`
 	Token    string                       `json:"token"`
@@ -294,7 +324,7 @@ type state struct {
 
 func (a *app) state(err error) state {
 	s := state{Settings: a.live.Get(), Token: a.Token(), Mac: runtime.GOOS == "darwin", Open: a.Listening(),
-		Keys: map[settings.Action][]string{}, Defaults: map[settings.Action]string{}, Version: a.Version, Muted: []muted{}, Tomorrow: bar.Tomorrow(time.Now()).UnixMilli(), Example: a.example("…")}
+		Keys: map[settings.Action][]string{}, Defaults: map[settings.Action]string{}, Version: a.Version, Muted: []muted{}, Plugins: a.pluginStates(), Tomorrow: bar.Tomorrow(time.Now()).UnixMilli(), Example: a.example("…")}
 	for _, m := range a.Store.Mutes() {
 		until := int64(0)
 		if !m.Until.IsZero() {

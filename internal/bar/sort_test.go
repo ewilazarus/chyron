@@ -11,12 +11,12 @@ func sorting(t *testing.T, right bool, saved ...string) (*world, *[]string) {
 	last := &[]string{}
 	w.bar.KeepOrder(saved, func(ids []string) { *last = slices.Clone(ids) })
 	for _, id := range []string{"t1", "t2", "t3"} {
-		w.put(from(id, "first"))
+		w.put(from(id, "p"))
 	}
 	w.put(from("a", ""))
 	w.put(from("b", ""))
 	for _, id := range []string{"g1", "g2", "g3"} {
-		w.put(from(id, "end"))
+		w.put(from(id, "p"))
 	}
 	w.pass(time.Second)
 	return w, last
@@ -32,8 +32,8 @@ func TestTheUserSortsWhatHasAPlace(t *testing.T) {
 		w.bar.Sort([]string{"g1", "g3", "g2"})
 		w.pass(time.Second)
 		want(t, "next to the gear", w.win.texts(), "t3, t1, t2, a, b, g1, g3, g2")
-		w.put(from("t4", "first"))
-		w.put(from("g4", "end"))
+		w.put(from("t4", "p"))
+		w.put(from("g4", "p"))
 		w.pass(time.Second)
 		want(t, "new ones are the last", w.win.texts(), "t3, t1, t2, t4, a, b, g4, g1, g3, g2")
 
@@ -50,7 +50,7 @@ func TestAnItemThatComesBackHasItsPlace(t *testing.T) {
 	w.bar.Sort([]string{"t2", "t3"})
 	w.pass(time.Second)
 	want(t, "without it", w.win.texts(), "t2, t3, a, b, g3, g2, g1")
-	w.put(from("t1", "first"))
+	w.put(from("t1", "p"))
 	w.pass(time.Second)
 	want(t, "between them again", w.win.texts(), "t2, t1, t3, a, b, g3, g2, g1")
 }
@@ -70,7 +70,7 @@ func TestSortingWhatShows(t *testing.T) {
 func TestTheBarHoldsStillWhileTheUserSorts(t *testing.T) {
 	w, _ := sorting(t, false)
 	w.bar.PressSort()
-	w.put(from("t4", "first"))
+	w.put(from("t4", "p"))
 	w.pass(10 * time.Second)
 	want(t, "nothing new", w.win.texts(), "t1, t2, t3, a, b, g3, g2, g1")
 	w.bar.Sort([]string{"t2", "t1", "t3"})
@@ -92,7 +92,9 @@ func TestOldItemsAreForgottenInTheEnd(t *testing.T) {
 
 func TestSortingBesideTheDot(t *testing.T) {
 	w := drawing(t, drawn("a", "p/pin"), drawn("b", "p/pin"), drawn("other", ""))
-	w.looks(func(l *Look) { l.Places = map[string]PluginPlace{"p": {At: "tv", BesideDot: true}} })
+	w.looks(func(l *Look) {
+		l.Places = map[string]map[string]PluginPlace{"p": {"a": {At: "tv", BesideDot: true}, "b": {At: "tv", BesideDot: true}, "c": {At: "tv", BesideDot: true}}}
+	})
 	w.itemsAt("bar", map[string]int{"a": 50, "b": 140, "other": 230})
 	a, b := w.pin("a", 50), w.pin("b", 140)
 	w.away()

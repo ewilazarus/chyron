@@ -152,23 +152,32 @@ func TestAThemeThatDoesNotExist(t *testing.T) {
 
 func TestPlugins(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
-	os.WriteFile(path, []byte(`{"edge":"top","plugins":{"a":{"place":"gear","beside_dot":true},"b":{"place":"roof","beside_dot":true},"c":{}}}`), 0o600)
+	os.WriteFile(path, []byte(`{"edge":"top","plugins":{"old":{"place":"tv"},"p":{"items":{"a":{"place":"gear","beside_dot":true,"settings":{"x":1}},"b":{"place":"roof","beside_dot":true},"c":{}}}}}`), 0o600)
 	s, err := Load(path)
 	if err == nil || !strings.Contains(err.Error(), "roof") {
 		t.Error(err)
 	}
-	if s.Edge != "top" || s.Plugins["a"] != (Plugin{"gear", true}) || s.Plugins["b"] != (Plugin{"line", true}) || len(s.Plugins) != 3 {
+	items := s.Plugins["p"].Items
+	if s.Edge != "top" || items["a"].Place != "gear" || !items["a"].BesideDot || items["b"].Place != "" || !items["b"].BesideDot || len(items) != 3 {
 		t.Errorf("%+v", s)
 	}
 	l := NewLive(path, s, s, System{Show: func(Settings) {}})
 	before := l.Get()
-	if err := l.Edit(func(s *Settings) error { s.Plugins["a"] = Plugin{Place: "tv"}; s.Plugins["d"] = Plugin{}; return nil }); err != nil {
+	if err := l.Edit(func(s *Settings) error {
+		s.EditItem("p", "a", func(i *PluginItem) { i.Place = "tv"; i.Settings["x"] = 2; i.Settings["y"] = true })
+		s.EditItem("new", "d", func(i *PluginItem) { i.Settings["z"] = "1" })
+		s.ForgetItem("p", "b")
+		s.ForgetItem("gone", "b")
+		return nil
+	}); err != nil {
 		t.Fatal(err)
 	}
-	if before.Plugins["a"].Place != "gear" || len(before.Plugins) != 3 {
-		t.Error("the settings in use were changed in place")
+	if was := before.Plugins["p"].Items; was["a"].Place != "gear" || len(was["a"].Settings) != 1 || was["a"].Settings["x"] != 1.0 || len(was) != 3 || len(before.Plugins) != 2 {
+		t.Errorf("the settings in use were changed in place: %+v", before.Plugins)
 	}
-	if saved, err := Load(path); err != nil || saved.Plugins["a"].Place != "tv" || len(saved.Plugins) != 4 {
+	saved, err := Load(path)
+	items = saved.Plugins["p"].Items
+	if err != nil || items["a"].Place != "tv" || items["a"].Settings["x"] != 2.0 || len(items) != 2 || saved.Plugins["new"].Items["d"].Settings["z"] != "1" {
 		t.Errorf("saved: %+v %v", saved.Plugins, err)
 	}
 }

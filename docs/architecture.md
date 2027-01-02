@@ -56,7 +56,7 @@ In the code, an item by itself on the bar is a `topics.Topic` without `Items`.
 | `internal/topics` | items and topics, what is new, dismissed or muted, when things run out, and the history of data for renderers |
 | `internal/bar` | the behavior: order, what fits, the dot, lists, cards, pins, undo, glowing |
 | `internal/ui` | the windows, their pages, the menu, the settings window, and what differs between Mac and Windows |
-| `internal/plugins` | reads `plugin.json`, and gives out the page of a renderer |
+| `internal/plugins` | reads `plugin.json`, gives out the page of a renderer, checks the values of settings, and installs the plugins it knows |
 | `internal/settings` | the settings, their limits, and applying a change or none of it |
 | `internal/files` | writes files so that a crash leaves the old or the new one, never half of one |
 | `internal/update` | installs the latest release with its own installer |
@@ -66,7 +66,7 @@ In `internal/bar`, each file has one subject:
 | File | |
 |---|---|
 | `bar.go` | the types, the interface `Windows`, `Tick`, drawing, what fits, clicks, lists |
-| `place.go`, `sort.go` | the places of plugins at the ends of the bar, and the order the user gave to their items |
+| `place.go`, `sort.go` | the places of items of plugins at the ends of the bar, and the order the user gave to their items |
 | `dot.go` | the dot and the strip |
 | `hover.go`, `sub.go` | lists that open when the pointer rests, and a list beside the one of `+N` |
 | `card.go`, `actions.go` | the card for pointing, and its buttons |
@@ -138,7 +138,11 @@ A plugin is a folder with a manifest and one HTML file for each renderer. An ite
   where new entries are added at the end.
 - `card.html` puts the page in a frame and passes messages. `frame.js` comes before the page and is the object `chyron`.
 - If the plugin isn't there, or its page doesn't start within a second, the item has the usual card. A post never fails because of that.
-- Where the items of a plugin go (`place`, `beside_dot`) is a choice of the user, in the settings. Neither a post nor a manifest can make it.
+- Where an item goes (`place`, `beside_dot`) is a choice of the user, in the settings. Neither a post nor a manifest can make it. That and the settings a
+  plugin declares are kept by item, and only what differs from the default. The page reads them together with the history.
+- `install.go` has the list of plugins that can be installed. It gets the manifest and the pages of the latest release on GitHub into a folder beside the
+  others, checks them, and only then swaps the folders. There is no checksum, so only plugins from who could also change Chyron may be in the list. One
+  given with `--plugin` goes before an installed one with the same name.
 
 **The sandbox.** A plugin may show what strangers wrote, such as log lines. So its page can do nothing but draw:
 
@@ -163,6 +167,7 @@ In `~/Library/Application Support/chyron` on a Mac, and `%AppData%\chyron` on Wi
 | `settings.json` | the settings. Flags of the command line are for one run, and never saved |
 | `topics.json` | items, topics, what was seen, dismissed and muted |
 | `history/*.jsonl` | the data of an item for its renderer: a line that says whose it is, and then a line for each entry |
+| `plugins/` | a folder for each plugin that was installed in the settings |
 | `pins.json` | pinned cards, and their sizes if the user has changed them |
 | `order.json` | the order the user gave to items at the ends of the bar, by id |
 | `token` | for other machines |

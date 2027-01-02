@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 
@@ -41,7 +42,8 @@ options of set:
   --stale-after SECONDS   when it is dimmed as stale, if not posted again
   --quiet                 this change is not news
   --renderer NAME         what draws its card, such as chart/line, from a plugin
-  --data JSON             for the renderer, added to what the item has already`
+  --data JSON             for the renderer, added to what the item has already;
+                          @FILE reads it from a file, which needs no quoting`
 
 // Run does one command against the app on this computer.
 func Run(args []string, port int, out io.Writer) error {
@@ -123,10 +125,18 @@ func itemFlags(f *flag.FlagSet, it *topics.Item) {
 	f.BoolVar(&it.Quiet, "quiet", false, "")
 	f.StringVar(&it.Renderer, "renderer", "", "")
 	f.Func("data", "", func(s string) error {
-		if !json.Valid([]byte(s)) {
+		data := []byte(s)
+		if file, ok := strings.CutPrefix(s, "@"); ok {
+			var err error
+			if data, err = os.ReadFile(file); err != nil {
+				return err
+			}
+			data = bytes.TrimPrefix(data, []byte("\ufeff")) // from PowerShell
+		}
+		if !json.Valid(data) {
 			return errors.New("data must be JSON")
 		}
-		it.Data = json.RawMessage(s)
+		it.Data = data
 		return nil
 	})
 	// After an --action, a link or command is that of the button.

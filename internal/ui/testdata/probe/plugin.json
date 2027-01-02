@@ -3,5 +3,6 @@
   "renderers": {
     "main": { "page": "main.html", "width": 360, "height": 180, "pin": true },
     "silent": { "page": "silent.html", "width": 200, "height": 100 }
-  }
+  },
+  "settings": [{ "name": "rows", "type": "number", "label": "Rows", "default": 5, "min": 1, "max": 20 }]
 }

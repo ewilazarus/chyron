@@ -45,7 +45,7 @@ func (a *app) pluginPage(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(w, "<!doctype html><meta charset=\"utf-8\"><style>%s</style><script>%s</script>\n%s", frameStyle, frameScript, page)
 }
 
-// history is read each time something is posted. The number of the last entry is in a header, because WebKit keeps some
+// history is read each time something is posted or set. The number of the last entry is in a header, because WebKit keeps some
 // memory for each new address.
 func (a *app) history(w http.ResponseWriter, r *http.Request) {
 	after, _ := strconv.Atoi(r.Header.Get("X-After"))
@@ -54,9 +54,10 @@ func (a *app) history(w http.ResponseWriter, r *http.Request) {
 		entries = []json.RawMessage{}
 	}
 	json.NewEncoder(w).Encode(struct {
-		Entries []json.RawMessage `json:"entries"`
-		Last    int               `json:"last"`
-	}{entries, last})
+		Entries  []json.RawMessage `json:"entries"`
+		Last     int               `json:"last"`
+		Settings map[string]any    `json:"settings"`
+	}{entries, last, a.valuesOf(r.FormValue("renderer"), r.FormValue("topic"), r.FormValue("item"))})
 }
 
 func (a *app) renderer(name string) (bar.Renderer, bool) {

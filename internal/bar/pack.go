@@ -85,7 +85,7 @@ func (b *Bar) pinSpots(pins []*pinned) ([]pinSpot, bool) {
 	spots, all, widths := make([]pinSpot, len(pins)), []int{}, map[int]int{}
 	room, sum, h := b.pinRoom(), 0, minCardH
 	for i, p := range pins {
-		if b.visible && (!b.look.Folded || b.look.besideDot(p.card.Renderer)) {
+		if b.visible && (!b.look.Folded || b.look.besideDot(p.card.Renderer, p.card.of())) {
 			all = append(all, i)
 			widths[i] = max(minCardW, min(p.w, room.W))
 			sum, h = sum+widths[i], max(h, p.h)

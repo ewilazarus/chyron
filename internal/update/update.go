@@ -49,12 +49,15 @@ func Check(version string) (latest string, newer bool, err error) {
 	return updater{latest: latestURL}.check(version)
 }
 
+// Latest is the tag of the latest release, for the address that GitHub has for it.
+func Latest(releases string) (tag string, err error) { return updater{latest: releases}.latestTag() }
+
 func (u updater) check(version string) (string, bool, error) {
 	tag, err := u.latestTag()
 	if err != nil {
 		return "", false, fmt.Errorf("can't find the latest release: %w", err)
 	}
-	return strings.TrimPrefix(tag, "v"), version == "" || older("v"+version, tag), nil
+	return strings.TrimPrefix(tag, "v"), version == "" || Older("v"+version, tag), nil
 }
 
 type updater struct {
@@ -76,7 +79,7 @@ func (u updater) run(version string, out io.Writer) error {
 	if runtime.GOOS == "windows" {
 		name = "install.ps1"
 	}
-	script, err := get(u.scripts + "/" + tag + "/" + name)
+	script, err := Get(u.scripts + "/" + tag + "/" + name)
 	if err != nil {
 		return fmt.Errorf("can't get the installer: %w", err)
 	}
@@ -110,7 +113,8 @@ func (u updater) latestTag() (string, error) {
 	return tag, nil
 }
 
-func get(url string) ([]byte, error) {
+// Get downloads a small file.
+func Get(url string) ([]byte, error) {
 	w, err := (&http.Client{Timeout: 30 * time.Second}).Get(url)
 	if err != nil {
 		return nil, err
@@ -122,8 +126,8 @@ func get(url string) ([]byte, error) {
 	return io.ReadAll(w.Body)
 }
 
-// older compares tags such as v1.2.3. A pre-release such as v1.2.3-rc1 is older than v1.2.3.
-func older(a, b string) bool {
+// Older compares tags such as v1.2.3. A pre-release such as v1.2.3-rc1 is older than v1.2.3.
+func Older(a, b string) bool {
 	x, xPre, _ := parse(a)
 	y, yPre, _ := parse(b)
 	for i := range x {

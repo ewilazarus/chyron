@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"net"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -100,6 +102,17 @@ func TestRendererAndData(t *testing.T) {
 	}
 	if all, _ := s.History("", "cpu", 0); len(all) != 1 || string(all[0]) != `{"v":1}` || s.Views()[0].Renderer != "chart/line" {
 		t.Errorf("%s %+v", all, s.Views())
+	}
+	file := filepath.Join(t.TempDir(), "reading.json")
+	os.WriteFile(file, []byte("\ufeff{\"v\": 2}\n"), 0o600) // as PowerShell writes it
+	if err := Run([]string{"set", "cpu", "--text", "CPU", "--renderer", "chart/line", "--data", "@" + file}, port, &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.History("", "cpu", 0); len(got) != 2 || string(got[1]) != `{"v":2}` {
+		t.Errorf("from a file: %s", got)
+	}
+	if err := Run([]string{"set", "cpu", "--text", "CPU", "--renderer", "chart/line", "--data", "@gone.json"}, port, &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), "gone.json") {
+		t.Error(err)
 	}
 	if err := Run([]string{"set", "cpu", "--text", "CPU", "--renderer", "chart/line", "--data", "{"}, port, &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), "data must be JSON") {
 		t.Error(err)

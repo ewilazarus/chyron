@@ -6,11 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"maps"
 	"os"
 	"regexp"
 	"runtime"
-	"slices"
 	"strings"
 
 	"github.com/ewilazarus/chyron/internal/files"
@@ -41,12 +39,6 @@ type Settings struct {
 	Colors         Colors  `json:"colors"`
 
 	Plugins map[string]Plugin `json:"plugins,omitempty"` // by name, also of plugins that aren't there
-}
-
-// Plugin is where the user wants the items of a plugin. It is Chyron's own, and nothing that the plugin asks for.
-type Plugin struct {
-	Place     string `json:"place"`      // tv or gear for that end of the bar, or line; empty is line
-	BesideDot bool   `json:"beside_dot"` // always, while the bar is folded
 }
 
 // Colors replace those of the levels, written as #rrggbb. Empty means Chyron's own.
@@ -178,10 +170,9 @@ func (s *Settings) problem() (err error, reset func()) {
 			return fmt.Errorf("%q is not a color such as #6ea8fe", *c), func() { *c = "" }
 		}
 	}
-	for _, name := range slices.Sorted(maps.Keys(s.Plugins)) {
-		if p := s.Plugins[name]; !slices.Contains([]string{"", "line", "tv", "gear"}, p.Place) {
-			return fmt.Errorf("the place of plugin %s must be line, tv or gear, not %q", name, p.Place), func() { p.Place = "line"; s.Plugins[name] = p }
-		}
+	if plugin, item, ok := s.misplaced(); ok {
+		return fmt.Errorf("the place of %s (%s) must be line, tv or gear, not %q", item, plugin, s.Plugins[plugin].Items[item].Place),
+			func() { s.EditItem(plugin, item, func(i *PluginItem) { i.Place = "" }) }
 	}
 	for i, a := range Actions {
 		for _, b := range Actions[:i] {

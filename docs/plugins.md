@@ -2,11 +2,14 @@
 
 A plugin draws the cards of items: a chart, the last lines of a log, or whatever a page can show. This is all there is to know about it.
 
-**It is experimental.** The format can still change, and plugins are loaded by hand for now.
+**It is experimental.** The format can still change, and a plugin of your own is loaded by hand.
+
+For a finished one, see [Time series](https://github.com/ewilazarus/chyron-timeseries). It can be installed in Settings, under Plugins.
 
 - [The parts](#the-parts)
 - [A complete example](#a-complete-example)
 - [The manifest](#the-manifest)
+- [Settings](#settings)
 - [Posting data](#posting-data)
 - [The page](#the-page)
 - [Size, pin and position](#size-pin-and-position)
@@ -100,8 +103,9 @@ Point at the item, and the chart is there. Click the pin, and it stays and goes 
 |---|---|---|
 | `api` | required | `1`. Chyron refuses a plugin that needs a newer one than it knows |
 | `name` | required | `a-z`, `0-9` and `-`. Two plugins can't have the same |
-| `version` | | yours. Chyron doesn't look at it yet |
+| `version` | | such as `0.1.0`. To be installed by Chyron, it must be the tag of the release without its `v` |
 | `renderers` | required | at least one, by name, with the same letters as above |
+| `settings` | | what the user can choose, see [Settings](#settings) |
 
 Each renderer has:
 
@@ -113,6 +117,25 @@ Each renderer has:
 | `history` | `"disk"` | `"memory"` never writes the data to the disk. Use it for anything private, such as what somebody said |
 
 Fields that Chyron doesn't know are ignored. An item names a renderer as `plugin/renderer`, such as `chart/line`.
+
+## Settings
+
+A plugin can have settings. Chyron shows them under Settings, Plugins, and **the user sets them for each item**; there is nothing for all items at once.
+
+```json
+"settings": [
+  { "name": "grid", "type": "toggle", "label": "Show the grid", "default": true },
+  { "name": "range", "type": "choice", "label": "Goes back", "default": "", "options": [
+    { "value": "", "label": "Automatic" }, { "value": "3600", "label": "1 hour" } ] },
+  { "name": "rows", "type": "number", "label": "Rows at most", "default": 5, "min": 1, "max": 20 }
+]
+```
+
+- All of `name`, `type`, `label` and `default` are required. Names have the same letters as above. `min` and `max` can be left out.
+- Your page gets the value of every setting for its item, as `settings` in `show`, and again in `settings(values)` when the user changes one while the card is open.
+- The values are always valid: what the user hasn't set, or what you no longer accept, has its default.
+- **A setting is for how an item looks.** What the data means, such as a limit, belongs in the data.
+- Chyron 3.6 has no settings, and then `settings` is `undefined`.
 
 ## Posting data
 
@@ -134,6 +157,7 @@ curl -X PUT http://127.0.0.1:7788/items/cpu -d '{"text": "CPU 41%", "renderer": 
 - **An item goes after a day** without a post, unless it is urgent or has another `ttl` (in seconds), and its history goes with it.
 - The history also goes when the item is removed, and when its renderer changes. It stays when the item is dismissed.
 - `data` without a `renderer` is refused.
+- On the command line, `--data @reading.json` reads the data from a file, so nothing needs quoting.
 - Put a time into your entries if you need one. Chyron doesn't add it.
 - To change an entry, such as "checking…" into an answer, send another one with the same id of your own, and let the page show the latest.
 - Give the item a `detail` too. Who doesn't have the plugin sees that.
@@ -154,10 +178,11 @@ need. All of them are optional.
 
 ```js
 chyron.start({
-  show({ item, history, theme, pinned }) {}, // once, first. history has all entries, the oldest first
+  show({ item, history, theme, pinned, settings }) {}, // once, first. history has all entries, the oldest first
   add(entries) {},                           // new ones
   change(item) {},                           // the item was posted again
   look(theme) {},                            // at the start, and when the colors or the size of the text change
+  settings(values) {},                       // the user changed one. It gets all of them
   pin(pinned) {},                            // the user pinned the card, or unpinned it
   pointer(x, y) {},                          // where the pointer is in your page, and -1, -1 when it leaves
 });
@@ -190,17 +215,19 @@ milliseconds) and `actions`, which are only the names. Links and commands stay w
 - Chyron puts the icon and text of the item above every pinned card, so your page doesn't have to repeat them. Several are side by side, and equally high.
 - Pins and sizes are kept when Chyron restarts, as long as the item is there.
 
-**Where the item goes is up to the user**, and a plugin can't ask for it. There is no page for it in the settings yet. Quit Chyron, and add this to
-`settings.json`:
+**Where the item goes is up to the user**, and a plugin can't ask for it. It is under Settings, Plugins, for each item that is added there. Right-click an item for a
+short way to it. In `settings.json` it looks like this, where an item in a topic is `topic/item`:
 
 ```json
-"plugins": { "chart": { "place": "gear", "beside_dot": true } }
+"plugins": { "chart": { "items": { "cpu": { "place": "gear", "beside_dot": true, "settings": { "rows": 8 } } } } }
 ```
 
 | | |
 |---|---|
 | `place` | `tv` is next to the TV, `gear` next to the gear, and `line` or nothing is in line with everything else |
-| `beside_dot` | the items, and their pinned cards, also show while the bar is folded into the dot |
+| `beside_dot` | the item, and its pinned card, also show while the bar is folded into the dot |
+
+An item in a topic has no place of its own, and `beside_dot` is then only for its pinned card.
 
 Items at the TV or the gear can be dragged into another order, and pinned cards follow it. The text of items with a renderer has a tint of its own on the bar, unless they
 are urgent.
@@ -272,7 +299,7 @@ With a library or a framework, build it into the one file. Most bundlers can do 
 |---|---|
 | the usual card instead of yours | The plugin isn't loaded, or its page didn't call `chyron.start` within a second, often because of an error in the script. The log says which |
 | `chyron is already running` | Quit it first. Plugins are loaded at the start |
-| the plugin is gone after a restart or an update | `--plugin` is for one run. Give it each time |
+| the plugin is gone after a restart or an update | `--plugin` is for one run. Give it each time. One that was installed in the settings is always there |
 | `plugin in …` in the log | Something is wrong with `plugin.json`, and it says what |
 | nothing new in an open card | The post had no `data`, or it went to another item |
 | the item glows all the time | Post with `quiet` |
@@ -293,7 +320,7 @@ With a library or a framework, build it into the one file. Most bundlers can do 
 
 ## Before you share it
 
-- There is no list of plugins to install from yet. People need the folder, and start Chyron with `--plugin`.
+- Settings can only install the plugins that are in a list in Chyron itself (`List` in `internal/plugins/install.go`), from the latest release on GitHub. For any other, people need the folder, and start Chyron with `--plugin`.
 - Say which items your source posts, how often, and what is in the data. It is written to the disk unless the renderer has `"history": "memory"`.
 - Never put passwords or tokens into `data`, a `text` or a `detail`.
 - Other machines can post to your renderer if the user allows them to. Treat all data as written by a stranger.

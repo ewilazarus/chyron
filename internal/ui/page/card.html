@@ -167,7 +167,7 @@ function point(x, y) {
 
 // The card of a renderer: a frame with the page of a plugin. It can't reach anything here, and only sends messages.
 const pin = document.getElementById('pin');
-let frame = null, started = false, now = null, last = 0, reading = false, again = false, wish = null;
+let frame = null, started = false, now = null, last = 0, set = '', reading = false, again = false, wish = null;
 const tell = (type, ...args) => started && frame.contentWindow.postMessage({ type, args }, '*'); // it has no origin to name
 const about = c => ({ id: c.item, topic: c.topic, text: c.text, icon: c.icon, level: c.level || 'info', detail: c.detail, stale: c.stale, since: c.since, actions: c.buttons ? c.buttons.split('\n') : [] });
 function drop() {
@@ -190,20 +190,25 @@ function colors() {
   return { dark: !document.documentElement.classList.contains('light'), size: parseFloat(of.getPropertyValue('--size')), variables: Object.fromEntries(names.map(n => [n, of.getPropertyValue(n).trim()])) };
 }
 new MutationObserver(() => tell('look', colors())).observe(document.documentElement, { attributes: true });
-// Called from Go when something was posted. One reads at a time, and each from where the last one ended.
+// Called from Go when something was posted or set. One reads at a time, and each from where the last one ended.
 async function more() {
   if (!started) return;
   if (reading) return void (again = true);
   reading = true;
   const of = frame, first = !last && !of.shown;
   try {
-    const read = await ask('history', { topic: now.topic, item: now.item }, { 'X-After': last });
+    const read = await ask('history', { topic: now.topic, item: now.item, renderer: now.renderer }, { 'X-After': last });
     if (of === frame) {
       last = read.last;
+      const was = set;
+      set = JSON.stringify(read.settings);
       if (first) {
         of.shown = true;
-        tell('show', { item: about(now), history: read.entries, theme: colors(), pinned: pin.classList.contains('pinned') });
-      } else if (read.entries.length) tell('add', read.entries);
+        tell('show', { item: about(now), history: read.entries, theme: colors(), pinned: pin.classList.contains('pinned'), settings: read.settings });
+      } else {
+        if (set !== was) tell('settings', read.settings);
+        if (read.entries.length) tell('add', read.entries);
+      }
     }
   } finally { reading = false; }
   if (again || of !== frame) { again = false; more(); }

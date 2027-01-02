@@ -118,6 +118,7 @@ chyron set cpu --text "CPU 41%" --quiet --renderer chart/line --data '{"v": 41}'
 
 - What the data looks like is up to the plugin. Use one only if the user names it, or its items are already in `chyron list`.
 - Unlike everything else, `--data` is added to what the item has: send only what is new. Send `--renderer` every time.
+- `--data @reading.json` reads it from a file, which avoids quoting, above all in PowerShell.
 - Keep a `--detail` too: it shows if the plugin isn't there.
 
 ## HTTP

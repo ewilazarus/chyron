@@ -55,7 +55,7 @@ func (b *Bar) drawnBy(name, topic, item string, card Card, of Row, actions []top
 		return card, of, false
 	}
 	of.buttons, of.does = all(actions)
-	return Card{Renderer: name, Width: r.Width, Height: r.Height, Pin: r.Pin && (!b.look.Folded || b.look.besideDot(name)), Topic: topic, Item: item, Text: of.Text, Icon: of.Icon,
+	return Card{Renderer: name, Width: r.Width, Height: r.Height, Pin: r.Pin && (!b.look.Folded || b.look.besideDot(name, cardOf{topic, item})), Topic: topic, Item: item, Text: of.Text, Icon: of.Icon,
 		Detail: of.detail, Buttons: of.buttons, Stale: of.Stale, Level: of.Level, Since: of.since}, of, true
 }
 

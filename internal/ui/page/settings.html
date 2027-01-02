@@ -102,6 +102,11 @@ main .clear:hover { background: none; color: var(--strong); }
 #mutes .row > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #mutes select { width: 190px; }
 #after_mutes span { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.of { display: flex; align-items: center; margin: 14px 2px 7px; }
+.of > :first-child { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.of small { display: inline; margin-left: 7px; }
+.add { display: flex; align-items: center; gap: 8px; margin: 14px 0 26px; }
+.add .hex { width: 190px; text-align: left; font: inherit; }
 .hero { gap: 14px; padding: 14px 13px; font-size: 15px; }
 .row.hero > :first-child { flex: none; }
 .big #logo { display: block; width: 38px; }
@@ -117,6 +122,7 @@ main .link:hover { background: none; text-decoration: underline; }
   <button data-page="behavior" data-icon="&#xf1de;">Behavior</button>
   <button data-page="shortcuts" data-icon="&#xf11c;">Shortcuts</button>
   <button data-page="connection" data-icon="&#xf0ac;">Connection</button>
+  <button data-page="plugins" data-icon="&#xf1e6;">Plugins</button>
   <button data-page="muted" data-icon="&#xf1f6;">Muted<i id="count"></i></button>
   <button data-page="about" data-icon="&#xf05a;">About</button>
 </nav>
@@ -175,6 +181,7 @@ main .link:hover { background: none; text-decoration: underline; }
       <div class="row"><span>Test item<small>Puts a sample on the bar for ten minutes</small></span><button id="test">Send</button></div>
     </div>
   </section>
+  <section id="plugins"><h1>Plugins</h1><div id="plugin_list"></div></section>
   <section id="muted"><h1>Muted</h1>
     <div class="card" id="mutes"></div>
     <div class="empty" id="no_mutes"><b>&#xf0f3;</b>Nothing is muted<small>To mute something, right-click an item or a topic.</small></div>
@@ -309,6 +316,97 @@ $('undo').onclick = async () => {
 };
 setInterval(() => { if (!$('muted').hidden && !document.hidden && !waiting) ask('settings').then(fill); }, 10e3);
 
+// Plugins: what can be installed or is there, and what the user has set for their items.
+let shownPlugins = '', found = {}, naming = '', busy = '';
+const places = { '': 'In line with the others', tv: 'Next to the TV', gear: 'Next to the gear' };
+const menuOf = (options, value, set) => {
+  const menu = document.createElement('select');
+  menu.append(...options.map(([v, label]) => new Option(label, v, false, v === value)));
+  menu.onchange = () => set(menu.value);
+  return menu;
+};
+function control(d, value, set) {
+  if (d.type === 'choice') return menuOf(d.options.map(o => [o.value, o.label]), value, set);
+  const field = Object.assign(document.createElement('input'), d.type === 'toggle' ? { type: 'checkbox', checked: value } : { type: 'number', min: d.min ?? '', max: d.max ?? '', step: 'any', value });
+  field.onchange = () => d.type === 'toggle' ? set(field.checked) : field.checkValidity() && field.value ? set(field.valueAsNumber) : field.value = value;
+  return field;
+}
+// Each change is sent by itself, after the one before, and Chyron puts it together.
+function changeItem(plugin, item, values) {
+  waiting++;
+  queue = queue.then(async () => {
+    waiting--;
+    const s = await ask('plugins/item', { plugin, item, json: JSON.stringify(values) });
+    failed ||= s.error;
+    if (waiting) return;
+    fill({ ...s, error: failed });
+    failed = '';
+  }).catch(console.error);
+}
+function drawItem(p, it) {
+  const row = (name, label, field) => { field.dataset.at = [p.name, it.key, name].join('\n'); return el('label', 'row', el('span', '', label), field); };
+  const set = values => changeItem(p.name, it.key, values), gone = el('button', 'link', 'Remove');
+  gone.setAttribute('aria-label', 'Back to the defaults for ' + it.key);
+  gone.onclick = () => ask('plugins/forget', { plugin: p.name, item: it.key }).then(fill);
+  const head = el('div', 'of', el('h2', '', it.key, ...it.here ? [] : [el('small', '', 'isn’t there now')]), gone);
+  head.dataset.item = p.name + '\n' + it.key;
+  return [head, el('div', 'card',
+    ...it.row ? [] : [row('place', 'Place', menuOf(Object.entries(places), it.place === 'line' ? '' : it.place, place => set({ place })))],
+    row('dot', it.row ? 'Keep its pinned card beside the dot' : 'Show beside the dot', control({ type: 'toggle' }, it.beside_dot, beside_dot => set({ beside_dot }))),
+    ...(p.settings ?? []).map(d => row('.' + d.name, d.label, control(d, it.values[d.name], v => set({ settings: { [d.name]: v } })))))];
+}
+function addItem(p) {
+  if (naming === p.name) {
+    const name = Object.assign(el('input', 'hex'), { type: 'text', placeholder: 'Name of the item', spellcheck: false }), ok = el('button', '', 'Add');
+    name.setAttribute('aria-label', 'Name of the item');
+    name.dataset.at = p.name + '\nname';
+    ok.onclick = () => { const item = name.value.trim(); naming = shownPlugins = ''; if (item) changeItem(p.name, item, {}); else drawPlugins(); };
+    name.onkeydown = e => { if (e.key === 'Enter') ok.onclick(); else if (e.key === 'Escape') { name.value = ''; ok.onclick(); } };
+    setTimeout(() => name.isConnected && name.focus());
+    return el('div', 'add', name, ok);
+  }
+  const menu = menuOf([['', 'Add an item…'], ...p.others.map(key => ['=' + key, key]), ['?', 'Other name…']], '', v => {
+    if (v[0] === '=') changeItem(p.name, v.slice(1), {});
+    else if (v) { naming = p.name; drawPlugins(); }
+  });
+  menu.setAttribute('aria-label', 'Add an item to change its settings');
+  return el('div', 'add', menu);
+}
+function drawPlugin(p) {
+  const button = (label, doing, path, after = fill) => {
+    const b = el('button', '', busy === p.name + path ? doing : label);
+    b.disabled = !!busy;
+    b.onclick = async () => {
+      busy = p.name + path;
+      drawPlugins();
+      const s = await ask(path, { plugin: p.name });
+      busy = '';
+      after(s);
+    };
+    return b;
+  };
+  const u = found[p.name], about = el('small', '', [p.about, p.here && (p.version ? 'Version ' + p.version : 'No version'), p.here && !p.installed && 'loaded with --plugin', p.installed && u && (u.newer ? u.latest + ' is available' : 'up to date')].filter(Boolean).join(' · '));
+  if (p.repo) {
+    const link = el('button', 'link', 'GitHub');
+    link.onclick = () => ask('plugins/open', { plugin: p.name });
+    about.append(link);
+  }
+  const buttons = [], fresh = s => { delete found[p.name]; fill(s); };
+  if (!p.here) buttons.push(button('Install', 'Installing…', 'plugins/install', fresh));
+  if (p.installed) buttons.push(u?.newer ? button('Update', 'Updating…', 'plugins/install', fresh)
+    : button('Check for updates', 'Checking…', 'plugins/check', u => { if (!u.error) found[p.name] = u; drawPlugins(); say(u.error); }), button('Remove', 'Removing…', 'plugins/remove', fresh));
+  if (!p.here || u?.newer) buttons[0].classList.add('primary');
+  return [el('div', 'card', el('div', 'row', el('span', '', p.title, about), ...buttons)), ...p.here ? [...p.items.flatMap(it => drawItem(p, it)), addItem(p)] : []];
+}
+function drawPlugins() {
+  const now = JSON.stringify([last.plugins, found, naming, busy]);
+  if (now === shownPlugins) return; // or an open menu would close
+  shownPlugins = now;
+  const at = document.activeElement?.dataset.at;
+  $('plugin_list').replaceChildren(...last.plugins.flatMap(drawPlugin));
+  if (at) [...document.querySelectorAll('[data-at]')].find(e => e.dataset.at === at)?.focus();
+}
+
 function turn(page) {
   undone = null;
   for (const s of document.querySelectorAll('section')) s.hidden = s.id !== page;
@@ -356,6 +454,7 @@ function fill(s) {
   $('example').textContent = s.example;
   $('version').textContent = s.version ? 'Chyron ' + s.version : 'Chyron, built from source';
   drawMutes();
+  drawPlugins();
   $('text_size').max = Math.floor(v.height * 1.4) / 2; // as the app checks it
   for (const name in levels) {
     const value = v.colors[name] || own(name);
@@ -364,6 +463,10 @@ function fill(s) {
   }
   $('own').disabled = !Object.values(v.colors).some(Boolean);
   say(s.error);
+  if (s.go_to) { // somebody chose the settings of an item in its menu
+    turn('plugins');
+    [...document.querySelectorAll('[data-item]')].find(e => e.dataset.item === s.go_to.plugin + '\n' + s.go_to.item)?.scrollIntoView();
+  }
 }
 // One change after the other. Only the last answer is shown, or it would undo what was entered since.
 let queue = Promise.resolve(), waiting = 0, failed = '';

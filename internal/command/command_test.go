@@ -92,3 +92,16 @@ func TestMistakes(t *testing.T) {
 		}
 	}
 }
+
+func TestRendererAndData(t *testing.T) {
+	s, port := start(t)
+	if err := Run([]string{"set", "cpu", "--text", "CPU", "--renderer", "chart/line", "--data", `{"v": 1}`}, port, &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	if all, _ := s.History("", "cpu", 0); len(all) != 1 || string(all[0]) != `{"v":1}` || s.Views()[0].Renderer != "chart/line" {
+		t.Errorf("%s %+v", all, s.Views())
+	}
+	if err := Run([]string{"set", "cpu", "--text", "CPU", "--renderer", "chart/line", "--data", "{"}, port, &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), "data must be JSON") {
+		t.Error(err)
+	}
+}

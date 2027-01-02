@@ -54,7 +54,7 @@ func shown(s *topics.Store, commands bool) ([]Item, []Topic) {
 	for _, v := range s.Views() {
 		if v.Items == nil {
 			items = append(items, item(topics.Item{ID: v.ID, Text: v.Text, Icon: v.Icon, Level: v.Level, Detail: v.Detail, URL: v.URL, Run: v.Run,
-				Actions: v.Actions, TTL: v.TTL, StaleAfter: v.StaleAfter, Quiet: v.Quiet}, v.New, v.Stale, v.Since))
+				Actions: v.Actions, TTL: v.TTL, StaleAfter: v.StaleAfter, Quiet: v.Quiet, Renderer: v.Renderer}, v.New, v.Stale, v.Since))
 			continue
 		}
 		t := Topic{ID: v.ID, Text: v.Text, Icon: v.Icon, Level: v.Level, New: v.New}

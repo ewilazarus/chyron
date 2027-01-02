@@ -18,6 +18,7 @@ import (
 
 	"github.com/ewilazarus/chyron/internal/api"
 	"github.com/ewilazarus/chyron/internal/command"
+	"github.com/ewilazarus/chyron/internal/plugins"
 	"github.com/ewilazarus/chyron/internal/settings"
 	"github.com/ewilazarus/chyron/internal/topics"
 	"github.com/ewilazarus/chyron/internal/ui"
@@ -62,13 +63,16 @@ func run(args []string) error {
 		}
 		return err
 	}
-	used, err := flags(args, stored)
+	used, dirs, err := flags(args, stored)
 	if err != nil {
 		return err
 	}
 
 	allowFocus()
 	if api.Show(used.Port) {
+		if len(dirs) > 0 {
+			return errors.New("chyron is already running: quit it first, or the plugin isn't loaded")
+		}
 		fmt.Println("chyron is already running; opened its settings")
 		return nil
 	}
@@ -87,6 +91,15 @@ func run(args []string) error {
 	}
 	store.Delete(portTopic)
 	store.Delete(ui.ShortcutTopic)
+	loaded, err := plugins.Load(dirs)
+	if err != nil {
+		log.Println(err)
+	}
+	stopHistory := store.KeepHistory(filepath.Join(dir, "history"), loaded.Find, time.Second, func(err error) {
+		if err != nil {
+			log.Println("history:", err)
+		}
+	})
 	show := make(chan struct{}, 1)
 
 	var token atomic.Pointer[string] // empty while only this computer may post
@@ -117,14 +130,15 @@ func run(args []string) error {
 		store.Put(topics.Topic{ID: portTopic, Level: "warn", TTL: topics.MaxTTL,
 			Text: fmt.Sprintf("Can't receive: %v. See Settings", err)})
 	}
-	stop := store.KeepSaved(topicsPath, time.Second, func(err error) {
+	stopTopics := store.KeepSaved(topicsPath, time.Second, func(err error) {
 		if err != nil {
 			log.Println("save topics:", err)
 		}
 	})
+	stop := func() { stopTopics(); stopHistory() }
 	defer server.Close()
 	return ui.Run(ui.Config{
-		Store: store, Path: settingsPath, Version: version, Stored: stored, Used: used, Listen: listen, Listening: server.Listening, Show: show, Stopped: stop,
+		Store: store, Plugins: loaded, Path: settingsPath, Version: version, Stored: stored, Used: used, Listen: listen, Listening: server.Listening, Show: show, Stopped: stop,
 		Token: func() string { return *token.Load() },
 		ReplaceToken: func() error {
 			secret, err := api.ReplaceToken(tokenPath)
@@ -136,24 +150,25 @@ func run(args []string) error {
 	})
 }
 
-// flags changes the settings for this run only.
-func flags(args []string, s settings.Settings) (settings.Settings, error) {
+// flags changes the settings for this run only, and says which plugins to load.
+func flags(args []string, s settings.Settings) (used settings.Settings, dirs []string, err error) {
 	f := flag.NewFlagSet("chyron", flag.ContinueOnError)
 	f.Usage = func() { fmt.Fprintln(f.Output(), command.Usage+"\n\nfor this run only:"); f.PrintDefaults() }
 	addr := f.String("addr", "", "where to listen, such as 127.0.0.1:7788; 0.0.0.0:7788 lets other machines post, with the token")
 	f.StringVar(&s.Edge, "edge", s.Edge, "top or bottom")
 	f.StringVar(&s.Screen, "screen", s.Screen, "part of the screen's name; empty is the main one")
 	f.IntVar(&s.Height, "height", s.Height, "height of the bar")
+	f.Func("plugin", "the folder of a plugin to load; can be repeated", func(dir string) error { dirs = append(dirs, dir); return nil })
 	if err := f.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			os.Exit(0)
 		}
-		return s, err
+		return s, dirs, err
 	}
 	if *addr != "" {
 		host, port, err := net.SplitHostPort(*addr)
 		if err != nil {
-			return s, err
+			return s, dirs, err
 		}
 		switch host {
 		case "127.0.0.1", "localhost":
@@ -161,11 +176,11 @@ func flags(args []string, s settings.Settings) (settings.Settings, error) {
 		case "0.0.0.0":
 			s.Network = true
 		default:
-			return s, fmt.Errorf("can listen on 127.0.0.1 or 0.0.0.0, not %q", host)
+			return s, dirs, fmt.Errorf("can listen on 127.0.0.1 or 0.0.0.0, not %q", host)
 		}
 		if s.Port, err = strconv.Atoi(port); err != nil {
-			return s, fmt.Errorf("bad port %q", port)
+			return s, dirs, fmt.Errorf("bad port %q", port)
 		}
 	}
-	return s, s.Check()
+	return s, dirs, s.Check()
 }

@@ -39,7 +39,9 @@ options of set:
   --action NAME           a button, followed by its own --url or --run
   --ttl SECONDS           when it disappears (default: a day; urgent stays)
   --stale-after SECONDS   when it is dimmed as stale, if not posted again
-  --quiet                 this change is not news`
+  --quiet                 this change is not news
+  --renderer NAME         what draws its card, such as chart/line, from a plugin
+  --data JSON             for the renderer, added to what the item has already`
 
 // Run does one command against the app on this computer.
 func Run(args []string, port int, out io.Writer) error {
@@ -119,6 +121,14 @@ func itemFlags(f *flag.FlagSet, it *topics.Item) {
 	f.IntVar(&it.TTL, "ttl", 0, "")
 	f.IntVar(&it.StaleAfter, "stale-after", 0, "")
 	f.BoolVar(&it.Quiet, "quiet", false, "")
+	f.StringVar(&it.Renderer, "renderer", "", "")
+	f.Func("data", "", func(s string) error {
+		if !json.Valid([]byte(s)) {
+			return errors.New("data must be JSON")
+		}
+		it.Data = json.RawMessage(s)
+		return nil
+	})
 	// After an --action, a link or command is that of the button.
 	link, run := &it.URL, &it.Run
 	f.Func("url", "", func(s string) error { *link = s; return nil })

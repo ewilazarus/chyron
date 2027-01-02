@@ -281,3 +281,39 @@ func TestWhyAPortIsNotOpen(t *testing.T) {
 		t.Errorf("%v, listening %v", err, s.Listening())
 	}
 }
+
+func TestRenderersAndData(t *testing.T) {
+	remote := func(r *http.Request) {
+		r.RemoteAddr = "10.0.0.33:5000"
+		r.Header.Set("Authorization", "Bearer "+secret)
+	}
+	s, h := handler()
+	for _, c := range []struct {
+		path, body string
+		from       func(*http.Request)
+		code       int
+		says       string
+	}{
+		{"/items/cpu", `{"text":"CPU","renderer":"chart/line","data":{"v":1}}`, nil, 204, ""},
+		{"/items/cpu", `{"text":"CPU","renderer":"chart/line","data":[{"v":2},{"v":3}]}`, remote, 204, ""},
+		{"/topics/lab/items/cpu", `{"text":"CPU","renderer":"chart/line","data":4}`, nil, 204, ""},
+		{"/topics/lab/items", `[{"id":"cpu","text":"CPU","renderer":"chart/line","data":5}]`, nil, 204, ""},
+		{"/items/cpu", `{"text":"CPU","data":1}`, nil, 400, "data needs a renderer"},
+		{"/items/cpu", `{"text":"CPU","renderer":"../x","data":1}`, nil, 400, "such as chart/line"},
+	} {
+		if w := send(h, "PUT", c.path, c.body, c.from); w.Code != c.code || !strings.Contains(w.Body.String(), c.says) {
+			t.Errorf("%s %s: %d %s", c.path, c.body, w.Code, w.Body)
+		}
+	}
+	if all, _ := s.History("", "cpu", 0); len(all) != 3 {
+		t.Errorf("on the bar: %s", all)
+	}
+	if all, _ := s.History("lab", "cpu", 0); len(all) != 2 {
+		t.Errorf("in the topic: %s", all)
+	}
+	for _, path := range []string{"/items", "/topics"} {
+		if got := send(h, "GET", path, "", nil).Body.String(); !strings.Contains(got, `"renderer":"chart/line"`) || strings.Contains(got, `"data"`) {
+			t.Errorf("%s: %s", path, got)
+		}
+	}
+}

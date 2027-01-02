@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/ewilazarus/chyron/internal/command"
@@ -24,10 +25,17 @@ func TestFlags(t *testing.T) {
 		"no port":    {[]string{"-addr", "0.0.0.0"}, base, base, true},
 		"bad edge":   {[]string{"-edge", "left"}, base, base, true},
 	} {
-		got, err := flags(c.args, c.from)
+		got, _, err := flags(c.args, c.from)
 		if (err != nil) != c.bad || !c.bad && got != c.want {
 			t.Errorf("%s: %+v, %v", name, got, err)
 		}
+	}
+}
+
+func TestPluginFlags(t *testing.T) {
+	_, dirs, err := flags([]string{"--plugin", "./chart", "--edge", "top", "--plugin", "/log"}, settings.Default())
+	if err != nil || !slices.Equal(dirs, []string{"./chart", "/log"}) {
+		t.Errorf("%q %v", dirs, err)
 	}
 }
 

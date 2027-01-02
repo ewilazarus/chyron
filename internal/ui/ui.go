@@ -15,6 +15,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"github.com/ewilazarus/chyron/internal/bar"
+	"github.com/ewilazarus/chyron/internal/plugins"
 	"github.com/ewilazarus/chyron/internal/settings"
 	"github.com/ewilazarus/chyron/internal/topics"
 )
@@ -25,6 +26,7 @@ const ShortcutTopic = "chyron/shortcut"
 // Config is what the app gets from main.
 type Config struct {
 	Store        *topics.Store
+	Plugins      *plugins.Set
 	Path         string // of the settings file; the log is beside it
 	Version      string // empty if this isn't a release
 	Stored, Used settings.Settings

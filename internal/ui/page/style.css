@@ -2,11 +2,11 @@
 @font-face { font-family: Symbols; src: url(symbols.ttf); }
 :root { --gap: 5px; /* between the TV and the first topic */ --size: 13.5px; --row: 34px; --radius: 8px; --bg: #17181f; --line: #2c2e39; --text: #e9ebf2; --seen: #7f8496; --dim: #6b7083;
   --info: #6ea8fe; --good: #5fd08a; --warn: #f5b94c; --urgent: #ff6b78;
-  --ink: 255 255 255; --icon: #c9cddb; --brand: #6ea8fe; --tone: #fff; color-scheme: dark; }
+  --ink: 255 255 255; --icon: #c9cddb; --brand: #6ea8fe; --plugin: #b39df3; --tone: #fff; color-scheme: dark; }
 /* set by theme in common.js */
 .light { --bg: #f7f7f9; --line: #d9dae1; --text: #1b1d25; --seen: #6c7183; --dim: #868b9c;
   --info: #2873d8; --good: #1f9254; --warn: #c27a00; --urgent: #d12f42;
-  --ink: 0 0 0; --icon: #3f4350; --brand: #2873d8; --tone: #000; color-scheme: light; }
+  --ink: 0 0 0; --icon: #3f4350; --brand: #2873d8; --plugin: #6a4cc9; --tone: #000; color-scheme: light; }
 html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text); cursor: default; -webkit-font-smoothing: antialiased;
   font: 500 var(--size)/1.35 -apple-system, "Segoe UI Variable", "Segoe UI", sans-serif; user-select: none; -webkit-user-select: none; }
 .see-through, .see-through body { background: transparent; }
@@ -16,7 +16,10 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(-
 .item, #home, #gear { cursor: pointer; }
 .item { position: relative; display: flex; align-items: center; color: var(--seen); }
 .item.new { color: var(--text); }
-.item.urgent { color: color-mix(in srgb, var(--c) 72%, var(--tone)); }
+/* What a plugin draws has a tint of its own, which is no level. Urgent is stronger. */
+.item.plugin { color: color-mix(in srgb, var(--plugin) 50%, var(--seen)); }
+.item.plugin.new { color: color-mix(in srgb, var(--plugin) 50%, var(--text)); }
+.item.plugin.urgent, .item.urgent { color: color-mix(in srgb, var(--c) 72%, var(--tone)); }
 .icon { flex: none; font: calc(var(--size) * 1.08)/1 Symbols; min-width: 1.15em; max-width: 3em; text-align: center; color: var(--dim); }
 .new > .icon { color: var(--icon); }
 .item.warn:not(.new) > .icon { color: var(--c); }

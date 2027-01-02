@@ -98,3 +98,23 @@ func TestBesideTheDot(t *testing.T) {
 		t.Errorf("when they are gone: %+v", w.win.tip)
 	}
 }
+
+func TestWhatIsFromAPlugin(t *testing.T) {
+	w := drawing(t, drawn("a", "p/pin"), drawn("b", ""), drawn("c", "gone/x"))
+	from := func() (out []bool) {
+		for _, c := range w.win.frames[len(w.win.frames)-1].Topics {
+			out = append(out, c.Plugin)
+		}
+		return out
+	}
+	want(t, "on the bar, if the plugin is there", from(), []bool{true, false, false})
+	for _, it := range []topics.Item{{ID: "one", Text: "1", Renderer: "p/not"}, {ID: "two", Text: "2"}} {
+		if err := w.store.PutItem("lab", it); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w.pass(time.Second)
+	want(t, "a topic is not", from(), []bool{true, false, false, false})
+	w.bar.Click("lab", "", 100)
+	want(t, "but its rows are", []bool{w.win.rows[0].Plugin, w.win.rows[1].Plugin}, []bool{true, false})
+}

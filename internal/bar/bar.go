@@ -68,6 +68,7 @@ type Cell struct {
 	Undo    bool   `json:"undo"`   // it was dismissed, and a click brings it back
 	At      string `json:"at"`     // tv or gear, if it has its place there
 	Beside  bool   `json:"beside"` // it stays beside the dot
+	Plugin  bool   `json:"plugin"` // a plugin draws its card
 	Rows    string `json:"rows"`   // the line under a list: a piece for each row: "0", or if it is new, the first letter of its level
 }
 
@@ -92,6 +93,7 @@ type Row struct {
 	Undo    bool   `json:"undo"` // it was dismissed, and a click brings it back
 	Rows    string `json:"rows"` // of a topic, as in Cell
 	Index   int    `json:"index"`
+	Plugin  bool   `json:"plugin"` // as in Cell
 	buttons string // the names of its actions, one on each line
 	does    string // the actions
 	run     string // stays here, as they do: the page says which row was clicked, never what to run
@@ -367,7 +369,7 @@ func (b *Bar) draw(now time.Time) {
 		}
 		_, running := b.running[v.ID]
 		cells = append(cells, Cell{Running: running, ID: v.ID, Text: v.Text, Icon: v.Icon, Level: v.Level, URL: v.URL, List: v.Items != nil,
-			New: v.New, Stale: v.Stale, Rows: pieces(v), At: b.look.at(v), Beside: b.look.placeOf(v).BesideDot})
+			New: v.New, Stale: v.Stale, Rows: pieces(v), At: b.look.at(v), Beside: b.look.placeOf(v).BesideDot, Plugin: b.fromPlugin(v.Renderer)})
 	}
 	grew := b.grew()
 	if force || len(grew) > 0 || !slices.Equal(cells, b.cells) {
@@ -714,7 +716,7 @@ func (b *Bar) rowsOf(id string) []Row {
 			}
 			if v, ok := find(views, id); ok {
 				rows = append(rows, Row{ID: id, Text: v.Text, URL: v.URL, Icon: v.Icon, Stale: v.Stale, Level: v.Level, New: v.New,
-					Topic: true, List: v.Items != nil, Rows: pieces(v), renderer: v.Renderer})
+					Topic: true, List: v.Items != nil, Rows: pieces(v), Plugin: b.fromPlugin(v.Renderer), renderer: v.Renderer})
 				if v.Items == nil {
 					rows[len(rows)-1] = rows[len(rows)-1].about(v.Detail, v.Since).with(v.Actions, v.URL, v.Run)
 				}
@@ -724,7 +726,9 @@ func (b *Bar) rowsOf(id string) []Row {
 	}
 	v, _ := find(views, id)
 	for i := range v.Items {
-		rows = append(rows, itemRow(v, i))
+		r := itemRow(v, i)
+		r.Plugin = b.fromPlugin(r.renderer)
+		rows = append(rows, r)
 	}
 	return b.withRowUndos(id, rows)
 }

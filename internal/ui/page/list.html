@@ -44,6 +44,7 @@ function render(rows, opened, h) {
     const e = el('div', `item ${level(r.level)}`, r.rows ? mark(r.rows) : el('span', 'dot'), icon(r.icon), el('span', 'text', r.text));
     e.classList.toggle('new', r.new);
     e.classList.toggle('stale', r.stale);
+    e.classList.toggle('plugin', r.plugin);
     e.row = r;
     return e;
   });

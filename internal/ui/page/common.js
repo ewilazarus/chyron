@@ -64,7 +64,7 @@ function cell(t) {
   if (t.undo) return undo(t);
   const e = el('div', `item ${level(t.level)}`, ...(t.new && !t.rows ? [el('span', 'dot')] : []), icon(t.running ? 'f252' : t.icon), el('span', 'text', t.text));
   if (t.rows) e.append(line(t.rows));
-  for (const name of ['new', 'stale']) e.classList.toggle(name, !!t[name]);
+  for (const name of ['new', 'stale', 'plugin']) e.classList.toggle(name, !!t[name]);
   e.topic = t;
   return e;
 }

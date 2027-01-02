@@ -36,6 +36,15 @@ type pinned struct {
 // SetRenderers says how to find a renderer by its name.
 func (b *Bar) SetRenderers(find func(name string) (Renderer, bool)) { b.renderers = find }
 
+// fromPlugin is true if this renderer is there. Without it, an item is as any other.
+func (b *Bar) fromPlugin(renderer string) bool {
+	if renderer == "" || b.renderers == nil {
+		return false
+	}
+	_, ok := b.renderers(renderer)
+	return ok
+}
+
 // drawnBy makes it the card of a renderer, if the item has one that is there. topic is empty for an item on the bar.
 func (b *Bar) drawnBy(name, topic, item string, card Card, of Row, actions []topics.Action) (Card, Row, bool) {
 	if name == "" || b.renderers == nil || b.card.failed == (cardOf{topic, item}) {

@@ -35,7 +35,8 @@ body, .see-through #card { border: 1px solid rgb(var(--ink) / 9%); border-radius
 #card.drawn { inset: 0; width: auto; max-width: none !important; padding: 0; }
 #card.drawn.left { left: 8px; } #card.drawn.right { right: 8px; } #card.drawn.top { top: 8px; } #card.drawn.bottom { bottom: 8px; } /* room for the arrow */
 .drawn > #detail, .drawn > #foot { display: none; }
-iframe { display: block; width: 100%; height: 100%; border: 0; border-radius: calc(var(--radius) - 1px); background: transparent; }
+/* Nothing of the page gets closer to the top than this, whatever it does. See resize. */
+iframe { display: block; width: 100%; height: calc(100% - 8px); margin-top: 8px; border: 0; border-radius: calc(var(--radius) - 1px); background: transparent; }
 #pin { position: absolute; right: 0; top: 0; width: 28px; height: 28px; padding: 0; justify-content: center; background: none; color: var(--dim); } #pin[hidden] { display: none; }
 #pin.on { background: none; color: var(--text); } #pin.pinned { color: var(--brand); }
 #pin > svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; transform: rotate(40deg); transition: transform .15s; }
@@ -221,7 +222,7 @@ function setPinned(on) {
 // Only the last of many wishes counts, and there is one question at a time.
 async function resize(w, h) {
   const busy = wish;
-  wish = [w, h];
+  wish = [w, h + 8]; // the room above the frame
   if (busy) return;
   let asked = null;
   while (wish && wish !== asked) await ask('card', { serial: shown, w: (asked = wish)[0], h: asked[1] });

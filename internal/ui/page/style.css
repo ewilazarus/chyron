@@ -44,6 +44,12 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(-
   border-radius: calc(var(--dot) / 2); box-shadow: inset 0 0 0 1px rgb(var(--ink) / 9%); }
 .tail > .item { flex: none; gap: .6em; height: calc(100% - 6px); max-width: 36em; padding: 0 .8em; }
 .tail > .item { border-radius: 7px; }
+/* The strip ends in half a circle, and its last topic has to stay inside. One that is dragged can get there. */
+.see-through .tail > .item:last-child { --end: calc(var(--dot) / 2 - 3px); border-radius: 7px var(--end) var(--end) 7px; }
+.see-through .right .tail > .item:last-child { border-radius: var(--end) 7px 7px var(--end); }
+.see-through .tail.sorting > .item.held { border-radius: calc(var(--dot) / 2 - 3px); }
+.see-through .tail > .item:last-child > :is(.rows, .left) { right: max(.8em, var(--dot) / 3); }
+.see-through .right .tail > .item:last-child > :is(.rows, .left) { left: max(.8em, var(--dot) / 3); right: .8em; }
 .tail > .item::before { content: ""; position: absolute; inset: -3px -2.5px; }
 .tail > .hot, .tail > .open, .tail > .told { background: rgb(var(--ink) / 8%); }
 .tail > .item > .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

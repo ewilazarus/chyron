@@ -138,7 +138,7 @@ func TestAPinnedCardStays(t *testing.T) {
 	w := drawing(t, drawn("a", "p/pin"), drawn("b", ""))
 	serial := w.pin("a", 100)
 	want(t, "it is no card anymore", w.win.card, Card{})
-	want(t, "at its place", w.win.pins[serial], Rect{4, 1460, 400, 200})
+	want(t, "at its place", w.win.pins[serial], Rect{4, 1433, 400, 227})
 	w.away()
 	want(t, "without the pointer", len(w.win.pins), 1)
 	w.hovers("a", 100)
@@ -147,11 +147,11 @@ func TestAPinnedCardStays(t *testing.T) {
 	want(t, "another card", w.win.card.Detail, "more")
 	w.x, w.y = 200, 1500
 	w.pass(time.Second)
-	want(t, "the pointer on it", w.win.onPin, [3]int{serial, 196, 40})
+	want(t, "the pointer on it", w.win.onPin, [3]int{serial, 196, 67})
 	w.away()
 	want(t, "the pointer left", w.win.onPin, [3]int{serial, -1, -1})
 	w.bar.CardSize(serial, 400, 300)
-	want(t, "it grows away from the bar", w.win.pins[serial], Rect{4, 1360, 400, 300})
+	want(t, "it grows away from the bar", w.win.pins[serial], Rect{4, 1333, 400, 327})
 }
 
 func TestUnpinning(t *testing.T) {
@@ -180,7 +180,7 @@ func TestPinnedCardsJoin(t *testing.T) {
 	w.looks(func(l *Look) { l.Arrows = true })
 	w.itemsAt("bar", map[string]int{"a": 1000, "b": 1090, "c": 2500})
 	c := w.pin("c", 2500)
-	want(t, "alone it is a usual card where the first item is", []any{w.win.pins[c], w.win.marks[c]}, []any{Rect{54, 1455, 400, 208}, Mark{Side: "bottom", Fixed: "l"}})
+	want(t, "alone it is where the first item is", []any{w.win.pins[c], w.win.marks[c]}, []any{Rect{54, 1428, 400, 235}, Mark{Side: "bottom", Tag: 27, Fixed: "l"}})
 	a := w.pin("a", 1000)
 	want(t, "in the order of the items", []any{w.win.pins[a], w.win.marks[a]}, []any{Rect{54, 1428, 400, 235}, Mark{Side: "bottom", Tag: 27, Right: true, Fixed: "l"}})
 	want(t, "the second", []any{w.win.pins[c], w.win.marks[c]}, []any{Rect{454, 1428, 400, 235}, Mark{Side: "bottom", Tag: 27, Left: true}})
@@ -208,15 +208,15 @@ func TestResizingACard(t *testing.T) {
 	a := w.pin("a", 1000)
 	w.away()
 	w.drags(a, "ra", 100, -50)
-	want(t, "the corner", w.win.pins[a], Rect{54, 1405, 500, 258})
+	want(t, "the corner", w.win.pins[a], Rect{54, 1378, 500, 285})
 	w.drags(a, "la", -60, -10)
-	want(t, "the other end stays", w.win.pins[a], Rect{54, 1395, 500, 268})
+	want(t, "the other end stays", w.win.pins[a], Rect{54, 1368, 500, 295})
 	w.bar.CardSize(a, 300, 300)
-	want(t, "its page has no say anymore", w.win.pins[a], Rect{54, 1395, 500, 268})
+	want(t, "its page has no say anymore", w.win.pins[a], Rect{54, 1368, 500, 295})
 	w.drags(a, "r", -5000, 0)
 	want(t, "not too narrow", w.win.pins[a].W, 120)
 	w.drags(a, "ra", 9999, 9999)
-	want(t, "to the edge of the screen, and not too low", []int{w.win.pins[a].X + w.win.pins[a].W, w.win.pins[a].H}, []int{2996, 48})
+	want(t, "to the edge of the screen, and not too low", []int{w.win.pins[a].X + w.win.pins[a].W, w.win.pins[a].H}, []int{2996, 75})
 	w.drags(a, "a", 0, -9999)
 	want(t, "not above the screen", w.win.pins[a].Y, 4)
 	w.looks(func(l *Look) { l.Top, l.Right = true, true })
@@ -333,16 +333,16 @@ func TestPinnedCardsFollowTheBar(t *testing.T) {
 	w.itemsAt("bar", map[string]int{"a": 100})
 	a := w.pin("a", 100)
 	w.looks(func(l *Look) { l.Top = true })
-	want(t, "to the top", w.win.pins[a], Rect{54, 36 + Gap, 400, 200})
+	want(t, "to the top", w.win.pins[a], Rect{54, 36 + Gap, 400, 227})
 	w.looks(func(l *Look) { l.Right = true })
 	want(t, "as far from the TV on the other side", w.win.pins[a].X, 2946-400)
 	w.bar.SetScreen(Rect{3000, 100, 1500, 900})
 	w.pass(time.Second)
-	want(t, "to another screen", w.win.pins[a], Rect{4446 - 400, 100 + 36 + Gap, 400, 200})
+	want(t, "to another screen", w.win.pins[a], Rect{4446 - 400, 100 + 36 + Gap, 400, 227})
 	w.looks(func(l *Look) { l.Top, l.Right = false, false })
 	w.bar.SetScreen(Rect{0, 0, 3000, 1700})
 	w.pass(time.Second)
-	want(t, "and back", w.win.pins[a], Rect{54, 1460, 400, 200})
+	want(t, "and back", w.win.pins[a], Rect{54, 1433, 400, 227})
 }
 
 func TestPinnedCardsStayWhenTheBarFolds(t *testing.T) {
@@ -388,9 +388,9 @@ func TestAPinnedCardWhoseItemIsHidden(t *testing.T) {
 	want(t, "behind +N", []any{w.win.marks[a].Tag, w.win.pins[a].X}, []any{27, 54})
 	w.itemsAt("bar", map[string]int{"a": 1000})
 	w.looks(func(l *Look) { l.Top = true })
-	want(t, "at the top", []any{w.win.pins[a], w.win.marks[a]}, []any{Rect{54, 36 + 1, 400, 208}, Mark{Side: "top", Top: true, Fixed: "l"}})
+	want(t, "at the top", []any{w.win.pins[a], w.win.marks[a]}, []any{Rect{54, 36 + 1, 400, 235}, Mark{Side: "top", Tag: 27, Top: true, Fixed: "l"}})
 	w.looks(func(l *Look) { l.Arrows = false })
-	want(t, "on Windows", w.win.marks[a], Mark{Top: true, Fixed: "l"})
+	want(t, "on Windows", w.win.marks[a], Mark{Tag: 27, Top: true, Fixed: "l"})
 }
 
 func TestACardAndItsItemLightUpTogether(t *testing.T) {
@@ -424,11 +424,11 @@ func TestPinningAtTheDot(t *testing.T) {
 	want(t, "pinned", w.bar.TogglePin(c.Serial), true)
 	w.away()
 	w.pass(time.Minute)
-	want(t, "it stays at the dot", w.win.pins[c.Serial], Rect{4, 1664 - Gap - 200, 400, 200})
+	want(t, "it stays at the dot", w.win.pins[c.Serial], Rect{4, 1664 - Gap - 227, 400, 227})
 	w.looks(func(l *Look) { l.Folded = false })
 	want(t, "and when the bar opens", w.win.pins[c.Serial].W, 400)
 	w.looks(func(l *Look) { l.Folded = true })
-	want(t, "and folds again", w.win.pins[c.Serial], Rect{4, 1664 - Gap - 200, 400, 200})
+	want(t, "and folds again", w.win.pins[c.Serial], Rect{4, 1664 - Gap - 227, 400, 227})
 }
 
 func TestPinnedCardsOfOthersHideWithTheDot(t *testing.T) {
@@ -452,7 +452,7 @@ func TestPinnedCardsOfOthersHideWithTheDot(t *testing.T) {
 	want(t, "nothing to click", len(w.win.pins), 1)
 
 	w.looks(func(l *Look) { l.Folded = false })
-	want(t, "back, as its page wants it", w.win.pins[a], Rect{4, 1560, 300, 100})
+	want(t, "back, as its page wants it", w.win.pins[a], Rect{4, 1533, 300, 127})
 	want(t, "no second one", w.win.card, Card{})
 }
 
@@ -563,4 +563,10 @@ func TestActionsOfAPage(t *testing.T) {
 	w.pass(time.Second)
 	want(t, "only the one there is", len(w.win.links), 2)
 	want(t, "a pinned one stays", len(w.win.pins), 1)
+}
+
+func TestAPinnedCardByItselfHasATitle(t *testing.T) {
+	w := drawing(t, drawn("a", "p/pin"))
+	a := w.pin("a", 100)
+	want(t, "above what the page asked for", []int{w.win.marks[a].Tag, w.win.pins[a].H}, []int{27, 227})
 }

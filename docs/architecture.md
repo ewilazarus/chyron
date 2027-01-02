@@ -127,7 +127,7 @@ moves the bar. On the strip, the page does all of it. Meanwhile the bar holds st
   over for pointing, and a new spare is made.
 - **All pinned cards are one balloon**, in the order of their items. It starts where the first item of the bar is. That is the same place on
   the bar and beside the dot, so nothing jumps when the bar folds. `pinSpots` in `pack.go` is all of that.
-- Each window draws its part of the balloon: `Mark` tells it which sides are joined, and whether it has a line with the name of its item.
+- Each window draws its part of the balloon: `Mark` tells it which sides are joined, and how high the line with the name of its item is.
 - Once the user has resized a card, its page has no say in its size until it is unpinned.
 
 ## Plugins

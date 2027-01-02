@@ -222,8 +222,7 @@ type Bar struct {
 	saveOrder      func([]string)
 	sorting        bool // the user drags an item
 	dimmed         bool
-	marked         Spot                        // the item that looks pointed at because of its pinned card
-	places         map[string]map[string]Place // by page, where the topics are
+	marked         Spot // the item that looks pointed at because of its pinned card
 	hovered        hoverState
 	undos          []*undo
 	swept          *swept
@@ -253,7 +252,7 @@ type Bar struct {
 }
 
 func New(s *topics.Store, w Windows, now func() time.Time) *Bar {
-	b := &Bar{store: s, win: w, now: now, changed: make(chan struct{}, 1), running: map[string]string{}, places: map[string]map[string]Place{}, spots: map[string]Spot{}}
+	b := &Bar{store: s, win: w, now: now, changed: make(chan struct{}, 1), running: map[string]string{}, spots: map[string]Spot{}}
 	b.Changed()
 	return b
 }

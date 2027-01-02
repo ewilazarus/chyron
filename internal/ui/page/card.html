@@ -48,7 +48,7 @@ iframe { display: block; width: 100%; height: calc(100% - 8px); margin-top: 8px;
 #tag > .icon:empty { display: none; }
 #card.tagged { padding-top: var(--tag); }
 #tag { transition: color .15s; }
-.joined > #tag:not(#card.lit > #tag) { color: var(--dim); }
+.tagged > #tag:not(#card.lit > #tag) { color: var(--dim); }
 #card.dim { filter: brightness(.75); } .light #card.dim { filter: brightness(.9); }
 /* Cards that touch are one balloon. Each draws its part, and the one on the right has the line between them. */
 body.after, .see-through .after #card { border-top-left-radius: 0; border-bottom-left-radius: 0; }

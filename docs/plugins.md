@@ -186,8 +186,8 @@ milliseconds) and `actions`, which are only the names. Links and commands stay w
 - `chyron.resize` changes the size while the card is open. A card has at least 120 × 40 pixels, with the empty ones, and at most the screen.
 - **The user can resize a pinned card.** From then on `resize` does nothing until it is unpinned. So let the page fit any size, and draw again on
   the `resize` event of `window` if you need to.
-- With `"pin": true`, the pin is in the top right corner. Keep 28 pixels from the right and 20 from the top of your page free of anything important.
-- Pinned cards are side by side, and equally high. Chyron puts the icon and text of the item above each, so your page doesn't have to repeat them.
+- With `"pin": true`, the pin is in the top right corner. Until the card is pinned, it covers 28 pixels from the right and 20 from the top of your page, so keep those free of anything important.
+- Chyron puts the icon and text of the item above every pinned card, so your page doesn't have to repeat them. Several are side by side, and equally high.
 - Pins and sizes are kept when Chyron restarts, as long as the item is there.
 
 **Where the item goes is up to the user**, and a plugin can't ask for it. There is no page for it in the settings yet. Quit Chyron, and add this to

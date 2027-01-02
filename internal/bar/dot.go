@@ -128,7 +128,6 @@ func (b *Bar) hideTip(slowly bool) {
 		b.win.PointTip(-1, -1)
 	}
 	b.tip, b.tipRect, b.inTip, b.tucked = nil, Rect{}, false, nil
-	delete(b.places, "tip")
 	b.win.HideTip(slowly)
 }
 

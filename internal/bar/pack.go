@@ -14,7 +14,7 @@ import (
 // Mark is how a pinned card looks at its place.
 type Mark struct {
 	Side  string `json:"side"`  // where its window has room for an arrow. Only the card that isn't pinned has one
-	Tag   int    `json:"tag"`   // the height of a line at its top with the icon and the text of its item, or 0
+	Tag   int    `json:"tag"`   // the height of a line at its top with the icon and the text of its item, which every pinned card has
 	Left  bool   `json:"left"`  // another card of the pack is there
 	Right bool   `json:"right"` // and there
 	Top   bool   `json:"top"`   // the bar is above it
@@ -80,20 +80,6 @@ func (b *Bar) placePins() {
 	}
 }
 
-// outOfSight says whether the item of a card can't be seen: it is behind "+N", or not beside the dot.
-func (b *Bar) outOfSight(of cardOf) bool {
-	page := "bar"
-	if b.look.Folded {
-		page = "tip"
-		if b.tip == nil || len(b.tip.Topics) == 0 {
-			return true
-		}
-	}
-	places := b.places[page]
-	_, there := places[cmp.Or(of.topic, of.item)]
-	return places != nil && !there // or the page is still drawing
-}
-
 // pinSpots is where these cards go. Those that don't show get an empty place. It is not ok if there isn't room for all.
 func (b *Bar) pinSpots(pins []*pinned) ([]pinSpot, bool) {
 	spots, all, widths := make([]pinSpot, len(pins)), []int{}, map[int]int{}
@@ -118,16 +104,13 @@ func (b *Bar) pinSpots(pins []*pinned) ([]pinSpot, bool) {
 		return slices.IndexFunc(b.views, func(v topics.View) bool { return v.ID == id })
 	}
 	slices.SortStableFunc(all, func(i, j int) int { return order(i) - order(j) })
-	side, x, tag := "bottom", room.X, 0
+	side, x, tag := "bottom", room.X, b.tagHeight()
 	if b.look.Top {
 		side = "top"
 	}
 	if b.look.Right {
 		slices.Reverse(all)
 		x += room.W - sum
-	}
-	if len(all) > 1 || len(all) == 1 && b.outOfSight(pins[all[0]].card.of()) {
-		tag = b.tagHeight()
 	}
 	h = min(h+tag, max(room.H, minCardH+tag))
 	y := room.Y

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"reflect"
 	"slices"
 	"testing"
 
@@ -26,7 +27,7 @@ func TestFlags(t *testing.T) {
 		"bad edge":   {[]string{"-edge", "left"}, base, base, true},
 	} {
 		got, _, err := flags(c.args, c.from)
-		if (err != nil) != c.bad || !c.bad && got != c.want {
+		if (err != nil) != c.bad || !c.bad && !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: %+v, %v", name, got, err)
 		}
 	}

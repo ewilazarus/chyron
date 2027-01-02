@@ -1,0 +1,72 @@
+package bar
+
+import (
+	"slices"
+	"strings"
+
+	"github.com/ewilazarus/chyron/internal/topics"
+)
+
+// PluginPlace is where the user wants the items of a plugin. At is tv or gear for that end of the bar, and anything else is in
+// line with the others. Beside the dot they stay for as long as they are there, seen or not.
+type PluginPlace struct {
+	At        string
+	BesideDot bool
+}
+
+// The bar from the TV to the gear. "+N" is before the last one.
+const (
+	atTV = iota
+	urgent
+	inLine
+	atGear
+)
+
+func (l Look) placeOf(v topics.View) PluginPlace {
+	if v.Items != nil || v.Renderer == "" {
+		return PluginPlace{}
+	}
+	plugin, _, _ := strings.Cut(v.Renderer, "/")
+	return l.Places[plugin]
+}
+
+func (l Look) zone(v topics.View) int {
+	switch at := l.placeOf(v).At; {
+	case at == "tv":
+		return atTV
+	case at == "gear":
+		return atGear
+	case v.Level == "urgent":
+		return urgent
+	}
+	return inLine
+}
+
+// order is from the TV to the gear. What came first is next to the TV, or to the gear if it belongs there.
+func (l Look) order(views []topics.View) {
+	slices.SortStableFunc(views, func(p, q topics.View) int { return l.zone(p) - l.zone(q) })
+	if i := slices.IndexFunc(views, func(v topics.View) bool { return l.zone(v) == atGear }); i >= 0 {
+		slices.Reverse(views[i:])
+	}
+}
+
+// at is the end of the bar for the page; empty is in line.
+func (l Look) at(v topics.View) string { return [...]string{atTV: "tv", atGear: "gear"}[l.zone(v)] }
+
+// hides is the order in which the topics of these zones go behind "+N": the newest first, and those at the ends last.
+func hides(zones []int) []int {
+	out := []int{}
+	for _, zone := range []int{inLine, urgent, atGear, atTV} {
+		of := []int{}
+		for i, z := range zones {
+			if z == zone {
+				of = append(of, i)
+			}
+		}
+		if zone != atGear { // there, the newest is the first one
+			slices.Reverse(of)
+		}
+		out = append(out, of...)
+	}
+	return out
+}

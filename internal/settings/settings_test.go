@@ -3,7 +3,9 @@ package settings
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -11,7 +13,7 @@ func TestDefaults(t *testing.T) {
 	got, err := Load(filepath.Join(t.TempDir(), "none.json"))
 	want := Settings{Edge: "bottom", Height: 40, Margin: 14, TextSize: 13.5, ShowEmpty: true, ShowUrgent: true, Glow: true, GlowRepeat: true, GlowEvery: 30, OverFullScreen: runtime.GOOS == "darwin",
 		Shortcut: "Ctrl+OptionOrAlt+Shift+T", Port: 7788, Theme: "dark", Side: "left"}
-	if err != nil || got != want {
+	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, %v", got, err)
 	}
 }
@@ -23,7 +25,7 @@ func TestSaveAndLoad(t *testing.T) {
 	if err := want.Save(path); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := Load(path); err != nil || got != want {
+	if got, err := Load(path); err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, %v", got, err)
 	}
 }
@@ -40,7 +42,7 @@ func TestABrokenFileGivesTheDefaults(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 	os.WriteFile(path, []byte(`{"height": 50, "edge"`), 0o600)
 	got, err := Load(path)
-	if err == nil || got != Default() {
+	if err == nil || !reflect.DeepEqual(got, Default()) {
 		t.Errorf("got %+v, %v", got, err)
 	}
 }
@@ -115,7 +117,7 @@ func TestOneBadValueDoesNotResetTheOthers(t *testing.T) {
 			if err == nil {
 				t.Error("nothing said")
 			}
-			if got != want {
+			if !reflect.DeepEqual(got, want) {
 				t.Errorf("got %+v, want %+v", got, want)
 			}
 			// The next start has to find the good values too, and the next save must not lose the bad ones.
@@ -145,5 +147,28 @@ func TestAThemeThatDoesNotExist(t *testing.T) {
 	os.WriteFile(path, []byte(`{"theme":"pink","height":40}`), 0o600)
 	if s, err := Load(path); err == nil || s.Theme != "dark" || s.Height != 40 {
 		t.Errorf("got %+v, %v", s, err)
+	}
+}
+
+func TestPlugins(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	os.WriteFile(path, []byte(`{"edge":"top","plugins":{"a":{"place":"gear","beside_dot":true},"b":{"place":"roof","beside_dot":true},"c":{}}}`), 0o600)
+	s, err := Load(path)
+	if err == nil || !strings.Contains(err.Error(), "roof") {
+		t.Error(err)
+	}
+	if s.Edge != "top" || s.Plugins["a"] != (Plugin{"gear", true}) || s.Plugins["b"] != (Plugin{"line", true}) || len(s.Plugins) != 3 {
+		t.Errorf("%+v", s)
+	}
+	l := NewLive(path, s, s, System{Show: func(Settings) {}})
+	before := l.Get()
+	if err := l.Edit(func(s *Settings) error { s.Plugins["a"] = Plugin{Place: "tv"}; s.Plugins["d"] = Plugin{}; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if before.Plugins["a"].Place != "gear" || len(before.Plugins) != 3 {
+		t.Error("the settings in use were changed in place")
+	}
+	if saved, err := Load(path); err != nil || saved.Plugins["a"].Place != "tv" || len(saved.Plugins) != 4 {
+		t.Errorf("saved: %+v %v", saved.Plugins, err)
 	}
 }

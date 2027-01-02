@@ -3,6 +3,7 @@ package settings
 import (
 	"errors"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 )
@@ -69,10 +70,10 @@ func TestAChangeAppliesAndIsSaved(t *testing.T) {
 	if err := l.Change(s); err != nil {
 		t.Fatal(err)
 	}
-	if sys.port != 9000 || !sys.network || sys.shortcut != "Ctrl+Shift+Y" || !sys.login || sys.shown != s || l.Get() != s {
+	if sys.port != 9000 || !sys.network || sys.shortcut != "Ctrl+Shift+Y" || !sys.login || !reflect.DeepEqual(sys.shown, s) || !reflect.DeepEqual(l.Get(), s) {
 		t.Errorf("applied %+v", sys)
 	}
-	if saved, _ := Load(path); saved != s {
+	if saved, _ := Load(path); !reflect.DeepEqual(saved, s) {
 		t.Errorf("saved %+v", saved)
 	}
 }
@@ -86,10 +87,10 @@ func TestARefusedChangeLeavesEverythingAsItWas(t *testing.T) {
 		if err := l.Change(s); err == nil || err.Error() != what+" refused" {
 			t.Errorf("%s: error %v", what, err)
 		}
-		if sys.port != 7788 || sys.shortcut != Default().Shortcut || sys.login || l.Get() != Default() {
+		if sys.port != 7788 || sys.shortcut != Default().Shortcut || sys.login || !reflect.DeepEqual(l.Get(), Default()) {
 			t.Errorf("%s: left %+v", what, sys)
 		}
-		if saved, _ := Load(path); saved != Default() {
+		if saved, _ := Load(path); !reflect.DeepEqual(saved, Default()) {
 			t.Errorf("%s: saved %+v", what, saved)
 		}
 	}
@@ -115,14 +116,14 @@ func TestCommandLineFlagsAreNotSaved(t *testing.T) {
 	}
 	want := Default()
 	want.Height = 40
-	if saved, _ := Load(path); saved != want {
+	if saved, _ := Load(path); !reflect.DeepEqual(saved, want) {
 		t.Errorf("saved %+v", saved)
 	}
 	s.Edge = "bottom"
 	s.Port = 9998
 	l.Change(s)
 	want.Port = 9998
-	if saved, _ := Load(path); saved != want {
+	if saved, _ := Load(path); !reflect.DeepEqual(saved, want) {
 		t.Errorf("then saved %+v", saved)
 	}
 }
@@ -138,7 +139,7 @@ func TestShowCanReadTheNewSettings(t *testing.T) {
 	go func() { done <- l.Change(s) }()
 	select {
 	case now := <-got:
-		if now != s {
+		if !reflect.DeepEqual(now, s) {
 			t.Errorf("got %+v", now)
 		}
 	case <-time.After(2 * time.Second):

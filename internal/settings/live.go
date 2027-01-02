@@ -2,6 +2,7 @@ package settings
 
 import (
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"sync"
@@ -44,6 +45,7 @@ func (l *Live) Edit(f func(*Settings) error) error {
 	defer l.mu.Unlock()
 	old := l.Get()
 	s := old
+	s.Plugins = maps.Clone(old.Plugins) // the windows may be reading the other one
 	if err := f(&s); err != nil {
 		return err
 	}
@@ -98,7 +100,7 @@ func (l *Live) Edit(f func(*Settings) error) error {
 func merge(stored, old, new Settings) Settings {
 	to, was, is := reflect.ValueOf(&stored).Elem(), reflect.ValueOf(old), reflect.ValueOf(new)
 	for i := range to.NumField() {
-		if !was.Field(i).Equal(is.Field(i)) {
+		if !reflect.DeepEqual(was.Field(i).Interface(), is.Field(i).Interface()) {
 			to.Field(i).Set(is.Field(i))
 		}
 	}

@@ -41,6 +41,8 @@ type Look struct {
 	TextSize float64
 	Arrows   bool // cards can have one, which takes transparent windows
 
+	Places map[string]PluginPlace // by plugin
+
 	Stay       bool          // also when there is nothing to show
 	HideUrgent bool          // not beside the dot, unless the pointer is there
 	Never      bool          // nothing glows, and the dot sends out no ripples
@@ -63,8 +65,10 @@ type Cell struct {
 	Grew    bool   `json:"grew"`
 	Quiet   bool   `json:"-"` // true once, when the user made it new
 	Running bool   `json:"running"`
-	Undo    bool   `json:"undo"` // it was dismissed, and a click brings it back
-	Rows    string `json:"rows"` // the line under a list: a piece for each row: "0", or if it is new, the first letter of its level
+	Undo    bool   `json:"undo"`   // it was dismissed, and a click brings it back
+	At      string `json:"at"`     // tv or gear, if it has its place there
+	Beside  bool   `json:"beside"` // it stays beside the dot
+	Rows    string `json:"rows"`   // the line under a list: a piece for each row: "0", or if it is new, the first letter of its level
 }
 
 type Frame struct {
@@ -173,7 +177,7 @@ type Bar struct {
 	serial  int
 	frame   int               // the serial of the last one
 	running map[string]string // topics whose command is running, and what was clicked
-	views   []topics.View     // as drawn, urgent ones first
+	views   []topics.View     // as drawn, from the TV to the gear
 	cells   []Cell
 	behind  []string // ids behind "+N"
 
@@ -301,7 +305,7 @@ func (b *Bar) draw(now time.Time) {
 	}
 	b.drawn = now
 	b.views, b.next = b.store.State()
-	slices.SortStableFunc(b.views, func(p, q topics.View) int { return rank(p) - rank(q) })
+	b.look.order(b.views)
 	b.views = b.withUndos(b.views)
 	force, news := b.force, ""
 	b.force, b.soon = false, false
@@ -323,12 +327,12 @@ func (b *Bar) draw(now time.Time) {
 	cells := []Cell{}
 	for _, v := range b.views {
 		if b.undoOf(v.ID) != nil {
-			cells = append(cells, Cell{ID: v.ID, Text: v.Text, Level: v.Level, Undo: true})
+			cells = append(cells, Cell{ID: v.ID, Text: v.Text, Level: v.Level, Undo: true, At: b.look.at(v)})
 			continue
 		}
 		_, running := b.running[v.ID]
 		cells = append(cells, Cell{Running: running, ID: v.ID, Text: v.Text, Icon: v.Icon, Level: v.Level, URL: v.URL, List: v.Items != nil,
-			New: v.New, Stale: v.Stale, Rows: pieces(v)})
+			New: v.New, Stale: v.Stale, Rows: pieces(v), At: b.look.at(v), Beside: b.look.placeOf(v).BesideDot})
 	}
 	grew := b.grew()
 	if force || len(grew) > 0 || !slices.Equal(cells, b.cells) {
@@ -408,19 +412,16 @@ func (b *Bar) markRows(id string) {
 	b.refresh(More) // which may have it too
 }
 
-func rank(v topics.View) int {
-	if v.Level == "urgent" {
-		return 0
-	}
-	return 1
-}
-
 // Fit answers the page, which measured the topics of a frame. It is false if there is a newer frame by now.
 func (b *Bar) Fit(serial int, widths []int, more, space int) (Layout, bool) {
 	if serial != b.frame || len(widths) != len(b.cells) || len(b.views) != len(b.cells) {
 		return Layout{}, false
 	}
-	shown, hidden := Fit(widths, b.views, more, space)
+	zones := []int{}
+	for _, v := range b.views {
+		zones = append(zones, b.look.zone(v))
+	}
+	shown, hidden := Fit(widths, zones, more, space)
 	l := Layout{Shown: shown, Hidden: len(hidden)}
 	b.behind = nil
 	for _, i := range hidden {
@@ -433,8 +434,9 @@ func (b *Bar) Fit(serial int, widths []int, more, space int) (Layout, bool) {
 }
 
 // Fit says which topics fit side by side. The others go behind a "+N" of the given width: first what can't fit anyway, and
-// then the newest. What is on the bar stays there, and when it goes, what has waited longest comes. Urgent ones go last.
-func Fit(widths []int, views []topics.View, more, space int) (shown, hidden []int) {
+// then the newest. What is on the bar stays there, and when it goes, what has waited longest comes. Urgent ones go later,
+// and last those with a place at an end.
+func Fit(widths, zones []int, more, space int) (shown, hidden []int) {
 	total := 0
 	for _, w := range widths {
 		total += w
@@ -448,12 +450,10 @@ func Fit(widths []int, views []topics.View, more, space int) (shown, hidden []in
 				total -= w
 			}
 		}
-		for _, urgent := range []bool{false, true} {
-			for i := len(widths) - 1; i >= 0 && total > space; i-- {
-				if !out[i] && (views[i].Level == "urgent") == urgent {
-					out[i] = true
-					total -= widths[i]
-				}
+		for _, i := range hides(zones) {
+			if !out[i] && total > space {
+				out[i] = true
+				total -= widths[i]
 			}
 		}
 	}

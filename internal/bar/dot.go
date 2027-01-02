@@ -12,7 +12,7 @@ const (
 )
 
 // Tip is what shows beside the dot: a strip of topics, which can be clicked as on the bar. What is urgent is there by
-// itself until it was seen (unless the user turned that off), and the rest of what is new once the pointer was on the dot. Without topics it says so.
+// itself until it was seen (unless the user turned that off), so are the items of plugins for which the user wants that, and the rest of what is new once the pointer was on the dot. Without topics it says so.
 type Tip struct {
 	Serial int    `json:"serial"`
 	Topics []Cell `json:"topics"`
@@ -85,7 +85,7 @@ func (b *Bar) label(now time.Time) time.Duration {
 		}
 		cells := []Cell{}
 		for _, c := range b.cells { // what was clicked keeps its place while the pointer is there
-			if c.New && (all || c.Level == "urgent" && !b.look.HideUrgent) || slices.Contains(b.shown, c.ID) || c.Undo {
+			if c.New && (all || c.Level == "urgent" && !b.look.HideUrgent) || slices.Contains(b.shown, c.ID) || c.Undo || c.Beside {
 				cells = append(cells, c)
 			}
 		}

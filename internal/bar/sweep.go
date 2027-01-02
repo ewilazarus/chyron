@@ -18,9 +18,9 @@ type swept struct {
 	held bool      // the pointer was on the TV then
 }
 
-// DismissSeen dismisses everything that isn't new, also in topics.
+// DismissSeen dismisses everything that isn't new, also in topics. What has a place at an end of the bar stays.
 func (b *Bar) DismissSeen() {
-	gone := b.store.DismissSeen(nil)
+	gone := b.store.DismissSeen(func(v topics.View) bool { return b.look.at(v) != "" })
 	if len(gone) == 0 {
 		return
 	}

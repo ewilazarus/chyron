@@ -501,14 +501,14 @@ func TestCoveredByAFullScreenApp(t *testing.T) {
 }
 
 func TestFit(t *testing.T) {
-	v := func(kinds string) []topics.View { // s seen, n new, u urgent and seen, U urgent and new
-		out := []topics.View{}
+	v := func(kinds string) []int { // s seen, n new, u urgent and seen, U urgent and new
+		out := []int{}
 		for _, k := range kinds {
 			view := topics.View{New: k == 'n' || k == 'U'}
 			if k == 'u' || k == 'U' {
 				view.Level = "urgent"
 			}
-			out = append(out, view)
+			out = append(out, Look{}.zone(view))
 		}
 		return out
 	}

@@ -69,7 +69,7 @@ function cell(t) {
   return e;
 }
 // The strip beside the dot is what is left of the bar when it is folded. The answer is its width. When there is no
-// room for all, the newest go first and the urgent ones last, as on the bar.
+// room for all, the newest go first, then those that are always there, and the urgent ones last.
 function strip(e, topics, space) {
   const cells = topics.map(cell), more = cell({ id: '+', text: '', new: true, level: 'urgent' });
   more.firstChild.remove();
@@ -77,7 +77,7 @@ function strip(e, topics, space) {
   e.classList.add('tail');
   e.replaceChildren(...cells);
   for (let n = 1; e.offsetWidth > space && cells.length > 1; n++) {
-    const i = cells.findLastIndex(c => c.topic.level !== 'urgent');
+    const plain = cells.findLastIndex(c => c.topic.level !== 'urgent' && !c.topic.beside), i = plain < 0 ? cells.findLastIndex(c => c.topic.level !== 'urgent') : plain;
     const [gone] = cells.splice(Math.max(i, 0), 1);
     gone.remove();
     e.tucked.unshift(gone.topic.id);

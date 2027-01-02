@@ -55,6 +55,12 @@ func (a *app) dotDropped(x, y int) {
 
 func (a *app) barPressed() { a.run(a.bar.PressBar) }
 
+// barSorting is for an item that is dragged along the bar, to another place among its neighbours. The page moves it.
+func (a *app) barSorting() {
+	a.run(a.bar.PressSort)
+	call(a.win.bar, "sortFrom")
+}
+
 // barDropped sends the bar to the nearest edge, top or bottom. x and y are the pointer.
 func (a *app) barDropped(x, y int) {
 	defer a.run(a.bar.Release)

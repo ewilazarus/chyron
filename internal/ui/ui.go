@@ -30,6 +30,7 @@ type Config struct {
 	Plugins      *plugins.Set
 	Path         string // of the settings file; the log is beside it
 	PinsPath     string // of the file with the pinned cards
+	OrderPath    string // of the file with the order that the user gave to items
 	Version      string // empty if this isn't a release
 	Stored, Used settings.Settings
 	Listen       func(port int, network bool) error
@@ -63,6 +64,7 @@ type app struct {
 	posted      atomic.Bool // something was, so the cards may have more to read
 	rippleReady atomic.Bool
 	dragging    atomic.Bool
+	sorts       atomic.Bool // the pointer is on an item that can be dragged along the bar
 	running     atomic.Bool
 	updating    atomic.Bool
 	settings    atomic.Pointer[application.WebviewWindow]
@@ -111,6 +113,15 @@ func Run(c Config) error {
 	a.bar.KeepPins(pins, func(pins []bar.SavedPin) {
 		if err := disk.WriteJSON(c.PinsPath, pins); err != nil {
 			log.Println("save pinned cards:", err)
+		}
+	})
+	var order []string
+	if err := disk.ReadJSON(c.OrderPath, &order); err != nil {
+		log.Println("starting without the order of the items:", err)
+	}
+	a.bar.KeepOrder(order, func(ids []string) {
+		if err := disk.WriteJSON(c.OrderPath, ids); err != nil {
+			log.Println("save the order of the items:", err)
 		}
 	})
 	c.Store.OnChange(func() { a.posted.Store(true); a.bar.Changed(); a.kick() })

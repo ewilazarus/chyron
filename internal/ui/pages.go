@@ -154,6 +154,13 @@ func (a *app) pages() http.Handler {
 		return nil
 	})
 	on("drop", func(func(string) string) any { a.run(a.bar.DropPin); return nil })
+	on("sorts", func(get func(string) string) any { a.sorts.Store(get("on") != ""); return nil })
+	on("sort", func(get func(string) string) any { // without ids, it is back where it was
+		var ids []string
+		json.Unmarshal([]byte(get("ids")), &ids)
+		a.run(func() { a.bar.Sort(ids); a.bar.Release() })
+		return nil
+	})
 	on("drag", func(get func(string) string) any { go a.drag(get("page") == "bar"); return nil })
 	on("tip", func(get func(string) string) any {
 		a.run(func() {

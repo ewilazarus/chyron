@@ -1,0 +1,91 @@
+package bar
+
+import (
+	"slices"
+	"testing"
+	"time"
+)
+
+func sorting(t *testing.T, right bool, saved ...string) (*world, *[]string) {
+	w := placed(t, right, false)
+	last := &[]string{}
+	w.bar.KeepOrder(saved, func(ids []string) { *last = slices.Clone(ids) })
+	for _, id := range []string{"t1", "t2", "t3"} {
+		w.put(from(id, "first"))
+	}
+	w.put(from("a", ""))
+	w.put(from("b", ""))
+	for _, id := range []string{"g1", "g2", "g3"} {
+		w.put(from(id, "end"))
+	}
+	w.pass(time.Second)
+	return w, last
+}
+
+func TestTheUserSortsWhatHasAPlace(t *testing.T) {
+	for _, right := range []bool{false, true} {
+		w, saved := sorting(t, right)
+		want(t, "as they came", w.win.texts(), "t1, t2, t3, a, b, g3, g2, g1")
+		w.bar.Sort([]string{"t3", "t1", "t2"})
+		w.pass(time.Second)
+		want(t, "next to the TV", w.win.texts(), "t3, t1, t2, a, b, g3, g2, g1")
+		w.bar.Sort([]string{"g1", "g3", "g2"})
+		w.pass(time.Second)
+		want(t, "next to the gear", w.win.texts(), "t3, t1, t2, a, b, g1, g3, g2")
+		w.put(from("t4", "first"))
+		w.put(from("g4", "end"))
+		w.pass(time.Second)
+		want(t, "new ones are the last", w.win.texts(), "t3, t1, t2, t4, a, b, g4, g1, g3, g2")
+
+		again, _ := sorting(t, right, *saved...)
+		want(t, "after a restart", again.win.texts(), "t3, t1, t2, a, b, g1, g3, g2")
+	}
+}
+
+func TestAnItemThatComesBackHasItsPlace(t *testing.T) {
+	w, _ := sorting(t, false)
+	w.bar.Sort([]string{"t3", "t1", "t2"})
+	w.store.Delete("t1")
+	w.pass(time.Second)
+	w.bar.Sort([]string{"t2", "t3"})
+	w.pass(time.Second)
+	want(t, "without it", w.win.texts(), "t2, t3, a, b, g3, g2, g1")
+	w.put(from("t1", "first"))
+	w.pass(time.Second)
+	want(t, "between them again", w.win.texts(), "t2, t1, t3, a, b, g3, g2, g1")
+}
+
+func TestSortingWhatShows(t *testing.T) {
+	w, _ := sorting(t, false)
+	w.bar.Sort([]string{"t3", "t1"}) // t2 is behind "+N"
+	w.pass(time.Second)
+	want(t, "the others keep their places", w.win.texts(), "t3, t2, t1, a, b, g3, g2, g1")
+	for _, ids := range [][]string{{"b", "a"}, {"g1", "t1"}, {"t1", "t1"}, {"t1", "gone"}, {}} {
+		w.bar.Sort(ids)
+		w.pass(time.Second)
+		want(t, "not these", w.win.texts(), "t3, t2, t1, a, b, g3, g2, g1")
+	}
+}
+
+func TestTheBarHoldsStillWhileTheUserSorts(t *testing.T) {
+	w, _ := sorting(t, false)
+	w.bar.PressSort()
+	w.put(from("t4", "first"))
+	w.pass(10 * time.Second)
+	want(t, "nothing new", w.win.texts(), "t1, t2, t3, a, b, g3, g2, g1")
+	w.bar.Sort([]string{"t2", "t1", "t3"})
+	w.bar.Release()
+	w.pass(time.Second)
+	want(t, "until it is over", w.win.texts(), "t2, t1, t3, t4, a, b, g3, g2, g1")
+}
+
+func TestOldItemsAreForgottenInTheEnd(t *testing.T) {
+	old := []string{}
+	for i := range 2 * mostSorted {
+		old = append(old, string(rune(0x4e00+i)))
+	}
+	w, saved := sorting(t, false, old...)
+	w.bar.Sort([]string{"t2", "t1", "t3"})
+	want(t, "not more than this", len(*saved), mostSorted)
+	want(t, "and not those that are there", slices.Contains(*saved, "t2"), true)
+}

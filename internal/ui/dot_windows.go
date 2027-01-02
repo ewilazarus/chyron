@@ -50,13 +50,17 @@ func (a *app) drag(isBar bool) {
 	}
 	var r struct{ Left, Top, Right, Bottom int32 }
 	getWindowRect.Call(h, uintptr(unsafe.Pointer(&r)))
-	from, moved := at(), false
+	from, moved, sorts := at(), false, isBar && a.sorts.Load()
 	for {
 		if down, _, _ := getAsyncKeyState.Call(button); down&0x8000 == 0 {
 			break
 		}
 		p := at()
 		x, y := p.X-from.X, p.Y-from.Y
+		if !moved && sorts && x*x+y*y >= 25 && x*x > y*y {
+			a.barSorting() // the page does the rest
+			return
+		}
 		if !moved && x*x+y*y >= 25 {
 			moved = true
 			if isBar {

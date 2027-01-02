@@ -60,7 +60,7 @@ func Nearest(screens []Screen, x, y int) (s Screen, top, right bool) {
 // bar, which grows out of it.
 func (b *Bar) PressDot() { b.pressed = true; b.label(b.now()) }
 func (b *Bar) DragDot()  { b.dragged = true; b.label(b.now()) }
-func (b *Bar) Release()  { b.pressed, b.dragged, b.over = false, false, b.now() }
+func (b *Bar) Release()  { b.pressed, b.dragged, b.sorting, b.over = false, false, false, b.now() }
 
 // PressBar is the start of dragging the bar, until Release.
 func (b *Bar) PressBar() { b.pressed = true; b.NoCard(); b.closeList() }

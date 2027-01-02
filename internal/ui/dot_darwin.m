@@ -13,7 +13,7 @@ static void seeThrough(NSView *view) {
 // The dot and the bar are dragged here and not by their pages, so that they follow the pointer without delay.
 static void follow(NSWindow *dot, NSWindow *bar) {
 	static NSWindow *pressed;
-	static BOOL moved;
+	static BOOL moved, sorts, sorting;
 	static NSPoint from, origin;
 	static NSRect home;
 	[NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown | NSEventMaskLeftMouseDragged | NSEventMaskLeftMouseUp
@@ -24,7 +24,8 @@ static void follow(NSWindow *dot, NSWindow *bar) {
 			if (event.type == NSEventTypeLeftMouseDown) {
 				if (event.modifierFlags & NSEventModifierFlagControl) return event; // a right-click
 				pressed = w;
-				moved = NO;
+				moved = sorting = NO;
+				sorts = w == bar && barSorts();
 				from = at;
 				origin = w.frame.origin;
 				home = w.screen.frame;
@@ -33,7 +34,13 @@ static void follow(NSWindow *dot, NSWindow *bar) {
 				return nil;
 			}
 			if (pressed != w) return event;
+			if (sorting) return event; // its page moves the item
 			if (event.type == NSEventTypeLeftMouseDragged) {
+				if (!moved && sorts && hypot(at.x - from.x, at.y - from.y) >= 5 && fabs(at.x - from.x) > fabs(at.y - from.y)) {
+					sorting = YES;
+					barSorting();
+					return event;
+				}
 				if (!moved && hypot(at.x - from.x, at.y - from.y) >= 5) {
 					moved = YES;
 					if (w == bar) barPressed();

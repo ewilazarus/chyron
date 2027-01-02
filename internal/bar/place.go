@@ -49,10 +49,17 @@ func (l Look) zone(v topics.View) int {
 	return inLine
 }
 
-// order is from the TV to the gear. What came first is next to the TV, or to the gear if it belongs there.
-func (l Look) order(views []topics.View) {
+// order is from the TV to the gear. What came first is next to the TV, or to the gear if it belongs there, unless the user has
+// sorted the items there.
+func (l Look) order(views []topics.View, sorted []string) {
 	slices.SortStableFunc(views, func(p, q topics.View) int { return l.zone(p) - l.zone(q) })
+	if i := slices.IndexFunc(views, func(v topics.View) bool { return l.zone(v) != atTV }); i >= 0 {
+		bySorted(views[:i], sorted)
+	} else {
+		bySorted(views, sorted)
+	}
 	if i := slices.IndexFunc(views, func(v topics.View) bool { return l.zone(v) == atGear }); i >= 0 {
+		bySorted(views[i:], sorted)
 		slices.Reverse(views[i:])
 	}
 }

@@ -214,7 +214,10 @@ type Bar struct {
 	pins           []*pinned
 	waiting, saved []SavedPin // see savepins.go
 	save           func([]SavedPin)
-	grab           *grab // while the user drags an edge
+	grab           *grab    // while the user drags an edge
+	sorted         []string // see sort.go
+	saveOrder      func([]string)
+	sorting        bool // the user drags an item
 	dimmed         bool
 	marked         Spot                        // the item that looks pointed at because of its pinned card
 	places         map[string]map[string]Place // by page, where the topics are
@@ -327,7 +330,7 @@ func (b *Bar) Tick(pointer func() (x, y int)) time.Duration {
 
 // held is true while the pointer moves over the bar: a click must hit what the user saw.
 func (b *Bar) held(now time.Time) bool {
-	return (b.inBar && !b.look.Folded || b.inTip || b.inLists()) && now.Sub(b.moved) < hold
+	return b.sorting || (b.inBar && !b.look.Folded || b.inTip || b.inLists()) && now.Sub(b.moved) < hold
 }
 
 // Scrolled is as good as a moved pointer: somebody is reading.
@@ -340,7 +343,7 @@ func (b *Bar) draw(now time.Time) {
 	}
 	b.drawn = now
 	b.views, b.next = b.store.State()
-	b.look.order(b.views)
+	b.look.order(b.views, b.sorted)
 	b.views = b.withUndos(b.views)
 	force, news := b.force, ""
 	b.force, b.soon = false, false

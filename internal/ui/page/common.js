@@ -132,6 +132,7 @@ function markCard(s = carded) {
 // Go sends the pointer, because hovering doesn't reach a window without focus. x is -1 when it left.
 let button = null; // of an action, on a card
 let hot = null, hand = 0, px = -1, py = -1;
+let hovered = () => {}; // the bar has its own
 function pointer(x, y) {
   [px, py] = [x, y];
   const at = x >= 0 ? document.elementFromPoint(x, y) : null, hit = at?.closest('.item') ?? null;
@@ -144,6 +145,7 @@ function pointer(x, y) {
     hit?.classList.add('hot');
     hot = hit;
   }
+  hovered(hit);
   tellSpot(hit);
   const b = at?.closest('.act') ?? null;
   if (b === button) return;

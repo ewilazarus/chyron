@@ -40,6 +40,19 @@ func dotDragged() { go dragged.dotDragged() }
 //export barPressed
 func barPressed() { go dragged.barPressed() }
 
+// barSorts says whether the pointer is on an item that can be dragged along the bar.
+//
+//export barSorts
+func barSorts() C.int {
+	if dragged.sorts.Load() {
+		return 1
+	}
+	return 0
+}
+
+//export barSorting
+func barSorting() { go dragged.barSorting() }
+
 //export barDropped
 func barDropped(x, y C.double) { go dragged.barDropped(int(x), int(y)) }
 

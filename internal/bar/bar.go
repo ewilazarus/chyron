@@ -97,6 +97,8 @@ type Row struct {
 	run     string // stays here, as they do: the page says which row was clicked, never what to run
 	detail  string
 	since   int64 // in milliseconds
+
+	renderer string
 }
 
 // Layout answers the page's measurements: which topics to show, by index, and how many are behind "+N".
@@ -131,6 +133,13 @@ type Windows interface {
 	DrawCard(Card)
 	PlaceCard(Rect, Arrow)
 	HideCard()
+	// ChangeCard tells the page of a renderer, in the card or in a pinned one, that its item was posted again.
+	ChangeCard(Card)
+	// PinCard makes the card with this serial one that stays, or moves one that is. The next DrawCard is for another one.
+	PinCard(serial int, r Rect)
+	ClosePinned(serial int)
+	ShowPinned(show bool) // all of them
+	PointPinned(serial, x, y int)
 	// MarkCard says which item has the card: it looks as if the pointer were still there. No page is none.
 	MarkCard(page string, s Spot)
 	MarkOpen(id string)
@@ -159,7 +168,10 @@ type Screen struct {
 type Bar struct {
 	store *topics.Store
 	win   Windows
-	now   func() time.Time
+
+	renderers func(name string) (Renderer, bool)
+
+	now func() time.Time
 
 	look            Look
 	screen          Rect
@@ -197,6 +209,7 @@ type Bar struct {
 
 	spots   map[string]Spot // by page, what the pointer is on
 	card    cardState
+	pins    []*pinned
 	hovered hoverState
 	undos   []*undo
 	swept   *swept
@@ -277,7 +290,7 @@ func (b *Bar) Tick(pointer func() (x, y int)) time.Duration {
 	wait := undos
 	if b.visible {
 		b.point(pointer, now)
-		wait = min(wait, b.pointerWait(now))
+		wait = min(wait, b.pointerWait(now), b.pointPins(b.x, b.y, b.moved.Equal(now), now))
 	}
 	wait = min(wait, b.hover(now)) // first, because an open list decides the rest
 	wait = min(wait, b.label(now), b.remind(now), b.showCard(now))
@@ -317,7 +330,9 @@ func (b *Bar) draw(now time.Time) {
 			b.visible, b.inBar = false, false
 			b.win.PointBar(-1, -1)
 			b.win.HideBar()
+			b.win.ShowPinned(false)
 		}
+		b.renewPins()
 		return
 	}
 	wasNew := map[string]bool{}
@@ -353,6 +368,9 @@ func (b *Bar) draw(now time.Time) {
 	if b.look.Folded {
 		rect = DotRect(b.screen, b.look)
 	}
+	if !b.visible && len(b.pins) > 0 {
+		b.win.ShowPinned(true)
+	}
 	if !b.visible || rect != b.rect || at != b.at {
 		strip := b.strip().W
 		b.folded = b.look.Folded && b.visible && b.rect == b.at
@@ -367,6 +385,7 @@ func (b *Bar) draw(now time.Time) {
 			b.hideTip(false) // the bar has come up below the strip
 		}
 	}
+	b.renewPins()
 	if news != "" {
 		b.again = now.Add(b.every())
 		b.rippleFor(news, now)
@@ -678,7 +697,7 @@ func (b *Bar) rowsOf(id string) []Row {
 			}
 			if v, ok := find(views, id); ok {
 				rows = append(rows, Row{ID: id, Text: v.Text, URL: v.URL, Icon: v.Icon, Stale: v.Stale, Level: v.Level, New: v.New,
-					Topic: true, List: v.Items != nil, Rows: pieces(v)})
+					Topic: true, List: v.Items != nil, Rows: pieces(v), renderer: v.Renderer})
 				if v.Items == nil {
 					rows[len(rows)-1] = rows[len(rows)-1].about(v.Detail, v.Since).with(v.Actions, v.URL, v.Run)
 				}
@@ -687,8 +706,8 @@ func (b *Bar) rowsOf(id string) []Row {
 		return rows
 	}
 	v, _ := find(views, id)
-	for i, it := range v.Items {
-		rows = append(rows, Row{Index: i, run: it.Run, ID: id, Item: it.ID, Text: it.Text, URL: it.URL, Icon: it.Icon, Level: it.Level, Stale: v.ItemStale[i], New: slices.Contains(v.NewItems, i)}.about(it.Detail, v.ItemSince[i]).with(it.Actions, it.URL, it.Run))
+	for i := range v.Items {
+		rows = append(rows, itemRow(v, i))
 	}
 	return b.withRowUndos(id, rows)
 }
@@ -769,7 +788,7 @@ func (b *Bar) pointerWait(now time.Time) time.Duration {
 	if s := b.strip(); s.W > 0 {
 		r = s
 	}
-	isNear := b.card.shown != nil || b.x >= r.X-near && b.x < r.X+r.W+near && b.y >= r.Y-near && b.y < r.Y+r.H+near
+	isNear := b.card.shown != nil || slices.ContainsFunc(b.pins, func(p *pinned) bool { return p.in }) || b.x >= r.X-near && b.x < r.X+r.W+near && b.y >= r.Y-near && b.y < r.Y+r.H+near
 	switch {
 	case (b.open != "" || isNear) && still < settle:
 		return 33 * time.Millisecond

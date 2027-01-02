@@ -12,12 +12,19 @@ func buttons(actions []topics.Action, link, run string) (names, does string) {
 	if len(actions) == 0 || len(actions) == 1 && actions[0].URL == link && actions[0].Run == run {
 		return "", ""
 	}
+	return all(actions)
+}
+
+func all(actions []topics.Action) (names, does string) {
+	if len(actions) == 0 {
+		return "", ""
+	}
 	list := []string{}
 	for _, a := range actions {
 		list = append(list, a.Name)
 	}
-	all, _ := json.Marshal(actions)
-	return strings.Join(list, "\n"), string(all)
+	data, _ := json.Marshal(actions)
+	return strings.Join(list, "\n"), string(data)
 }
 
 func (r Row) with(actions []topics.Action, link, run string) Row {
@@ -28,15 +35,18 @@ func (r Row) with(actions []topics.Action, link, run string) Row {
 // item is enough of it for the store to know it.
 func (r Row) item() topics.Item { return topics.Item{ID: r.Item, Text: r.Text, URL: r.URL} }
 
-// ClickAction is a click on the nth button of a card. It does what was shown.
+// ClickAction is a click on the nth button of a card, also of a pinned one. It does what was shown.
 func (b *Bar) ClickAction(serial, n int) {
 	c := &b.card
-	var actions []topics.Action
-	if c.shown == nil || c.shown.Serial != serial || b.slides() || json.Unmarshal([]byte(c.of.does), &actions) != nil {
-		return
+	var of Row
+	if p := b.pinBy(serial); p != nil {
+		of = p.of
+	} else if c.shown != nil && c.shown.Serial == serial && !b.slides() {
+		of = c.of
 	}
-	if n >= 0 && n < len(actions) {
-		b.Do(c.of, actions[n])
+	var actions []topics.Action
+	if json.Unmarshal([]byte(of.does), &actions) == nil && n >= 0 && n < len(actions) {
+		b.Do(of, actions[n])
 	}
 }
 

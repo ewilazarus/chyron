@@ -1,6 +1,11 @@
 package bar
 
-import "time"
+import (
+	"slices"
+	"time"
+
+	"github.com/ewilazarus/chyron/internal/topics"
+)
 
 // A card says more about the item that the pointer rests on, at least how old it is, and has its buttons. The pointer can go
 // there. A topic has none, because its list is what there is to say.
@@ -18,7 +23,16 @@ type Card struct {
 	Stale   bool   `json:"stale"`
 	Level   string `json:"level"`
 	Since   int64  `json:"since"` // in milliseconds; not above zero if it isn't known
-	Width   int    `json:"width"` // the most it can be
+	Width   int    `json:"width"` // the most it can be, or what a renderer wants at first
+
+	// The rest is only for a card that a renderer draws. Such a card keeps its serial when its item changes.
+	Renderer string `json:"renderer"`
+	Height   int    `json:"height"`
+	Pin      bool   `json:"pin"`   // it can be pinned
+	Topic    string `json:"topic"` // empty for an item on the bar
+	Item     string `json:"item"`
+	Text     string `json:"text"`
+	Icon     string `json:"icon"`
 }
 
 // Arrow is the tip of a card that points at its item: on which side of the card, and how far along it. No side is no arrow.
@@ -62,6 +76,7 @@ type cardState struct {
 	window Rect   // with it; empty until the page has measured it
 	arrow  Arrow
 	gone   time.Time // when the last one went
+	failed cardOf    // the page for it didn't start
 }
 
 // Over is told by the pages. No id is nothing.
@@ -76,6 +91,7 @@ func (b *Bar) NoCard() {
 func (b *Bar) hideCard() {
 	if b.card.shown != nil {
 		c := &b.card
+		c.failed = cardOf{}
 		c.shown, c.on, c.rect, c.window, c.gone = nil, "", Rect{}, Rect{}, b.now()
 		if b.inCard {
 			b.inCard = false
@@ -108,7 +124,7 @@ func (b *Bar) showCard(now time.Time) time.Duration {
 	if page != "" {
 		spot = b.spots[page]
 	}
-	if page != c.page || !spot.same(c.spot) {
+	if page != c.page || !spot.same(c.spot) && !b.stillOf(page, spot) {
 		c.since, c.done = now, false
 	}
 	c.page, c.spot = page, spot
@@ -116,7 +132,7 @@ func (b *Bar) showCard(now time.Time) time.Duration {
 		b.hideCard()
 		return time.Minute
 	}
-	if c.shown != nil && page == c.on && spot.same(c.at) {
+	if c.shown != nil && page == c.on && (spot.same(c.at) || b.stillOf(page, spot)) {
 		if spot != c.at { // it is somewhere else now
 			c.at = spot
 			b.followCard()
@@ -164,6 +180,18 @@ func (b *Bar) renewCard() time.Duration {
 		return time.Minute
 	}
 	card, of, ok := b.about(c.on, c.at)
+	if c.shown.Renderer != "" {
+		now, row, there := b.cardNow(c.shown.of())
+		if there && now.Renderer == c.shown.Renderer {
+			now.Serial = c.shown.Serial
+			if now != *c.shown || row.does != c.of.does {
+				c.shown = &now
+				b.win.ChangeCard(now)
+			}
+			c.of = row
+			return time.Minute
+		}
+	}
 	if !ok {
 		b.hideCard()
 		return time.Minute
@@ -175,11 +203,34 @@ func (b *Bar) renewCard() time.Duration {
 	return time.Minute
 }
 
+// stillOf is true if the card of a renderer is about this item, which may only say something else now.
+func (b *Bar) stillOf(page string, s Spot) bool {
+	c := &b.card
+	if c.shown == nil || c.shown.Renderer == "" || page != c.on {
+		return false
+	}
+	card, _, ok := b.about(page, s)
+	return ok && card.Renderer == c.shown.Renderer && card.of() == c.shown.of()
+}
+
 // followCard puts it where its item is now.
 func (b *Bar) followCard() {
 	if c := &b.card; c.shown != nil && c.rect.W > 0 {
 		b.CardSize(c.shown.Serial, c.rect.W, c.rect.H)
 	}
+}
+
+// rowOf is an item on the bar.
+func rowOf(v topics.View) Row {
+	r := Row{ID: v.ID, Text: v.Text, URL: v.URL, Icon: v.Icon, Topic: true, Level: v.Level, Stale: v.Stale, renderer: v.Renderer}
+	return r.about(v.Detail, v.Since).with(v.Actions, v.URL, v.Run)
+}
+
+// itemRow is the nth item of a topic.
+func itemRow(v topics.View, n int) Row {
+	it := v.Items[n]
+	r := Row{Index: n, run: it.Run, ID: v.ID, Item: it.ID, Text: it.Text, URL: it.URL, Icon: it.Icon, Level: it.Level, Stale: v.ItemStale[n], New: slices.Contains(v.NewItems, n), renderer: it.Renderer}
+	return r.about(it.Detail, v.ItemSince[n]).with(it.Actions, it.URL, it.Run)
 }
 
 func (r Row) about(detail string, since time.Time) Row {
@@ -202,11 +253,29 @@ func (b *Bar) about(page string, s Spot) (card Card, of Row, ok bool) {
 		if s.ID == "" || !there || v.Items != nil || b.undoOf(s.ID) != nil || b.open != "" { // the list is where the card would be
 			return card, of, false
 		}
-		of = Row{ID: v.ID, Text: v.Text, URL: v.URL, Topic: true, Level: v.Level, Stale: v.Stale}.about(v.Detail, v.Since).with(v.Actions, v.URL, v.Run)
+		if b.pinOf(cardOf{"", v.ID}) != nil {
+			return card, of, false
+		}
+		of = rowOf(v)
+		if card, of, ok := b.drawnBy(v.Renderer, "", v.ID, card, of, v.Actions); ok {
+			return card, of, true
+		}
 		rows, s = []Row{of}, Spot{ID: v.ID, Text: v.Text, Topic: true}
 	}
 	for _, r := range rows {
 		if s.ID != "" && r.ID == s.ID && r.Text == s.Text && r.Index == s.Index && r.Topic == s.Topic {
+			at := cardOf{r.ID, r.Item}
+			if r.Topic {
+				at = cardOf{"", r.ID}
+			}
+			if r.renderer != "" && !r.Undo && !r.List {
+				if b.pinOf(at) != nil {
+					return card, of, false
+				}
+				if card, of, ok := b.cardNow(at); ok {
+					return card, of, true
+				}
+			}
 			card = Card{Width: min(int(26*b.look.TextSize), b.at.W), Detail: r.detail, Buttons: r.buttons, Stale: r.Stale, Level: r.Level, Since: r.since}
 			return card, r, !r.List && !r.Undo && card.says()
 		}
@@ -214,15 +283,22 @@ func (b *Bar) about(page string, s Spot) (card Card, of Row, ok bool) {
 	return card, of, false
 }
 
-// CardSize answers the page, which measured it. A topic has its card where its list would be, and a row beside the list.
+// CardSize answers the page, which measured it, or wants to have it so if it is one of a plugin. A topic has its card where its list would be, and a row beside the list.
 func (b *Bar) CardSize(serial, w, h int) {
 	c := &b.card
+	if p := b.pinBy(serial); p != nil {
+		b.sizePinned(p, w, h)
+		return
+	}
 	if c.shown == nil || c.shown.Serial != serial {
 		return
 	}
 	gap := Gap
 	if b.look.Arrows {
 		gap = arrowSize + 1
+	}
+	if c.shown.Renderer != "" {
+		w, h = b.fits(w, h, gap)
 	}
 	r, item, side := Rect{W: w, H: h}, Rect{}, ""
 	if c.on == "list" || c.on == "sub" {

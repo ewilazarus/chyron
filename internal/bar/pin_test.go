@@ -1,0 +1,257 @@
+package bar
+
+import (
+	"testing"
+	"time"
+
+	"github.com/ewilazarus/chyron/internal/topics"
+)
+
+// drawing is a bar with the renderers p/pin, which can be pinned, and p/not, and with these items.
+func drawing(t *testing.T, items ...topics.Topic) *world {
+	w := start(t)
+	w.bar.SetRenderers(func(name string) (Renderer, bool) {
+		return Renderer{Width: 400, Height: 200, Pin: name == "p/pin"}, name == "p/pin" || name == "p/not"
+	})
+	for _, v := range items {
+		w.put(v)
+	}
+	w.pass(time.Second)
+	return w
+}
+
+func drawn(id, renderer string) topics.Topic {
+	return topics.Topic{ID: id, Text: id, Renderer: renderer, Detail: "more"}
+}
+
+// hovers rests the pointer on an item of the bar until its card is there, as its page would.
+func (w *world) hovers(id string, x int) {
+	w.x, w.y = x+10, 1680
+	w.pass(50 * time.Millisecond)
+	v, _ := find(w.store.Views(), id)
+	w.bar.Over("bar", Spot{ID: id, Text: v.Text, Topic: true, X: x, W: 80})
+	w.pass(time.Second)
+	if c := w.win.card; c.Renderer != "" {
+		w.bar.CardSize(c.Serial, c.Width, c.Height)
+	}
+}
+
+func (w *world) away() {
+	w.x, w.y = 1500, 300
+	w.pass(50 * time.Millisecond)
+	w.bar.Over("bar", Spot{})
+	w.pass(2 * time.Second)
+}
+
+func (w *world) pin(id string, x int) int {
+	w.hovers(id, x)
+	serial := w.win.card.Serial
+	w.bar.TogglePin(serial)
+	return serial
+}
+
+func TestTheCardOfARenderer(t *testing.T) {
+	w := drawing(t, drawn("a", "p/pin"), drawn("b", "gone/x"), drawn("c", ""))
+	w.hovers("a", 100)
+	c := w.win.card
+	want(t, "card", []any{c.Renderer, c.Width, c.Height, c.Pin, c.Topic, c.Item}, []any{"p/pin", 400, 200, true, "", "a"})
+	want(t, "place", w.win.cardAt, Rect{104, 1464, 400, 200})
+	w.bar.CardSize(c.Serial, 9999, 1)
+	want(t, "not wider than the screen, and not too low", w.win.cardAt, Rect{0 + 4, 1624, 2992, 40})
+	w.bar.CardSize(c.Serial, -5, 99999)
+	want(t, "the other way around", []int{w.win.cardAt.W, w.win.cardAt.H, w.win.cardAt.Y}, []int{120, 1660, 4})
+	w.hovers("b", 300)
+	want(t, "its plugin isn't there", []any{w.win.card.Renderer, w.win.card.Detail}, []any{"", "more"})
+	w.hovers("c", 500)
+	want(t, "without one", []any{w.win.card.Renderer, w.win.card.Detail}, []any{"", "more"})
+}
+
+func TestAChangeKeepsThePage(t *testing.T) {
+	w := drawing(t, drawn("a", "p/not"))
+	w.hovers("a", 100)
+	serial := w.win.card.Serial
+	v := drawn("a", "p/not")
+	v.Text, v.Quiet = "a 2", true
+	w.put(v)
+	w.pass(time.Second)
+	w.bar.Over("bar", Spot{ID: "a", Text: "a 2", Topic: true, X: 100, W: 90}) // the page tells it with its new text
+	w.pass(time.Second)
+	want(t, "the same card", w.win.card.Serial, serial)
+	want(t, "changed", w.win.changed, "a 2")
+}
+
+func TestAChangeOfARowKeepsThePage(t *testing.T) {
+	w := drawing(t)
+	row := func(id, text string) {
+		if err := w.store.PutItem("lab", topics.Item{ID: id, Text: text, Renderer: "p/pin", Quiet: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	row("one", "1")
+	row("two", "2")
+	w.pass(time.Second)
+	w.bar.Click("lab", "", 100)
+	l := w.win.list
+	w.x, w.y = l.X+10, l.Y+45
+	w.pass(50 * time.Millisecond)
+	w.bar.Over("list", Spot{ID: "lab", Text: "2", Index: 1, Y: 39})
+	w.pass(time.Second)
+	c := w.win.card
+	want(t, "card", []any{c.Renderer, c.Topic, c.Item}, []any{"p/pin", "lab", "two"})
+	w.bar.CardSize(c.Serial, 400, 200)
+	row("two", "3")
+	w.pass(time.Second)
+	w.bar.Over("list", Spot{ID: "lab", Text: "3", Index: 1, Y: 39})
+	w.pass(time.Second)
+	want(t, "the same card", w.win.card.Serial, c.Serial)
+	want(t, "changed", w.win.changed, "3")
+	w.bar.TogglePin(c.Serial)
+	w.away()
+	want(t, "pinned", len(w.win.pins), 1)
+	w.store.RemoveItem("lab", "two")
+	w.pass(time.Second)
+	want(t, "gone with its row", len(w.win.pins), 0)
+}
+
+func TestAPageThatDoesNotStart(t *testing.T) {
+	w := drawing(t, drawn("a", "p/pin"), drawn("b", ""))
+	w.hovers("a", 100)
+	w.bar.Failed(w.win.card.Serial)
+	want(t, "the default card", []any{w.win.card.Renderer, w.win.card.Detail}, []any{"", "more"})
+	w.pass(5 * time.Second)
+	want(t, "it stays so", w.win.card.Renderer, "")
+	w.away()
+	w.hovers("a", 100)
+	want(t, "the next time it is tried again", w.win.card.Renderer, "p/pin")
+}
+
+func TestAPinnedCardStays(t *testing.T) {
+	w := drawing(t, drawn("a", "p/pin"), drawn("b", ""))
+	serial := w.pin("a", 100)
+	want(t, "it is no card anymore", w.win.card, Card{})
+	want(t, "at its place", w.win.pins[serial], Rect{104, 1464, 400, 200})
+	w.away()
+	want(t, "without the pointer", len(w.win.pins), 1)
+	w.hovers("a", 100)
+	want(t, "no second one", w.win.card, Card{})
+	w.hovers("b", 300)
+	want(t, "another card", w.win.card.Detail, "more")
+	look := w.bar.look
+	look.Folded = true
+	w.bar.SetLook(look)
+	w.pass(time.Second)
+	want(t, "beside the dot", len(w.win.pins), 1)
+	w.x, w.y = 200, 1500
+	w.pass(time.Second)
+	want(t, "the pointer on it", w.win.onPin, [3]int{serial, 96, 36})
+	w.away()
+	want(t, "the pointer left", w.win.onPin, [3]int{serial, -1, -1})
+	w.bar.CardSize(serial, 400, 300)
+	want(t, "it grows away from the bar", w.win.pins[serial], Rect{104, 1364, 400, 300})
+}
+
+func TestUnpinning(t *testing.T) {
+	w := drawing(t, drawn("a", "p/pin"))
+	serial := w.pin("a", 100)
+	w.x, w.y = 200, 1500
+	w.pass(time.Second)
+	w.bar.TogglePin(serial)
+	w.pass(5 * time.Second)
+	want(t, "while the pointer is on it", len(w.win.pins), 1)
+	w.away()
+	want(t, "then it goes", len(w.win.pins), 0)
+	w.hovers("a", 100)
+	want(t, "and comes back as a card", w.win.card.Renderer, "p/pin")
+}
+
+func TestOnlyWhatAsksCanBePinned(t *testing.T) {
+	w := drawing(t, drawn("a", "p/not"), drawn("b", ""))
+	w.pin("a", 100)
+	w.pin("b", 300)
+	want(t, "pins", len(w.win.pins), 0)
+}
+
+func TestPinnedCardsMakeRoom(t *testing.T) {
+	w := drawing(t, drawn("a", "p/pin"), drawn("b", "p/pin"), drawn("c", "p/pin"))
+	a := w.pin("a", 1000)
+	b := w.pin("b", 1100)
+	c := w.pin("c", 900)
+	want(t, "the first stays", w.win.pins[a].X, 1004)
+	want(t, "the second moves to the near side", w.win.pins[b].X, 1004+400+Gap)
+	want(t, "the third too", w.win.pins[c].X, 1004-400-Gap)
+	w = drawing(t, drawn("a", "p/pin"), drawn("b", "p/pin"))
+	w.bar.SetScreen(Rect{0, 0, 700, 1700})
+	w.pass(time.Second)
+	w.pin("a", 100)
+	b = w.pin("b", 200)
+	want(t, "no room: it stays", w.win.pins[b].X, 204)
+}
+
+func TestPinnedCardsGoWithTheBar(t *testing.T) {
+	w := drawing(t, drawn("a", "p/pin"))
+	w.pin("a", 100)
+	w.bar.Toggle()
+	w.pass(time.Second)
+	want(t, "hidden", w.win.pinsHidden, true)
+	w.bar.Toggle()
+	w.pass(time.Second)
+	want(t, "back", w.win.pinsHidden, false)
+	w.bar.SetCovered(true)
+	w.pass(time.Second)
+	want(t, "behind a full screen", w.win.pinsHidden, true)
+	w.bar.SetCovered(false)
+	w.pass(time.Second)
+	want(t, "still there", []any{w.win.pinsHidden, len(w.win.pins)}, []any{false, 1})
+}
+
+func TestPinnedCardsGoWithTheirItem(t *testing.T) {
+	for name, do := range map[string]func(*world){
+		"removed":          func(w *world) { w.store.Delete("a") },
+		"dismissed":        func(w *world) { w.bar.Dismiss("a") },
+		"muted":            func(w *world) { w.bar.Mute("a", time.Time{}) },
+		"another renderer": func(w *world) { w.put(drawn("a", "p/not")) },
+		"no renderer":      func(w *world) { w.put(drawn("a", "")) },
+		"out of time":      func(w *world) { w.pass(25 * time.Hour) },
+	} {
+		w := drawing(t, drawn("a", "p/pin"), topics.Topic{ID: "stays", Text: "b", Level: "urgent"})
+		w.pin("a", 100)
+		w.away()
+		do(w)
+		w.pass(time.Second)
+		want(t, name, len(w.win.pins), 0)
+	}
+}
+
+func TestAPinnedCardChangesWithItsItem(t *testing.T) {
+	w := drawing(t, drawn("a", "p/pin"))
+	serial := w.pin("a", 100)
+	w.away()
+	v := drawn("a", "p/pin")
+	v.Text = "a 2"
+	w.put(v)
+	w.pass(time.Second)
+	want(t, "changed", w.win.changed, "a 2")
+	if _, ok := w.win.pins[serial]; !ok {
+		t.Error("it is another card")
+	}
+}
+
+func TestActionsOfAPage(t *testing.T) {
+	v := drawn("a", "p/pin")
+	v.Actions = []topics.Action{{Name: "Open", URL: "https://x.test/1"}}
+	w := drawing(t, v)
+	w.hovers("a", 100)
+	want(t, "also a single one", w.win.card.Buttons, "Open")
+	w.bar.ClickAction(w.win.card.Serial, 0)
+	w.pass(time.Second)
+	want(t, "done", len(w.win.links), 1)
+	want(t, "the card goes", w.win.card, Card{})
+	w.away()
+	serial := w.pin("a", 100)
+	for _, n := range []int{0, 1, -1} {
+		w.bar.ClickAction(serial, n)
+	}
+	w.pass(time.Second)
+	want(t, "only the one there is", len(w.win.links), 2)
+	want(t, "a pinned one stays", len(w.win.pins), 1)
+}

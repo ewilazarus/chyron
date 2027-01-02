@@ -43,6 +43,11 @@ type screen struct {
 	onCard    [2]int
 	has       string // the page and the item with the card
 	onTip     [2]int
+
+	changed    string // the text of the last ChangeCard
+	pins       map[int]Rect
+	pinsHidden bool
+	onPin      [3]int
 }
 
 func (s *screen) ShowBar(r Rect, strip int)   { s.bar, s.dot, s.from = r, Rect{}, strip }
@@ -76,6 +81,22 @@ func (s *screen) PointTip(x, y int)      { s.onTip = [2]int{x, y} }
 func (s *screen) PointList(x, y int)     { s.onList = [2]int{x, y} }
 func (s *screen) OpenLink(link string)   { s.links = append(s.links, link) }
 func (s *screen) Run(id, command string) { s.runs = append(s.runs, id+": "+command) }
+
+func (s *screen) ChangeCard(c Card)            { s.changed = c.Text }
+func (s *screen) ClosePinned(serial int)       { delete(s.pins, serial) }
+func (s *screen) ShowPinned(show bool)         { s.pinsHidden = !show }
+func (s *screen) PointPinned(serial, x, y int) { s.onPin = [3]int{serial, x, y} }
+
+// PinCard takes the card away from the place where the next one will be.
+func (s *screen) PinCard(serial int, r Rect) {
+	if s.pins == nil {
+		s.pins = map[int]Rect{}
+	}
+	if s.card.Serial == serial {
+		s.card, s.cardAt = Card{}, Rect{}
+	}
+	s.pins[serial] = r
+}
 
 func (s *screen) texts() string {
 	if len(s.frames) == 0 {

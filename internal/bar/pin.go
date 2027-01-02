@@ -21,7 +21,9 @@ const minCardW, minCardH = 120, 40
 type pinned struct {
 	card  Card
 	of    Row
-	rect  Rect
+	along int       // how far from the end of the bar with the TV it was pinned
+	w, h  int       // what its page wants
+	rect  Rect      // empty while it can't be seen
 	in    bool      // the pointer is on it
 	loose bool      // it was unpinned, and goes once the pointer has been away for a moment
 	left  time.Time // when the pointer went
@@ -40,7 +42,7 @@ func (b *Bar) drawnBy(name, topic, item string, card Card, of Row, actions []top
 		return card, of, false
 	}
 	of.buttons, of.does = all(actions)
-	return Card{Renderer: name, Width: r.Width, Height: r.Height, Pin: r.Pin, Topic: topic, Item: item, Text: of.Text, Icon: of.Icon,
+	return Card{Renderer: name, Width: r.Width, Height: r.Height, Pin: r.Pin && (!b.look.Folded || b.look.besideDot(name)), Topic: topic, Item: item, Text: of.Text, Icon: of.Icon,
 		Detail: of.detail, Buttons: of.buttons, Stale: of.Stale, Level: of.Level, Since: of.since}, of, true
 }
 
@@ -77,66 +79,117 @@ func (b *Bar) TogglePin(serial int) bool {
 	if c.shown == nil || c.shown.Serial != serial || !c.shown.Pin || c.rect.W == 0 {
 		return false
 	}
-	p := &pinned{card: *c.shown, of: c.of, rect: b.freeSpot(c.rect), in: b.inCard}
+	p := &pinned{card: *c.shown, of: c.of, along: c.rect.X - b.at.X, w: c.rect.W, h: c.rect.H, in: b.inCard}
+	if b.look.Right {
+		p.along = b.at.X + b.at.W - c.rect.X - c.rect.W
+	}
+	old := b.pinOf(p.card.of()) // one that can't be seen, or there would be no card
+	pins := slices.DeleteFunc(slices.Clone(b.pins), func(o *pinned) bool { return o == old })
+	if pins = append(pins, p); slices.Contains(b.pinSpots(pins), Rect{}) { // the screen is full
+		return false
+	}
 	c.shown, c.on, c.rect, c.window, c.gone = nil, "", Rect{}, Rect{}, b.now()
 	b.inCard = false
-	b.pins = append(b.pins, p)
-	b.win.PinCard(serial, p.rect)
+	if old != nil {
+		b.closePinned(old)
+	}
+	b.pins = pins
+	b.placePins()
 	b.win.MarkCard("", Spot{})
 	return true
 }
 
-// freeSpot is the nearest place along the bar where it covers no pinned card, or where it is if there is none.
-func (b *Bar) freeSpot(r Rect) Rect {
-	free := func(r Rect) bool {
-		return !slices.ContainsFunc(b.pins, func(p *pinned) bool {
-			o := p.rect
-			return r.X < o.X+o.W && o.X < r.X+r.W && r.Y < o.Y+o.H && o.Y < r.Y+r.H
-		})
+// fits is the size that the page of a renderer may have.
+func (b *Bar) fits(w, h int) (int, int) {
+	high := b.rect.Y - b.screen.Y
+	if b.look.Top {
+		high = b.screen.Y + b.screen.H - b.rect.Y - b.rect.H
 	}
-	if free(r) {
-		return r
+	return max(minCardW, min(w, b.at.W)), max(minCardH, min(h, high-b.cardGap()-b.look.Margin))
+}
+
+// placePins puts the pinned cards where they belong now: at the bar, or at the dot while it is folded.
+func (b *Bar) placePins() {
+	spots := b.pinSpots(b.pins)
+	for i, p := range b.pins {
+		if spots[i] != p.rect {
+			p.rect = spots[i]
+			b.win.PinCard(p.card.Serial, p.rect)
+		}
 	}
-	best, far := r, -1
-	for _, p := range b.pins {
-		for _, x := range []int{p.rect.X + p.rect.W + Gap, p.rect.X - Gap - r.W} {
-			to := r
-			to.X = x
-			if d := max(x-r.X, r.X-x); x >= b.at.X && x+r.W <= b.at.X+b.at.W && free(to) && (far < 0 || d < far) {
-				best, far = to, d
+	if c := b.card.shown; c != nil && b.seenPin(c.of()) { // the pinned one is back
+		b.hideCard()
+	}
+}
+
+// pinSpots is where these cards go, none of them on another. Those that don't show get an empty one. If there isn't room for
+// all of them, the largest get smaller.
+func (b *Bar) pinSpots(pins []*pinned) []Rect {
+	spots, sizes, show := make([]Rect, len(pins)), make([]Rect, len(pins)), []int{}
+	for i, p := range pins {
+		if b.visible && (!b.look.Folded || b.look.besideDot(p.card.Renderer)) {
+			sizes[i].W, sizes[i].H = b.fits(p.w, p.h)
+			show = append(show, i)
+		}
+	}
+	for {
+		taken, large, all := []Rect{}, -1, true
+		for _, i := range show {
+			wish := pins[i].along
+			if b.look.Folded {
+				wish = 0
+			}
+			r, ok := b.freeSpot(wish, sizes[i].W, sizes[i].H, taken)
+			if spots[i] = r; ok {
+				taken = append(taken, r)
+			}
+			all = all && ok
+			if s := sizes[i]; (s.W > minCardW || s.H > minCardH) && (large < 0 || s.W*s.H > sizes[large].W*sizes[large].H) {
+				large = i
+			}
+		}
+		if all || large < 0 {
+			return spots
+		}
+		s := &sizes[large]
+		s.W, s.H = max(minCardW, s.W*3/4), max(minCardH, s.H*3/4)
+	}
+}
+
+// freeSpot is the place for a card of this size that is next to the bar and nearest to along, which counts from the end with
+// the TV. If none is free there, it is further from the bar.
+func (b *Bar) freeSpot(along, w, h int, taken []Rect) (Rect, bool) {
+	r := Rect{X: b.at.X + along, W: w, H: h}
+	if b.look.Right {
+		r.X = b.at.X + b.at.W - along - w
+	}
+	first, last := b.at.X, b.at.X+b.at.W-w
+	xs := []int{max(first, min(r.X, last)), first, last}
+	ys := []int{b.rect.Y - b.cardGap() - h}
+	if b.look.Top {
+		ys[0] = b.rect.Y + b.rect.H + b.cardGap()
+	}
+	for _, o := range taken {
+		xs = append(xs, o.X+o.W+Gap, o.X-Gap-w)
+		if b.look.Top {
+			ys = append(ys, o.Y+o.H+Gap)
+		} else {
+			ys = append(ys, o.Y-Gap-h)
+		}
+	}
+	far := func(a, b int) int { return max(a-b, b-a) }
+	slices.SortStableFunc(xs, func(p, q int) int { return far(p, r.X) - far(q, r.X) })
+	slices.SortStableFunc(ys[1:], func(p, q int) int { return far(p, ys[0]) - far(q, ys[0]) })
+	for _, r.Y = range ys {
+		for _, r.X = range xs {
+			if r.X >= first && r.X <= last && r.Y >= b.screen.Y && r.Y+h <= b.screen.Y+b.screen.H && !slices.ContainsFunc(taken, func(o Rect) bool {
+				return r.X < o.X+o.W+Gap && o.X < r.X+w+Gap && r.Y < o.Y+o.H+Gap && o.Y < r.Y+h+Gap
+			}) {
+				return r, true
 			}
 		}
 	}
-	return best
-}
-
-// fits is the size that the page of a renderer may have.
-func (b *Bar) fits(w, h, gap int) (int, int) {
-	high := b.at.Y - b.screen.Y
-	if b.look.Top {
-		high = b.screen.Y + b.screen.H - b.at.Y - b.at.H
-	}
-	return max(minCardW, min(w, b.at.W)), max(minCardH, min(h, high-gap-b.look.Margin))
-}
-
-// sizePinned keeps the side of it that is next to the bar where it is.
-func (b *Bar) sizePinned(p *pinned, w, h int) {
-	w, h = b.fits(w, h, Gap)
-	r := Rect{p.rect.X, p.rect.Y, w, h}
-	if !b.look.Top {
-		r.Y += p.rect.H - h
-	}
-	b.movePinned(p, r)
-}
-
-// movePinned also brings it back when the screen got smaller.
-func (b *Bar) movePinned(p *pinned, r Rect) {
-	r.X = max(b.screen.X, min(r.X, b.screen.X+b.screen.W-r.W))
-	r.Y = max(b.screen.Y, min(r.Y, b.screen.Y+b.screen.H-r.H))
-	if r != p.rect {
-		p.rect = r
-		b.win.PinCard(p.card.Serial, r)
-	}
+	return Rect{}, false
 }
 
 func (b *Bar) closePinned(p *pinned) {
@@ -158,8 +211,8 @@ func (b *Bar) renewPins() {
 			b.win.ChangeCard(card)
 		}
 		p.of = of
-		b.movePinned(p, p.rect)
 	}
+	b.placePins()
 }
 
 // cardNow is what the card of an item with a renderer has to say now. It is not ok if the item doesn't show.
@@ -181,6 +234,12 @@ func (b *Bar) cardNow(at cardOf) (card Card, of Row, ok bool) {
 	return card, of, false
 }
 
+// seenPin is true if the item has a pinned card that can be seen.
+func (b *Bar) seenPin(of cardOf) bool {
+	p := b.pinOf(of)
+	return p != nil && p.rect.W > 0
+}
+
 // pointPins tells them where the pointer is, and returns how long until one that was unpinned goes.
 func (b *Bar) pointPins(x, y int, moved bool, now time.Time) time.Duration {
 	wait := time.Minute
@@ -199,6 +258,7 @@ func (b *Bar) pointPins(x, y int, moved bool, now time.Time) time.Duration {
 				wait = min(wait, due)
 			} else {
 				b.closePinned(p)
+				b.placePins()
 			}
 		}
 	}
@@ -210,6 +270,7 @@ func (b *Bar) pointPins(x, y int, moved bool, now time.Time) time.Duration {
 func (b *Bar) Failed(serial int) {
 	if p := b.pinBy(serial); p != nil {
 		b.closePinned(p)
+		b.placePins()
 		return
 	}
 	c := &b.card

@@ -136,9 +136,9 @@ type Windows interface {
 	// ChangeCard tells the page of a renderer, in the card or in a pinned one, that its item was posted again.
 	ChangeCard(Card)
 	// PinCard makes the card with this serial one that stays, or moves one that is. The next DrawCard is for another one.
+	// Without a place it is hidden, until it gets one.
 	PinCard(serial int, r Rect)
 	ClosePinned(serial int)
-	ShowPinned(show bool) // all of them
 	PointPinned(serial, x, y int)
 	// MarkCard says which item has the card: it looks as if the pointer were still there. No page is none.
 	MarkCard(page string, s Spot)
@@ -330,7 +330,6 @@ func (b *Bar) draw(now time.Time) {
 			b.visible, b.inBar = false, false
 			b.win.PointBar(-1, -1)
 			b.win.HideBar()
-			b.win.ShowPinned(false)
 		}
 		b.renewPins()
 		return
@@ -367,9 +366,6 @@ func (b *Bar) draw(now time.Time) {
 	rect := at
 	if b.look.Folded {
 		rect = DotRect(b.screen, b.look)
-	}
-	if !b.visible && len(b.pins) > 0 {
-		b.win.ShowPinned(true)
 	}
 	if !b.visible || rect != b.rect || at != b.at {
 		strip := b.strip().W

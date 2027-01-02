@@ -66,6 +66,13 @@ func (s *slider) move(r bar.Rect, slide bool, set func(bar.Rect)) {
 	}()
 }
 
+// stop leaves it where it is.
+func (s *slider) stop() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.turn++
+}
+
 // listWindow is the window of a list. Where windows can be transparent, the page has all the room a list can take, and the
 // window shows the part with the list, as with the strip: so nothing in it jumps when it grows.
 type listWindow struct {

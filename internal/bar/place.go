@@ -26,9 +26,16 @@ func (l Look) placeOf(v topics.View) PluginPlace {
 	if v.Items != nil || v.Renderer == "" {
 		return PluginPlace{}
 	}
-	plugin, _, _ := strings.Cut(v.Renderer, "/")
-	return l.Places[plugin]
+	return l.Places[pluginOf(v.Renderer)]
 }
+
+func pluginOf(renderer string) string {
+	plugin, _, _ := strings.Cut(renderer, "/")
+	return plugin
+}
+
+// besideDot is also for the pinned cards of this renderer.
+func (l Look) besideDot(renderer string) bool { return l.Places[pluginOf(renderer)].BesideDot }
 
 func (l Look) zone(v topics.View) int {
 	switch at := l.placeOf(v).At; {

@@ -77,6 +77,7 @@ type cardWindow struct {
 	// only used on the goroutine of loop
 	card  bar.Card // what it shows, if it has a serial
 	at    slider
+	rect  bar.Rect    // while it is pinned; empty if it is hidden
 	end   *time.Timer // hides it once it has faded
 	start *time.Timer // gives up on the page of a plugin
 }
@@ -185,7 +186,8 @@ func (c *cardWindow) fade() {
 
 func (w *windows) PinCard(serial int, r bar.Rect) {
 	c := w.pinned[serial]
-	if c == nil {
+	isNew := c == nil
+	if isNew {
 		c = w.card
 		w.pinned[serial] = c
 		w.card, w.cardUp, w.cardSame = w.spare[0], false, false
@@ -194,25 +196,28 @@ func (w *windows) PinCard(serial int, r bar.Rect) {
 		}
 		call(c.WebviewWindow, "appear", "", 0)
 	}
-	c.at.move(r, false, func(r bar.Rect) { setFrame(c.WebviewWindow, r) })
+	was := c.rect
+	c.rect = r
+	if r.W == 0 {
+		c.at.stop()
+		c.hand.Store(false)
+		c.Hide()
+		return
+	}
+	slide := was.W == r.W && was.H == r.H && was.Y == r.Y && !calm()
+	c.at.move(r, slide, func(r bar.Rect) { setFrame(c.WebviewWindow, r) })
+	if was.W == 0 && !isNew {
+		c.Show()
+		raise(c.WebviewWindow)
+	}
 }
 
 func (w *windows) ClosePinned(serial int) {
 	if c := w.pinned[serial]; c != nil {
 		delete(w.pinned, serial)
+		c.rect = bar.Rect{}
 		c.fade()
 		w.spare = append(w.spare, c)
-	}
-}
-
-func (w *windows) ShowPinned(show bool) {
-	for _, c := range w.pinned {
-		if show {
-			c.Show()
-			raise(c.WebviewWindow)
-		} else {
-			c.Hide()
-		}
 	}
 }
 

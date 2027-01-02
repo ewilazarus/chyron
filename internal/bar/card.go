@@ -253,7 +253,7 @@ func (b *Bar) about(page string, s Spot) (card Card, of Row, ok bool) {
 		if s.ID == "" || !there || v.Items != nil || b.undoOf(s.ID) != nil || b.open != "" { // the list is where the card would be
 			return card, of, false
 		}
-		if b.pinOf(cardOf{"", v.ID}) != nil {
+		if b.seenPin(cardOf{"", v.ID}) {
 			return card, of, false
 		}
 		of = rowOf(v)
@@ -269,7 +269,7 @@ func (b *Bar) about(page string, s Spot) (card Card, of Row, ok bool) {
 				at = cardOf{"", r.ID}
 			}
 			if r.renderer != "" && !r.Undo && !r.List {
-				if b.pinOf(at) != nil {
+				if b.seenPin(at) {
 					return card, of, false
 				}
 				if card, of, ok := b.cardNow(at); ok {
@@ -283,23 +283,29 @@ func (b *Bar) about(page string, s Spot) (card Card, of Row, ok bool) {
 	return card, of, false
 }
 
+// cardGap is between a card and what it is at. A pinned one has no arrow, but doesn't move when it is pinned.
+func (b *Bar) cardGap() int {
+	if b.look.Arrows {
+		return arrowSize + 1
+	}
+	return Gap
+}
+
 // CardSize answers the page, which measured it, or wants to have it so if it is one of a plugin. A topic has its card where
 // its list would be, and a row beside the list.
 func (b *Bar) CardSize(serial, w, h int) {
 	c := &b.card
 	if p := b.pinBy(serial); p != nil {
-		b.sizePinned(p, w, h)
+		p.w, p.h = w, h
+		b.placePins()
 		return
 	}
 	if c.shown == nil || c.shown.Serial != serial {
 		return
 	}
-	gap := Gap
-	if b.look.Arrows {
-		gap = arrowSize + 1
-	}
+	gap := b.cardGap()
 	if c.shown.Renderer != "" {
-		w, h = b.fits(w, h, gap)
+		w, h = b.fits(w, h)
 	}
 	r, item, side := Rect{W: w, H: h}, Rect{}, ""
 	if c.on == "list" || c.on == "sub" {

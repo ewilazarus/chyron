@@ -145,11 +145,6 @@ func TestAPinnedCardStays(t *testing.T) {
 	want(t, "no second one", w.win.card, Card{})
 	w.hovers("b", 300)
 	want(t, "another card", w.win.card.Detail, "more")
-	look := w.bar.look
-	look.Folded = true
-	w.bar.SetLook(look)
-	w.pass(time.Second)
-	want(t, "beside the dot", len(w.win.pins), 1)
 	w.x, w.y = 200, 1500
 	w.pass(time.Second)
 	want(t, "the pointer on it", w.win.onPin, [3]int{serial, 96, 36})
@@ -193,24 +188,166 @@ func TestPinnedCardsMakeRoom(t *testing.T) {
 	w.pass(time.Second)
 	w.pin("a", 100)
 	b = w.pin("b", 200)
-	want(t, "no room: it stays", w.win.pins[b].X, 204)
+	want(t, "no room along the bar: above the other", w.win.pins[b], Rect{204, 1464 - Gap - 200, 400, 200})
 }
 
-func TestPinnedCardsGoWithTheBar(t *testing.T) {
+// looks changes the look, as the settings do.
+func (w *world) looks(f func(*Look)) {
+	l := w.bar.look
+	f(&l)
+	w.bar.SetLook(l)
+	w.pass(time.Second)
+}
+
+// apart fails if pinned cards overlap, or leave the screen.
+func (w *world) apart(when string) {
+	w.t.Helper()
+	s := w.bar.screen
+	for i, p := range w.win.pins {
+		if p.W > 0 && (p.X < s.X || p.Y < s.Y || p.X+p.W > s.X+s.W || p.Y+p.H > s.Y+s.H) {
+			w.t.Errorf("%s: %v is not on the screen", when, p)
+		}
+		for j, q := range w.win.pins {
+			if i < j && p.X < q.X+q.W && q.X < p.X+p.W && p.Y < q.Y+q.H && q.Y < p.Y+p.H {
+				w.t.Errorf("%s: %v covers %v", when, p, q)
+			}
+		}
+	}
+}
+
+func TestPinnedCardsHideWithTheBar(t *testing.T) {
 	w := drawing(t, drawn("a", "p/pin"))
-	w.pin("a", 100)
+	a := w.pin("a", 100)
+	at := w.win.pins[a]
 	w.bar.Toggle()
 	w.pass(time.Second)
-	want(t, "hidden", w.win.pinsHidden, true)
+	want(t, "hidden", w.win.pins[a], Rect{})
 	w.bar.Toggle()
 	w.pass(time.Second)
-	want(t, "back", w.win.pinsHidden, false)
+	want(t, "back", w.win.pins[a], at)
 	w.bar.SetCovered(true)
 	w.pass(time.Second)
-	want(t, "behind a full screen", w.win.pinsHidden, true)
+	want(t, "behind a full screen", w.win.pins[a], Rect{})
 	w.bar.SetCovered(false)
 	w.pass(time.Second)
-	want(t, "still there", []any{w.win.pinsHidden, len(w.win.pins)}, []any{false, 1})
+	want(t, "still there", w.win.pins[a], at)
+}
+
+func TestPinnedCardsFollowTheBar(t *testing.T) {
+	w := drawing(t, drawn("a", "p/pin"), drawn("b", "p/pin"))
+	a, b := w.pin("a", 100), w.pin("b", 200)
+	w.looks(func(l *Look) { l.Top = true })
+	want(t, "to the top", w.win.pins[a], Rect{104, 4 + 28 + Gap, 400, 200})
+	want(t, "the other too", w.win.pins[b], Rect{104 + 400 + Gap, 4 + 28 + Gap, 400, 200})
+	w.looks(func(l *Look) { l.Right = true })
+	want(t, "as far from the TV on the other side", w.win.pins[a].X, 2996-100-400)
+	w.apart("mirrored")
+	w.bar.SetScreen(Rect{3000, 100, 1500, 900})
+	w.pass(time.Second)
+	want(t, "to another screen", w.win.pins[a], Rect{4496 - 100 - 400, 100 + 4 + 28 + Gap, 400, 200})
+	w.apart("another screen")
+	w.looks(func(l *Look) { l.Top, l.Right = false, false })
+	w.bar.SetScreen(Rect{0, 0, 3000, 1700})
+	w.pass(time.Second)
+	want(t, "and back", w.win.pins[a], Rect{104, 1464, 400, 200})
+}
+
+func TestPinnedCardsFollowTheDot(t *testing.T) {
+	w := drawing(t, drawn("a", "p/pin"), drawn("b", "p/pin"))
+	beside := func(l *Look) { l.Places = map[string]PluginPlace{"p": {BesideDot: true}} }
+	w.looks(beside)
+	a, b := w.pin("a", 1000), w.pin("b", 2000)
+	w.away()
+	w.looks(func(l *Look) { l.Folded = true })
+	want(t, "at the dot", w.win.pins[a], Rect{4, 1664 - Gap - 200, 400, 200})
+	want(t, "the second beside it", w.win.pins[b], Rect{4 + 400 + Gap, 1664 - Gap - 200, 400, 200})
+	w.looks(func(l *Look) { l.Top, l.Right = true, true })
+	want(t, "with it to another corner", w.win.pins[a], Rect{2996 - 400, 36 + Gap, 400, 200})
+	want(t, "both", w.win.pins[b], Rect{2996 - 800 - Gap, 36 + Gap, 400, 200})
+	w.looks(func(l *Look) { l.Top, l.Right, l.Folded = false, false, false })
+	want(t, "back along the bar", []int{w.win.pins[a].X, w.win.pins[b].X}, []int{1004, 2004})
+}
+
+func TestPinnedCardsOfOthersHideWithTheDot(t *testing.T) {
+	w := drawing(t, drawn("a", "p/pin"))
+	a := w.pin("a", 100)
+	w.away()
+	w.looks(func(l *Look) { l.Folded = true })
+	want(t, "not beside the dot", w.win.pins[a], Rect{})
+	w.bar.CardSize(a, 300, 100)
+	want(t, "also when its page wants another size", w.win.pins[a], Rect{})
+
+	w.x, w.y = 20, 1680 // the dot, and then its strip
+	w.pass(time.Second)
+	w.bar.TipSize(w.win.tip.Serial, 300, 28, false, nil)
+	w.x = w.win.tipAt.X + 20
+	w.pass(50 * time.Millisecond)
+	w.bar.Over("tip", Spot{ID: "a", Text: "a", Topic: true, W: 80})
+	w.pass(time.Second)
+	want(t, "its card can be seen there, without a pin", []any{w.win.card.Renderer, w.win.card.Pin}, []any{"p/pin", false})
+	w.bar.TogglePin(w.win.card.Serial)
+	want(t, "nothing to click", len(w.win.pins), 1)
+
+	w.looks(func(l *Look) { l.Folded = false })
+	want(t, "back, as its page wants it", w.win.pins[a], Rect{104, 1564, 300, 100})
+	want(t, "no second one", w.win.card, Card{})
+}
+
+func TestNoPinWithoutRoom(t *testing.T) {
+	w := drawing(t, drawn("a", "p/pin"), drawn("b", "p/pin"), drawn("c", "p/pin"))
+	a, b := w.pin("a", 10), w.pin("b", 500)
+	w.away()
+	w.bar.SetScreen(Rect{0, 0, 200, 90}) // for one, as small as it can be
+	w.pass(time.Second)
+	want(t, "the first", []bool{w.win.pins[a].W > 0, w.win.pins[b].W > 0}, []bool{true, false})
+	w.y = 70
+	w.x = 20
+	w.pass(50 * time.Millisecond)
+	w.bar.Over("bar", Spot{ID: "b", Text: "b", Topic: true, X: 10, W: 80})
+	w.pass(time.Second)
+	card := w.win.card
+	want(t, "the card of a hidden one can open", card.Item, "b")
+	w.bar.CardSize(card.Serial, 400, 200)
+	want(t, "refused", w.bar.TogglePin(card.Serial), false)
+	want(t, "the card stays", w.win.card.Serial, card.Serial)
+	w.bar.SetScreen(Rect{0, 0, 3000, 1700})
+	w.pass(time.Second)
+	want(t, "both again", []int{w.win.pins[a].W, w.win.pins[b].W}, []int{400, 400})
+	want(t, "no second one", w.win.card, Card{})
+}
+
+func TestPinnedCardsNeverOverlap(t *testing.T) {
+	w := drawing(t, drawn("a", "p/pin"), drawn("b", "p/pin"), drawn("c", "p/pin"), drawn("d", "p/pin"), drawn("e", "p/pin"))
+	w.looks(func(l *Look) { l.Places = map[string]PluginPlace{"p": {BesideDot: true}} })
+	serials := []int{}
+	for i, id := range []string{"a", "b", "c", "d", "e"} {
+		serials = append(serials, w.pin(id, 100+50*i))
+		w.apart("pinned " + id)
+	}
+	w.away()
+	for i, size := range [][2]int{{900, 300}, {2000, 800}, {500, 1600}, {9999, 9999}, {300, 300}} {
+		w.bar.CardSize(serials[i], size[0], size[1])
+		w.apart("grown")
+	}
+	for _, s := range []Rect{{0, 0, 1000, 700}, {0, 0, 640, 480}, {-1920, 50, 1920, 1080}, {0, 0, 3000, 1700}} {
+		for range 2 {
+			for _, f := range []func(*Look){func(l *Look) { l.Top = !l.Top }, func(l *Look) { l.Right = !l.Right }, func(l *Look) { l.Folded = !l.Folded }} {
+				w.bar.SetScreen(s)
+				w.looks(f)
+				w.apart("moved")
+			}
+		}
+	}
+	for i, size := range []int{400, 400, 400, 400, 400} {
+		w.bar.CardSize(serials[i], size, 200)
+	}
+	want(t, "room again: all are there as they want to be", len(w.win.pins), 5)
+	for _, r := range w.win.pins {
+		want(t, "size", []int{r.W, r.H}, []int{400, 200})
+	}
+	w.bar.TogglePin(serials[0])
+	w.pass(time.Second)
+	w.apart("one less")
 }
 
 func TestPinnedCardsGoWithTheirItem(t *testing.T) {

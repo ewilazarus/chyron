@@ -99,7 +99,8 @@ async function layout(still) {
   if (!l.hidden) ends[0]?.classList.add('far');
   bar.classList.remove('sorting');
   bar.replaceChildren(...shown.filter(e => !ends.includes(e)), ...(l.hidden ? [more(l.hidden, l.hidden_new, l.hidden_level)] : []), ...ends);
-  placed(bar.children);
+  // Pinned cards start where the first topic is. It is under the empty name, and counted from the end with the TV.
+  placed(bar.children, { '': { X: Math.round(5 + (end.right ? innerWidth - bar.offsetLeft - bar.offsetWidth : bar.offsetLeft)), W: 0 } });
   count([...bar.children]);
   shine([...bar.children].filter(e => e.id === 'more' ? l.shown && f.topics.some((t, i) => (t.arrived || t.grew) && !l.shown.includes(i)) : e.topic.arrived || e.topic.grew), was.size ? 200 : 0);
   if (still !== true) move(was);

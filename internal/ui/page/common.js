@@ -119,7 +119,7 @@ function tellSpot(hit) {
   ask('over', { page: me, spot: told = spot });
 }
 // Go is told where the topics are, so that an open list or a card goes along with its own.
-const placed = cells => ask('placed', { page: me, at: JSON.stringify(Object.fromEntries([...cells].map(e => [e.topic.id, { X: e.offsetLeft, W: e.offsetWidth }]))) });
+const placed = (cells, first) => ask('placed', { page: me, at: JSON.stringify({ ...first, ...Object.fromEntries([...cells].map(e => [e.topic.id, { X: e.offsetLeft, W: e.offsetWidth }])) }) });
 // Called from Go. The item with the card looks as if the pointer were still there.
 let carded = null;
 function markCard(s = carded) {

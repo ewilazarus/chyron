@@ -7,11 +7,8 @@ type SavedPin struct {
 	Topic    string `json:"topic,omitempty"` // empty for an item on the bar
 	Item     string `json:"item"`
 	Renderer string `json:"renderer"`
-	Along    int    `json:"along"`       // these are as in pinned
 	W        int    `json:"w,omitempty"` // zero if the user hasn't resized it
 	H        int    `json:"h,omitempty"`
-	Held     bool   `json:"held,omitempty"`
-	Off      int    `json:"off,omitempty"`
 }
 
 // KeepPins brings back the cards that were pinned, and calls save when that changes.
@@ -29,12 +26,9 @@ func (b *Bar) savePins() {
 		if p.loose {
 			continue
 		}
-		s := SavedPin{Topic: p.card.Topic, Item: p.card.Item, Renderer: p.card.Renderer, Along: p.along, Held: p.held}
+		s := SavedPin{Topic: p.card.Topic, Item: p.card.Item, Renderer: p.card.Renderer}
 		if p.sized {
 			s.W, s.H = p.w, p.h
-		}
-		if p.held {
-			s.Off = p.off
 		}
 		now = append(now, s)
 	}
@@ -66,7 +60,7 @@ func (b *Bar) restorePins() {
 		b.hideCard() // its window is the one that gets pinned
 		b.serial++
 		card.Serial = b.serial
-		p := &pinned{card: card, of: of, along: s.Along, w: r.Width, h: r.Height, held: s.Held, off: s.Off, pack: -1}
+		p := &pinned{card: card, of: of, w: r.Width, h: r.Height}
 		if s.W > 0 && s.H > 0 {
 			p.w, p.h, p.sized = s.W, s.H, true
 		}

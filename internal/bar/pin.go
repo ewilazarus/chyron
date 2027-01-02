@@ -22,15 +22,11 @@ const minCardW, minCardH = 120, 40
 type pinned struct {
 	card   Card
 	of     Row
-	along  int  // how far from the end of the bar with the TV it was pinned
 	w, h   int  // what its page wants
 	rect   Rect // empty while it can't be seen
 	window Rect // with its arrow
 	mark   Mark
-	pack   int  // which one it is in; -1 if it can't be seen
-	sized  bool // the user has chosen w and h
-	held   bool // and off: where the card starts, from the middle of its item
-	off    int
+	sized  bool      // the user has chosen w and h
 	lit    bool      // the pointer is on its item
 	in     bool      // the pointer is on it
 	loose  bool      // it was unpinned, and goes once the pointer has been away for a moment
@@ -87,10 +83,7 @@ func (b *Bar) TogglePin(serial int) bool {
 	if c.shown == nil || c.shown.Serial != serial || !c.shown.Pin || c.rect.W == 0 {
 		return false
 	}
-	p := &pinned{card: *c.shown, of: c.of, along: c.rect.X - b.at.X, w: c.rect.W, h: c.rect.H, in: b.inCard}
-	if b.look.Right {
-		p.along = b.at.X + b.at.W - c.rect.X - c.rect.W
-	}
+	p := &pinned{card: *c.shown, of: c.of, w: c.rect.W, h: c.rect.H, in: b.inCard}
 	old := b.pinOf(p.card.of()) // one that can't be seen, or there would be no card
 	pins := slices.DeleteFunc(slices.Clone(b.pins), func(o *pinned) bool { return o == old })
 	pins = append(pins, p)
@@ -110,9 +103,6 @@ func (b *Bar) TogglePin(serial int) bool {
 
 func (b *Bar) closePinned(p *pinned) {
 	b.pins = slices.DeleteFunc(b.pins, func(o *pinned) bool { return o == p })
-	for _, o := range b.pins { // the others move up
-		o.held = o.held && o.pack != p.pack
-	}
 	b.win.ClosePinned(p.card.Serial)
 }
 

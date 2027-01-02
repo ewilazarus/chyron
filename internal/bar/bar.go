@@ -215,6 +215,7 @@ type Bar struct {
 	waiting, saved []SavedPin // see savepins.go
 	save           func([]SavedPin)
 	grab           *grab    // while the user drags an edge
+	first          int      // how far the first place is from the end of the bar with the TV
 	sorted         []string // see sort.go
 	saveOrder      func([]string)
 	sorting        bool // the user drags an item
@@ -271,11 +272,6 @@ func (b *Bar) SetLook(l Look) {
 	}
 	if l.Never != b.look.Never || l.Once != b.look.Once || l.Every != b.look.Every {
 		b.again = time.Time{}
-	}
-	if l.Right != b.look.Right {
-		for _, p := range b.pins {
-			p.held = false
-		}
 	}
 	b.look, b.force = l, true
 }

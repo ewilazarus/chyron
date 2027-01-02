@@ -24,10 +24,12 @@ func TestPinsAreThereAfterARestart(t *testing.T) {
 	saved := w.keeps(nil)
 	w.looks(wide)
 	w.itemsAt("bar", at)
-	a, b, c := w.pin("a", 1000), w.pin("b", 1090), w.pin("c", 2400)
+	a, b := w.pin("a", 1000), w.pin("b", 1090)
 	w.away()
 	w.drags(a, "r", 70, 0)
 	w.drags(b, "ra", 50, -40)
+	c := w.pin("c", 2400)
+	w.away()
 	was := []Rect{w.win.pins[a], w.win.pins[b], w.win.pins[c]}
 
 	again := drawing(t, items...)
@@ -57,7 +59,7 @@ func TestWhatIsSaved(t *testing.T) {
 	w.itemsAt("bar", map[string]int{"a": 100, "b": 2000})
 	a := w.pin("a", 100)
 	w.pass(time.Second)
-	want(t, "a pin", *saved, []SavedPin{{Item: "a", Renderer: "p/pin", Along: 100}})
+	want(t, "a pin", *saved, []SavedPin{{Item: "a", Renderer: "p/pin"}})
 	w.bar.GrabPin(a, "r")
 	w.x += 50
 	w.pass(time.Second)

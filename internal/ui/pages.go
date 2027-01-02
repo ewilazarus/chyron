@@ -141,7 +141,7 @@ func (a *app) pages() http.Handler {
 
 	on("hand", func(get func(string) string) any {
 		if c := a.win.cardNamed(get("page")); c != nil {
-			c.hand.Store(get("on") != "")
+			c.hand.Store(int32(number(get("on"))))
 		} else if hand := map[string]*atomic.Bool{"bar": &a.win.barHand, "list": &a.win.list.hand, "sub": &a.win.sub.hand, "dot": &a.win.dotHand, "tip": &a.win.tipHand}[get("page")]; hand != nil {
 			hand.Store(get("on") != "")
 		}
@@ -149,6 +149,11 @@ func (a *app) pages() http.Handler {
 		return nil
 	})
 	on("fold", func(get func(string) string) any { go a.tvClicked(true); return nil })
+	on("grab", func(get func(string) string) any {
+		a.run(func() { a.bar.GrabPin(number(get("serial")), get("edges")) })
+		return nil
+	})
+	on("drop", func(func(string) string) any { a.run(a.bar.DropPin); return nil })
 	on("drag", func(get func(string) string) any { go a.drag(get("page") == "bar"); return nil })
 	on("tip", func(get func(string) string) any {
 		a.run(func() {

@@ -5,12 +5,12 @@ body, .see-through #card { border: 1px solid rgb(var(--ink) / 9%); border-radius
 .see-through #card { background: var(--bg); }
 /* Where windows can be transparent, a tip points at the item. It sticks out by 8px, as in card.go. */
 #card.left { left: 8px; } #card.top { top: 8px; }
-#arrow { position: absolute; width: 11px; height: 11px; margin: -6.5px; transform: rotate(45deg); background: inherit; border: solid rgb(var(--ink) / 14%); }
-.bottom > #arrow { left: var(--at); top: calc(100% + 1px); border-width: 0 1px 1px 0; border-bottom-right-radius: 2px; }
-.top > #arrow { left: var(--at); top: 0; border-width: 1px 0 0 1px; border-top-left-radius: 2px; }
-.left > #arrow { top: var(--at); left: 0; border-width: 0 0 1px 1px; border-bottom-left-radius: 2px; }
-.right > #arrow { top: var(--at); left: calc(100% + 1px); border-width: 1px 1px 0 0; border-top-right-radius: 2px; }
-#card:not(.top, .bottom, .left, .right) > #arrow { display: none; }
+.arrow { position: absolute; width: 11px; height: 11px; margin: -6.5px; transform: rotate(45deg); background: inherit; border: solid rgb(var(--ink) / 14%); }
+.bottom > .arrow { left: var(--at); top: calc(100% + 1px); border-width: 0 1px 1px 0; border-bottom-right-radius: 2px; }
+.top > .arrow { left: var(--at); top: 0; border-width: 1px 0 0 1px; border-top-left-radius: 2px; }
+.left > .arrow { top: var(--at); left: 0; border-width: 0 0 1px 1px; border-bottom-left-radius: 2px; }
+.right > .arrow { top: var(--at); left: calc(100% + 1px); border-width: 1px 1px 0 0; border-top-right-radius: 2px; }
+#card:not(.top, .bottom, .left, .right) > .arrow { display: none; }
 #card { position: absolute; left: 0; top: 0; width: max-content; padding: .75em 1em .7em; transition: opacity .12s; }
 #card.off { opacity: 0; }
 #detail { max-height: 17.1em; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 10; }
@@ -46,9 +46,24 @@ iframe { display: block; width: 100%; height: 100%; border: 0; border-radius: ca
 #tag > .text { overflow: hidden; text-overflow: ellipsis; }
 #tag > .icon:empty { display: none; }
 #card.tagged { padding-top: var(--tag); }
-#card.lit { background: linear-gradient(rgb(var(--ink) / 6%), rgb(var(--ink) / 6%)) var(--bg); }
+#tag { transition: color .15s; }
+.joined > #tag:not(#card.lit > #tag) { color: var(--dim); }
+#card.dim { filter: brightness(.75); } .light #card.dim { filter: brightness(.9); }
+/* Cards that touch are one balloon. Each draws its part, and the one on the right has the line between them. */
+body.after, .see-through .after #card { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+body.before, .see-through .before #card { border-right-width: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.see-through body.before { border: 0; }
+.after iframe { border-top-left-radius: 0; border-bottom-left-radius: 0; } .before iframe { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.tagged > iframe { border-top-left-radius: 0; border-top-right-radius: 0; }
+/* What the user drags to resize a pinned card. The corners are above the sides. */
+.edge { position: absolute; touch-action: none; } #card:not(.stays) > .edge { display: none; }
+.edge.l { left: -1px; top: 0; bottom: 0; width: 6px; cursor: ew-resize; } .edge.r { right: -1px; top: 0; bottom: 0; width: 6px; cursor: ew-resize; }
+.edge.a { left: 0; right: 0; height: 6px; cursor: ns-resize; } .edge.la, .edge.ra { width: 12px; height: 12px; }
+.edge.la { left: -1px; } .edge.ra { right: -1px; }
+.stays > .edge.a, .stays > .edge.la, .stays > .edge.ra { top: -1px; } .stays.under > .edge.a, .stays.under > .edge.la, .stays.under > .edge.ra { top: auto; bottom: -1px; }
+.edge.la, .under > .edge.ra { cursor: nwse-resize; } .edge.ra, .under > .edge.la { cursor: nesw-resize; }
 </style>
-<div id="card" class="off"><div id="arrow"></div><div id="tag"></div><div id="detail"></div><div id="foot"><div id="acts"></div><div id="note"><span id="age"></span><span id="stale"></span></div></div><div id="pin" class="act" hidden><svg viewBox="0 0 16 16"><path d="M5.5 1.8h5M6.3 1.8v4.4L4.2 9.3h7.6L9.7 6.2V1.8M8 9.3v5"/></svg></div></div>
+<div id="card" class="off"><div id="tag"></div><div id="detail"></div><div id="foot"><div id="acts"></div><div id="note"><span id="age"></span><span id="stale"></span></div></div><div id="pin" class="act" hidden><svg viewBox="0 0 16 16"><path d="M5.5 1.8h5M6.3 1.8v4.4L4.2 9.3h7.6L9.7 6.2V1.8M8 9.3v5"/></svg></div><div class="edge a"></div><div class="edge l"></div><div class="edge r"></div><div class="edge la"></div><div class="edge ra"></div></div>
 <template id="clock"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.3"/><path d="M8 4.5V8l2.3 1.5"/></svg></template>
 <script type="module" src="/wails/runtime.js"></script>
 <script src="common.js"></script>
@@ -93,12 +108,45 @@ function render(c) {
   ask('card', { serial: c.serial, w: Math.ceil(r.width) + border, h: Math.ceil(r.height) + border });
   pointer(px, py);
 }
-function appear(side, at, tag = 0) {
-  card.className = side + (frame ? ' drawn' : '') + (tag ? ' tagged' : '');
-  card.style.setProperty('--tag', tag + 'px');
-  named();
-  card.style.setProperty('--at', at + 'px');
+function appear(side, ...at) {
+  card.className = side + (frame ? ' drawn' : '');
+  document.body.className = '';
+  for (const e of document.querySelectorAll('.arrow')) e.remove();
+  card.prepend(...at.map(x => {
+    const e = el('div', 'arrow');
+    e.style.setProperty('--at', x + 'px');
+    return e;
+  }));
 }
+// The same for a pinned card: m is a Mark, as in pack.go.
+function stay(m) {
+  const was = ['lit', 'dim'].filter(c => card.classList.contains(c));
+  appear(m.side, ...m.at ?? []);
+  card.classList.add('stays', ...was);
+  for (const [name, on] of Object.entries({ tagged: m.tag, under: m.top, joined: m.left || m.right })) card.classList.toggle(name, !!on);
+  for (const [name, on] of Object.entries({ after: m.left, before: m.right })) document.body.classList.toggle(name, on);
+  const shapes = { a: 3, l: 2, r: 2, la: m.top ? 5 : 4, ra: m.top ? 4 : 5 };
+  for (const e of document.querySelectorAll('.edge')) e.dataset.shape = shapes[e.classList[1]];
+  card.style.setProperty('--tag', m.tag + 'px');
+  named();
+}
+const dim = on => card.classList.toggle('dim', on); // called from Go: another card is in front
+// Go follows the pointer while an edge is dragged, because the window changes meanwhile.
+let dragging = null;
+addEventListener('pointerdown', event => {
+  const edge = event.target.closest?.('.edge');
+  if (!edge || event.button) return;
+  event.preventDefault();
+  edge.setPointerCapture(event.pointerId);
+  dragging = ask('grab', { serial: shown, edges: edge.classList[1] });
+});
+async function letGo() {
+  const was = dragging;
+  dragging = null;
+  if (was) await was, ask('drop');
+}
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) addEventListener(type, letGo);
+addEventListener('pointermove', event => { if (!event.buttons) letGo(); }); // it was let go of where nobody saw it
 const named = () => document.getElementById('tag').replaceChildren(...now ? [icon(now.icon), el('span', 'text', now.text)] : []);
 const light = on => card.classList.toggle('lit', on); // called from Go
 function leave() {
@@ -108,9 +156,10 @@ function leave() {
 }
 // Called from Go, instead of pointer. What is in the frame has to be told too.
 function point(x, y) {
+  if (dragging) return;
   pointer(x, y);
   if (!frame) return;
-  const r = frame.getBoundingClientRect(), on = x >= 0 && !button;
+  const r = frame.getBoundingClientRect(), on = x >= 0 && !button && hand < 2;
   tell('pointer', on ? x - r.left : -1, on ? y - r.top : -1);
 }
 

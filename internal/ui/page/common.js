@@ -131,12 +131,12 @@ function markCard(s = carded) {
 }
 // Go sends the pointer, because hovering doesn't reach a window without focus. x is -1 when it left.
 let button = null; // of an action, on a card
-let hot = null, hand = false, px = -1, py = -1;
+let hot = null, hand = 0, px = -1, py = -1;
 function pointer(x, y) {
   [px, py] = [x, y];
   const at = x >= 0 ? document.elementFromPoint(x, y) : null, hit = at?.closest('.item') ?? null;
-  const click = !!at?.closest('.item, .act, #gear, #home');
-  if (click !== hand) ask('hand', { page: me, on: (hand = click) ? 1 : '' });
+  const shape = +(at?.closest('.edge')?.dataset.shape ?? !!at?.closest('.item, .act, #gear, #home')); // as in native_darwin.go
+  if (shape !== hand) ask('hand', { page: me, on: (hand = shape) || '' });
   if (hit !== hot) {
     hot?.classList.remove('hot');
     if (hot?.down?.playState === 'paused') hot.down.play();

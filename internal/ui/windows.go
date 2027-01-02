@@ -3,7 +3,6 @@ package ui
 import (
 	"encoding/json"
 	"log"
-	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -221,14 +220,21 @@ func (w *windows) PointSub(x, y int)  { call(w.sub.WebviewWindow, "point", x, y)
 
 // keepHand sets the hand again as the pointer moves, because the app in front may have set its own cursor.
 func (w *windows) keepHand(x int) {
-	if x >= 0 && w.hand() {
-		cursor(true)
+	if shape := w.hand(); x >= 0 && shape != 0 {
+		cursor(shape)
 	}
 }
 
-func (w *windows) hand() bool {
-	return w.barHand.Load() || w.list.hand.Load() || w.sub.hand.Load() || w.dotHand.Load() || w.tipHand.Load() ||
-		slices.ContainsFunc(w.allCards(), func(c *cardWindow) bool { return c.hand.Load() })
+func (w *windows) hand() int {
+	for _, c := range w.allCards() {
+		if shape := c.hand.Load(); shape != 0 {
+			return int(shape)
+		}
+	}
+	if w.barHand.Load() || w.list.hand.Load() || w.sub.hand.Load() || w.dotHand.Load() || w.tipHand.Load() {
+		return 1
+	}
+	return 0
 }
 
 func (w *windows) ShowList(r bar.Rect, rows []bar.Row, opened bool) {

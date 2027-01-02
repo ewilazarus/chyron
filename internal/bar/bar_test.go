@@ -48,6 +48,7 @@ type screen struct {
 	pins    map[int]Rect
 	marks   map[int]Mark
 	lit     map[int]bool
+	dimmed  bool
 	onPin   [3]int
 }
 
@@ -87,6 +88,7 @@ func (s *screen) ChangeCard(c Card)            { s.changed = c.Text }
 func (s *screen) ClosePinned(serial int)       { delete(s.pins, serial) }
 func (s *screen) PointPinned(serial, x, y int) { s.onPin = [3]int{serial, x, y} }
 
+func (s *screen) DimPinned(on bool)               { s.dimmed = on }
 func (s *screen) LightPinned(serial int, on bool) { s.lit[serial] = on }
 
 // PinCard takes the card away from the place where the next one will be.

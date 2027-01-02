@@ -19,7 +19,7 @@ type hoverState struct {
 func (b *Bar) hover(now time.Time) time.Duration {
 	h, page := &b.hovered, ""
 	switch {
-	case !b.visible || b.pressed || b.folded:
+	case !b.visible || b.pressed || b.folded || b.grab != nil:
 	case b.slid:
 		return time.Minute
 	case b.inList && b.open == More:

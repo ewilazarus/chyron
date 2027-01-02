@@ -107,7 +107,7 @@ func (b *Bar) hideCard() {
 func (b *Bar) showCard(now time.Time) time.Duration {
 	c, page := &b.card, ""
 	switch {
-	case !b.visible || b.pressed || b.folded:
+	case !b.visible || b.pressed || b.folded || b.grab != nil:
 		b.hideCard()
 	case b.inCard || b.slid: // it stays, but its item may have changed
 		c.page = ""
@@ -297,6 +297,9 @@ func (b *Bar) cardGap() int {
 func (b *Bar) CardSize(serial, w, h int) {
 	c := &b.card
 	if p := b.pinBy(serial); p != nil {
+		if p.sized {
+			return
+		}
 		p.w, p.h = w, h
 		b.placePins()
 		return

@@ -138,7 +138,8 @@ type Windows interface {
 	// PinCard makes the card with this serial one that stays, or moves one that is. The next DrawCard is for another one.
 	// Without a place it is hidden, until it gets one.
 	PinCard(serial int, r Rect, m Mark)
-	LightPinned(serial int, on bool) // the pointer is on its item
+	LightPinned(serial int, on bool) // the pointer is on it or its item
+	DimPinned(on bool)               // all of them: another card is in front
 	ClosePinned(serial int)
 	PointPinned(serial, x, y int)
 	// MarkCard says which item has the card: it looks as if the pointer were still there. No page is none.
@@ -211,6 +212,8 @@ type Bar struct {
 	spots   map[string]Spot // by page, what the pointer is on
 	card    cardState
 	pins    []*pinned
+	grab    *grab // while the user drags an edge
+	dimmed  bool
 	marked  Spot                        // the item that looks pointed at because of its pinned card
 	places  map[string]map[string]Place // by page, where the topics are
 	hovered hoverState
@@ -264,6 +267,11 @@ func (b *Bar) SetLook(l Look) {
 	if l.Never != b.look.Never || l.Once != b.look.Once || l.Every != b.look.Every {
 		b.again = time.Time{}
 	}
+	if l.Right != b.look.Right {
+		for _, p := range b.pins {
+			p.held = false
+		}
+	}
 	b.look, b.force = l, true
 }
 
@@ -297,6 +305,10 @@ func (b *Bar) Tick(pointer func() (x, y int)) time.Duration {
 	}
 	wait = min(wait, b.hover(now)) // first, because an open list decides the rest
 	wait = min(wait, b.label(now), b.remind(now), b.showCard(now))
+	if b.grab != nil {
+		b.drag()
+		wait = min(wait, 16*time.Millisecond)
+	}
 	if len(b.pins) > 0 || b.marked.ID != "" {
 		b.placePins() // now it is known what is beside the dot
 		b.lightPins()

@@ -26,7 +26,7 @@ static void patch(NSView *view) {
 
 // macOS ignores the cursor of an app that isn't in front, as this one never is, unless it sets a property that Apple
 // doesn't document. If that ever goes away, the arrow just stays.
-static void cursor(bool hand) {
+static void cursor(int shape) {
 	dispatch_async(dispatch_get_main_queue(), ^{
 		static dispatch_once_t once;
 		dispatch_once(&once, ^{
@@ -34,7 +34,15 @@ static void cursor(bool hand) {
 			int (*set)(int, int, CFStringRef, CFTypeRef) = dlsym(RTLD_DEFAULT, "CGSSetConnectionProperty");
 			if (connection && set) set(connection(), connection(), CFSTR("SetsCursorInBackground"), kCFBooleanTrue);
 		});
-		[(hand ? NSCursor.pointingHandCursor : NSCursor.arrowCursor) set];
+		NSCursor *c = NSCursor.arrowCursor;
+		if (shape == 1) c = NSCursor.pointingHandCursor;
+		if (shape == 2) c = NSCursor.resizeLeftRightCursor;
+		if (shape == 3) c = NSCursor.resizeUpDownCursor;
+		if (shape > 3) { // these have no public name before macOS 15
+			SEL s = NSSelectorFromString(shape == 4 ? @"_windowResizeNorthWestSouthEastCursor" : @"_windowResizeNorthEastSouthWestCursor");
+			c = [NSCursor respondsToSelector:s] ? [NSCursor performSelector:s] : NSCursor.crosshairCursor;
+		}
+		[c set];
 	});
 }
 
@@ -86,8 +94,11 @@ func pointer() (int, int) {
 	return int(x), int(y)
 }
 
-// cursor shows a pointing hand, or the arrow again.
-func cursor(hand bool) { C.cursor(C.bool(hand)) }
+// cursor shows the arrow, a pointing hand, or how an edge can move: 2 is sideways, 3 up and down, 4 like \ and 5 like /.
+func cursor(shape int) { C.cursor(C.int(shape)) }
+
+// roundCorners is for systems that round windows themselves.
+func roundCorners(*application.WebviewWindow, bool) {}
 
 // frame gives what the system draws of a window its theme.
 func frame(w *application.WebviewWindow, theme string, _ bool) {

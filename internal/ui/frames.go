@@ -7,6 +7,7 @@ import (
 	"log"
 	"maps"
 	"net/http"
+	"reflect"
 	"slices"
 	"strconv"
 	"sync/atomic"
@@ -72,7 +73,7 @@ const startFor = time.Second
 type cardWindow struct {
 	*application.WebviewWindow
 	name string
-	hand atomic.Bool
+	hand atomic.Int32 // see cursor
 
 	// only used on the goroutine of loop
 	card  bar.Card // what it shows, if it has a serial
@@ -180,7 +181,7 @@ func (w *windows) HideCard() {
 func (c *cardWindow) fade() {
 	c.stop()
 	c.card = bar.Card{}
-	c.hand.Store(false)
+	c.hand.Store(0)
 	call(c.WebviewWindow, "leave")
 	c.end = time.AfterFunc(140*time.Millisecond, func() { c.Hide() })
 }
@@ -200,13 +201,16 @@ func (w *windows) PinCard(serial int, r bar.Rect, m bar.Mark) {
 	c.rect = r
 	if r.W == 0 {
 		c.at.stop()
-		c.hand.Store(false)
+		c.hand.Store(0)
 		c.Hide()
 		return
 	}
-	if isNew || m != c.mark {
+	if isNew || !reflect.DeepEqual(m, c.mark) {
+		if joined := m.Left || m.Right; joined != (c.mark.Left || c.mark.Right) {
+			roundCorners(c.WebviewWindow, !joined)
+		}
 		c.mark = m
-		call(c.WebviewWindow, "appear", m.Arrow.Side, m.Arrow.At, m.Tag)
+		call(c.WebviewWindow, "stay", m)
 	}
 	slide := was.W == r.W && was.H == r.H && was.Y == r.Y && !calm()
 	c.at.move(r, slide, func(r bar.Rect) { setFrame(c.WebviewWindow, r) })
@@ -220,6 +224,10 @@ func (w *windows) ClosePinned(serial int) {
 	if c := w.pinned[serial]; c != nil {
 		delete(w.pinned, serial)
 		c.rect = bar.Rect{}
+		if c.mark.Left || c.mark.Right {
+			roundCorners(c.WebviewWindow, true)
+		}
+		c.mark = bar.Mark{}
 		c.fade()
 		w.spare = append(w.spare, c)
 	}
@@ -236,6 +244,12 @@ func (w *windows) PointPinned(serial, x, y int) {
 func (w *windows) LightPinned(serial int, on bool) {
 	if c := w.pinned[serial]; c != nil {
 		call(c.WebviewWindow, "light", on)
+	}
+}
+
+func (w *windows) DimPinned(on bool) {
+	for _, c := range w.pinned {
+		call(c.WebviewWindow, "dim", on)
 	}
 }
 
@@ -270,7 +284,7 @@ func (a *app) cardReady(c *cardWindow) {
 	if c.card.Serial > 0 {
 		call(c.WebviewWindow, "render", c.card)
 		if a.win.pinned[c.card.Serial] == c {
-			call(c.WebviewWindow, "appear", c.mark.Arrow.Side, c.mark.Arrow.At, c.mark.Tag)
+			call(c.WebviewWindow, "stay", c.mark)
 			call(c.WebviewWindow, "setPinned", true)
 		}
 	}
@@ -283,6 +297,9 @@ func (a *app) lookCard(c *cardWindow, s settings.Settings) {
 		radius = 0
 	}
 	prepare(c.WebviewWindow, s.OverFullScreen, radius)
+	if c.mark.Left || c.mark.Right {
+		roundCorners(c.WebviewWindow, false)
+	}
 }
 
 // style is what the pages need for their look.

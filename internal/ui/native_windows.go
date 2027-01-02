@@ -78,7 +78,20 @@ func raise(w *application.WebviewWindow) {
 func transparent(*application.WebviewWindow) {}
 
 // cursor is for systems where the pages can't change the cursor themselves.
-func cursor(hand bool) {}
+func cursor(int) {}
+
+// roundCorners makes the corners of a window square while another one is right beside it.
+func roundCorners(w *application.WebviewWindow, round bool) {
+	shape := uint32(1)
+	if round {
+		shape = 2
+	}
+	application.InvokeSync(func() {
+		if h := uintptr(w.NativeWindow()); h != 0 {
+			setWindowAttribute.Call(h, 33, uintptr(unsafe.Pointer(&shape)), 4)
+		}
+	})
+}
 
 // frame gives what the system draws of a window its theme.
 func frame(w *application.WebviewWindow, _ string, dark bool) {

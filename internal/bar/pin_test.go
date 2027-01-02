@@ -268,6 +268,27 @@ func TestPinnedCardsFollowTheDot(t *testing.T) {
 	want(t, "back along the bar", []int{w.win.pins[a].X, w.win.pins[b].X}, []int{1004, 2004})
 }
 
+func TestPinningAtTheDot(t *testing.T) {
+	w := drawing(t, drawn("a", "p/pin"))
+	w.looks(func(l *Look) { l.Folded, l.Places = true, map[string]PluginPlace{"p": {BesideDot: true}} })
+	w.bar.TipSize(w.win.tip.Serial, 300, 28, false, nil)
+	w.x, w.y = w.win.tipAt.X+20, 1680
+	w.pass(50 * time.Millisecond)
+	w.bar.Over("tip", Spot{ID: "a", Text: "a", Topic: true, W: 80})
+	w.pass(time.Second)
+	c := w.win.card
+	want(t, "its card has a pin", []any{c.Item, c.Pin}, []any{"a", true})
+	w.bar.CardSize(c.Serial, c.Width, c.Height)
+	want(t, "pinned", w.bar.TogglePin(c.Serial), true)
+	w.away()
+	w.pass(time.Minute)
+	want(t, "it stays at the dot", w.win.pins[c.Serial], Rect{4, 1664 - Gap - 200, 400, 200})
+	w.looks(func(l *Look) { l.Folded = false })
+	want(t, "and when the bar opens", w.win.pins[c.Serial].W, 400)
+	w.looks(func(l *Look) { l.Folded = true })
+	want(t, "and folds again", w.win.pins[c.Serial], Rect{4, 1664 - Gap - 200, 400, 200})
+}
+
 func TestPinnedCardsOfOthersHideWithTheDot(t *testing.T) {
 	w := drawing(t, drawn("a", "p/pin"))
 	a := w.pin("a", 100)

@@ -125,6 +125,15 @@ func TestAPageThatDoesNotStart(t *testing.T) {
 	want(t, "the next time it is tried again", w.win.card.Renderer, "p/pin")
 }
 
+func TestAPageThatDoesNotStartCannotStay(t *testing.T) {
+	w := drawing(t, drawn("a", "p/pin"), drawn("b", ""))
+	w.bar.Failed(w.pin("a", 100))
+	want(t, "no empty card stays", len(w.win.pins), 0)
+	w.away()
+	w.hovers("a", 100)
+	want(t, "its card can open again", w.win.card.Renderer, "p/pin")
+}
+
 func TestAPinnedCardStays(t *testing.T) {
 	w := drawing(t, drawn("a", "p/pin"), drawn("b", ""))
 	serial := w.pin("a", 100)

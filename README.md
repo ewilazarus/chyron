@@ -258,9 +258,11 @@ options of set:
   --ttl SECONDS           when it disappears (default: a day; urgent stays)
   --stale-after SECONDS   when it is dimmed as stale, if not posted again
   --quiet                 this change is not news
+  --renderer NAME         what draws its card, such as chart/line, from a plugin
+  --data JSON             for the renderer, added to what the item has already
 ```
 
-`set` replaces the whole item: what you leave out is cleared.
+`set` replaces the whole item: what you leave out is cleared. Only `--data` is added to what was there.
 
 </details>
 
@@ -299,6 +301,7 @@ curl -X DELETE http://127.0.0.1:7788/topics/prs
 | `quiet` | `true` if this change is not news, such as progress |
 | `ttl` | seconds until it disappears; a day by default, never for `urgent` |
 | `stale_after` | seconds until it is dimmed as stale, if it isn't posted again |
+| `renderer`, `data` | see *Draw your own cards* |
 
 It answers `204` if it worked, `400` with the reason if something is wrong, and `404` if what you delete isn't there. An item on the bar can't
 have the name of a topic that shows.
@@ -355,6 +358,62 @@ A topic without items doesn't show, but keeps its text and icon until you remove
 </details>
 
 <details>
+<summary><i>Draw your own cards (experimental)</i></summary>
+<br/>
+
+**This will still change.** A plugin can draw the card of an item, such as a chart or the last lines of a log. It is a folder with a `plugin.json`
+and a page for each of its renderers:
+
+```json
+{
+  "api": 1, "name": "chart", "version": "1",
+  "renderers": { "line": { "page": "line.html", "width": 360, "height": 180, "pin": true } }
+}
+```
+
+```html
+<p id="last"></p>
+<script>
+const show = entries => { if (entries.length) document.getElementById('last').textContent = entries.at(-1).v; };
+chyron.start({
+  show({ item, history, theme, pinned }) { show(history); },  // once, first
+  add(entries) { show(entries); },                            // new data
+  change(item) {},                                            // the item was posted again
+  look(theme) {},                                             // other colors, or another size of the text
+  pin(pinned) {},
+  pointer(x, y) {},                                           // -1, -1 when it leaves
+});
+</script>
+```
+
+Quit Chyron, start it with the folder, and post to the renderer:
+
+```sh
+chyron --plugin path/to/chart       # can be repeated
+chyron set cpu --text "CPU 41%" --renderer chart/line --data '{"v": 41}' --quiet
+```
+
+- `data` is any JSON. A list is several entries. The item keeps the last 2000, or 1 MB, also when Chyron restarts, unless the renderer has
+  `"history": "memory"`.
+- The page draws everything in the card. `chyron.resize(width, height)` changes its size, and `chyron.act(n)` does the nth of the item's
+  `actions`, counted from 0. The page gets their names, but not their links or commands.
+- With `"pin": true` the card has a pin. Any number of cards can stay open.
+- The colors of the theme are there as `var(--bg)`, `--text`, `--dim`, `--line`, `--brand`, `--info`, `--good`, `--warn` and `--urgent`.
+- The page is one file, with its scripts and styles in it. It can't load anything, from the network or from the folder.
+- If the plugin isn't there, or its page doesn't call `chyron.start` within a second, the item has its usual card.
+
+Where the items of a plugin go is up to you. There is no page for it yet, so quit Chyron and add it to `settings.json`:
+
+```json
+"plugins": { "chart": { "place": "gear", "beside_dot": true } }
+```
+
+`place` is `tv` (between the TV and what is urgent), `gear` (before the gear), or empty for the order things came in. With `beside_dot` they
+also show beside the TV when the bar is folded, as urgent items do.
+
+</details>
+
+<details>
 <summary><i>Coming from version 2</i></summary>
 <br/>
 
@@ -386,7 +445,7 @@ In PowerShell, a program with windows is not waited for. Pipe it to get its outp
 
 The app is in Applications on a Mac, with the command linked from `~/.local/bin`, and in `%LocalAppData%\Programs\chyron` on Windows.
 
-Settings, topics, the token and a log are in `~/Library/Application Support/chyron` on a Mac and `%AppData%\chyron` on Windows.
+Settings, topics, what items collected for plugins, the token and a log are in `~/Library/Application Support/chyron` on a Mac and `%AppData%\chyron` on Windows.
 
 </details>
 

@@ -108,6 +108,18 @@ chyron set review-114 --text "Review of #114 done" --level good \
 - With one thing to do, use `--url` or `--run` instead.
 - The rules for commands above are also for these.
 
+## Cards drawn by plugins
+
+Experimental. If the user has a plugin that draws cards, `--renderer PLUGIN/NAME` uses it, and `--data JSON` gives it an entry:
+
+```sh
+chyron set cpu --text "CPU 41%" --quiet --renderer chart/line --data '{"v": 41}'
+```
+
+- What the data looks like is up to the plugin. Use one only if the user names it, or its items are already in `chyron list`.
+- Unlike everything else, `--data` is added to what the item has: send only what is new. Send `--renderer` every time.
+- Keep a `--detail` too: it shows if the plugin isn't there.
+
 ## HTTP
 
 For scripts that have a whole list, or where the command isn't installed. The default port is 7788; the user can change it.

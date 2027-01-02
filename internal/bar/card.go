@@ -283,7 +283,8 @@ func (b *Bar) about(page string, s Spot) (card Card, of Row, ok bool) {
 	return card, of, false
 }
 
-// CardSize answers the page, which measured it, or wants to have it so if it is one of a plugin. A topic has its card where its list would be, and a row beside the list.
+// CardSize answers the page, which measured it, or wants to have it so if it is one of a plugin. A topic has its card where
+// its list would be, and a row beside the list.
 func (b *Bar) CardSize(serial, w, h int) {
 	c := &b.card
 	if p := b.pinBy(serial); p != nil {

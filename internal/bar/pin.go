@@ -206,7 +206,12 @@ func (b *Bar) pointPins(x, y int, moved bool, now time.Time) time.Duration {
 }
 
 // Failed says that the page of a card didn't start. The item has the default card until the pointer comes again.
+// One that was pinned in the meantime would stay empty, so it goes.
 func (b *Bar) Failed(serial int) {
+	if p := b.pinBy(serial); p != nil {
+		b.closePinned(p)
+		return
+	}
 	c := &b.card
 	if c.shown == nil || c.shown.Serial != serial {
 		return

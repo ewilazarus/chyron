@@ -8,6 +8,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"strconv"
 	"sync/atomic"
 	"time"
 
@@ -44,15 +45,18 @@ func (a *app) pluginPage(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(w, "<!doctype html><meta charset=\"utf-8\"><style>%s</style><script>%s</script>\n%s", frameStyle, frameScript, page)
 }
 
-func (a *app) history(topic, item string, after int) any {
-	entries, last := a.Store.History(topic, item, after)
+// history is read each time something is posted. The number of the last entry is in a header, because WebKit keeps some
+// memory for each new address.
+func (a *app) history(w http.ResponseWriter, r *http.Request) {
+	after, _ := strconv.Atoi(r.Header.Get("X-After"))
+	entries, last := a.Store.History(r.FormValue("topic"), r.FormValue("item"), after)
 	if entries == nil {
 		entries = []json.RawMessage{}
 	}
-	return struct {
+	json.NewEncoder(w).Encode(struct {
 		Entries []json.RawMessage `json:"entries"`
 		Last    int               `json:"last"`
-	}{entries, last}
+	}{entries, last})
 }
 
 func (a *app) renderer(name string) (bar.Renderer, bool) {

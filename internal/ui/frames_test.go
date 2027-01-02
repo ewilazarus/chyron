@@ -52,17 +52,18 @@ func TestThePageReadsTheHistory(t *testing.T) {
 	if err := a.Store.PutItem("", topics.Item{ID: "cpu", Text: "CPU", Renderer: "probe/main", Data: json.RawMessage(`[1,{"v":2}]`)}); err != nil {
 		t.Fatal(err)
 	}
-	get := func(query string) string {
-		r := httptest.NewRequest("GET", "/ui/history?"+query, nil)
+	get := func(after string) string {
+		r := httptest.NewRequest("GET", "/ui/history?topic=&item=cpu", nil) // always the same: see history
+		r.Header.Set("X-After", after)
 		r.Header.Set("X-Chyron", "1")
 		w := httptest.NewRecorder()
 		guard(a.pages()).ServeHTTP(w, r)
 		return strings.TrimSpace(w.Body.String())
 	}
-	if got := get("topic=&item=cpu&after=0"); got != `{"entries":[1,{"v":2}],"last":2}` {
+	if got := get("0"); got != `{"entries":[1,{"v":2}],"last":2}` {
 		t.Error(got)
 	}
-	if got := get("topic=&item=cpu&after=2"); got != `{"entries":[],"last":2}` {
+	if got := get("2"); got != `{"entries":[],"last":2}` {
 		t.Error(got)
 	}
 }

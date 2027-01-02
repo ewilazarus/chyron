@@ -135,7 +135,7 @@ async function more() {
   reading = true;
   const of = frame, first = !last && !of.shown;
   try {
-    const read = await ask('history', { topic: now.topic, item: now.item, after: last });
+    const read = await ask('history', { topic: now.topic, item: now.item }, { 'X-After': last });
     if (of === frame) {
       last = read.last;
       if (first) {

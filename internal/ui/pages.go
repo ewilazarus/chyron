@@ -115,9 +115,7 @@ func (a *app) pages() http.Handler {
 		a.run(func() { pinned = a.bar.TogglePin(number(get("serial"))) })
 		return pinned
 	})
-	on("history", func(get func(string) string) any {
-		return a.history(get("topic"), get("item"), number(get("after")))
-	})
+	mux.HandleFunc("/ui/history", a.history)
 	on("scroll", func(get func(string) string) any { a.run(a.bar.Scrolled); return nil })
 	on("menu", func(get func(string) string) any {
 		a.run(a.bar.NoCard)

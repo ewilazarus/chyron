@@ -15,6 +15,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"github.com/ewilazarus/chyron/internal/bar"
+	disk "github.com/ewilazarus/chyron/internal/files" // files are those of the pages here
 	"github.com/ewilazarus/chyron/internal/plugins"
 	"github.com/ewilazarus/chyron/internal/settings"
 	"github.com/ewilazarus/chyron/internal/topics"
@@ -28,6 +29,7 @@ type Config struct {
 	Store        *topics.Store
 	Plugins      *plugins.Set
 	Path         string // of the settings file; the log is beside it
+	PinsPath     string // of the file with the pinned cards
 	Version      string // empty if this isn't a release
 	Stored, Used settings.Settings
 	Listen       func(port int, network bool) error
@@ -102,6 +104,15 @@ func Run(c Config) error {
 	}
 	a.bar = bar.New(c.Store, a.win, time.Now)
 	a.bar.SetRenderers(a.renderer)
+	var pins []bar.SavedPin
+	if err := disk.ReadJSON(c.PinsPath, &pins); err != nil {
+		log.Println("starting without the pinned cards:", err)
+	}
+	a.bar.KeepPins(pins, func(pins []bar.SavedPin) {
+		if err := disk.WriteJSON(c.PinsPath, pins); err != nil {
+			log.Println("save pinned cards:", err)
+		}
+	})
 	c.Store.OnChange(func() { a.posted.Store(true); a.bar.Changed(); a.kick() })
 	if runtime.GOOS == "darwin" { // without a menu, copy and paste don't work in the settings window
 		m := a.wails.Menu.New()
@@ -170,6 +181,7 @@ func (a *app) loop() {
 	}
 	a.prepareDot()
 	transparent(a.win.spare[0].WebviewWindow)
+	a.win.card.ready, a.win.spare[0].ready = true, true
 	a.running.Store(true)
 	a.show(s)
 	a.win.giveBack(a.before)

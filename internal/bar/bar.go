@@ -209,17 +209,19 @@ type Bar struct {
 	slidX, slidY int  // where it was
 	slidAt       time.Time
 
-	spots   map[string]Spot // by page, what the pointer is on
-	card    cardState
-	pins    []*pinned
-	grab    *grab // while the user drags an edge
-	dimmed  bool
-	marked  Spot                        // the item that looks pointed at because of its pinned card
-	places  map[string]map[string]Place // by page, where the topics are
-	hovered hoverState
-	undos   []*undo
-	swept   *swept
-	sweeps  bool // the next frame is after "Dismiss all seen"
+	spots          map[string]Spot // by page, what the pointer is on
+	card           cardState
+	pins           []*pinned
+	waiting, saved []SavedPin // see savepins.go
+	save           func([]SavedPin)
+	grab           *grab // while the user drags an edge
+	dimmed         bool
+	marked         Spot                        // the item that looks pointed at because of its pinned card
+	places         map[string]map[string]Place // by page, where the topics are
+	hovered        hoverState
+	undos          []*undo
+	swept          *swept
+	sweeps         bool // the next frame is after "Dismiss all seen"
 
 	x, y          int
 	moved         time.Time
@@ -313,6 +315,7 @@ func (b *Bar) Tick(pointer func() (x, y int)) time.Duration {
 		b.placePins() // now it is known what is beside the dot
 		b.lightPins()
 	}
+	b.savePins()
 	if len(b.changed) > 0 {
 		wait = min(wait, drawEvery)
 	}

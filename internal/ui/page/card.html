@@ -213,6 +213,7 @@ function change(c) {
   if (frame?.shown) tell('change', about(c));
 }
 function setPinned(on) {
+  if (on === pin.classList.contains('pinned')) return;
   pin.classList.toggle('pinned', on);
   tell('pin', on);
 }

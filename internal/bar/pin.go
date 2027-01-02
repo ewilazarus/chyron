@@ -118,6 +118,7 @@ func (b *Bar) closePinned(p *pinned) {
 
 // renewPins is for when the topics have changed. Tick places them.
 func (b *Bar) renewPins() {
+	b.restorePins()
 	for _, p := range slices.Clone(b.pins) {
 		card, of, ok := b.cardNow(p.card.of())
 		if !ok || card.Renderer != p.card.Renderer {

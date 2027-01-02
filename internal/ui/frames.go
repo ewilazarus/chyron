@@ -76,6 +76,7 @@ type cardWindow struct {
 	hand atomic.Int32 // see cursor
 
 	// only used on the goroutine of loop
+	ready bool     // its page is there
 	card  bar.Card // what it shows, if it has a serial
 	at    slider
 	mark  bar.Mark
@@ -140,7 +141,14 @@ func (w *windows) DrawCard(card bar.Card) {
 	}
 	w.cardSame, c.card = false, card
 	call(c.WebviewWindow, "render", card)
-	if card.Renderer != "" {
+	if c.ready {
+		w.await(c)
+	}
+}
+
+// await gives the page of a plugin some time to start.
+func (w *windows) await(c *cardWindow) {
+	if card := c.card; card.Renderer != "" {
 		c.start = time.AfterFunc(startFor, func() { w.failed(card) })
 	}
 }
@@ -196,6 +204,7 @@ func (w *windows) PinCard(serial int, r bar.Rect, m bar.Mark) {
 		if w.spare = w.spare[1:]; len(w.spare) == 0 {
 			w.spare = append(w.spare, w.another())
 		}
+		call(c.WebviewWindow, "setPinned", true) // it may be one of the last run, which nobody clicked
 	}
 	was := c.rect
 	c.rect = r
@@ -287,7 +296,11 @@ func (a *app) cardReady(c *cardWindow) {
 			call(c.WebviewWindow, "stay", c.mark)
 			call(c.WebviewWindow, "setPinned", true)
 		}
+		if !c.ready {
+			a.win.await(c)
+		}
 	}
+	c.ready = true
 }
 
 func (a *app) lookCard(c *cardWindow, s settings.Settings) {

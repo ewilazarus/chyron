@@ -138,7 +138,7 @@ func run(args []string) error {
 	stop := func() { stopTopics(); stopHistory() }
 	defer server.Close()
 	return ui.Run(ui.Config{
-		Store: store, Plugins: loaded, Path: settingsPath, Version: version, Stored: stored, Used: used, Listen: listen, Listening: server.Listening, Show: show, Stopped: stop,
+		Store: store, Plugins: loaded, Path: settingsPath, PinsPath: filepath.Join(dir, "pins.json"), Version: version, Stored: stored, Used: used, Listen: listen, Listening: server.Listening, Show: show, Stopped: stop,
 		Token: func() string { return *token.Load() },
 		ReplaceToken: func() error {
 			secret, err := api.ReplaceToken(tokenPath)

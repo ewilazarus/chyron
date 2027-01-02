@@ -401,6 +401,7 @@ chyron set cpu --text "CPU 41%" --renderer chart/line --data '{"v": 41}' --quiet
   into one, each with the text of its item at its top. While the bar is folded, they are beside the dot if the plugin has `beside_dot`, and
   hidden if not.
 - The user can drag the edges of a pinned card. From then on `chyron.resize` does nothing until it is unpinned, so let the page fit any size.
+  Pins and sizes are still there after a restart, as long as the item is.
 - The colors of the theme are there as `var(--bg)`, `--text`, `--dim`, `--line`, `--brand`, `--info`, `--good`, `--warn` and `--urgent`.
 - The page is one file, with its scripts and styles in it. It can't load anything, from the network or from the folder.
 - If the plugin isn't there, or its page doesn't call `chyron.start` within a second, the item has its usual card.

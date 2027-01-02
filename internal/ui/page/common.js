@@ -13,7 +13,7 @@ function icon(value) {
 const level = l => ['good', 'warn', 'urgent'].includes(l) ? l : 'info';
 // With "Reduce motion" in the system's settings, things fade or are just there, and nothing moves. Go has its own: see calm.
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const ask = async (path, args = {}) => (await fetch(`/ui/${path}?` + new URLSearchParams(args))).json();
+const ask = async (path, args = {}) => (await fetch(`/ui/${path}?` + new URLSearchParams(args), { headers: { 'X-Chyron': 1 } })).json();
 
 // What was dismissed can come back for a while. "Undo" is as wide as what was there, so nothing moves before it goes.
 const widths = new Map(), downs = new Map(), undoFor = 4000; // as in undo.go

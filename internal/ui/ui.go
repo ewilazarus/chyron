@@ -70,7 +70,7 @@ func Run(c Config) error {
 		Name:       "Chyron",
 		Icon:       icon,
 		OnShutdown: c.Stopped,
-		Assets:     application.AssetOptions{Handler: a.pages(), DisableLogging: true},
+		Assets:     application.AssetOptions{Handler: a.pages(), Middleware: guard, DisableLogging: true},
 		Mac:        application.MacOptions{ActivationPolicy: application.ActivationPolicyAccessory},
 	})
 	a.live = settings.NewLive(c.Path, c.Stored, c.Used, settings.System{

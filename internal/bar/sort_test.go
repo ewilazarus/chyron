@@ -89,3 +89,35 @@ func TestOldItemsAreForgottenInTheEnd(t *testing.T) {
 	want(t, "not more than this", len(*saved), mostSorted)
 	want(t, "and not those that are there", slices.Contains(*saved, "t2"), true)
 }
+
+func TestSortingBesideTheDot(t *testing.T) {
+	w := drawing(t, drawn("a", "p/pin"), drawn("b", "p/pin"), drawn("other", ""))
+	w.looks(func(l *Look) { l.Places = map[string]PluginPlace{"p": {At: "tv", BesideDot: true}} })
+	w.itemsAt("bar", map[string]int{"a": 50, "b": 140, "other": 230})
+	a, b := w.pin("a", 50), w.pin("b", 140)
+	w.away()
+	w.looks(func(l *Look) { l.Folded = true })
+	strip := func() (ids []string) {
+		for _, c := range w.win.tip.Topics {
+			ids = append(ids, c.ID)
+		}
+		return ids
+	}
+	w.x, w.y = w.bar.rect.X+5, w.bar.rect.Y+5
+	w.pass(time.Second)
+	w.bar.TipSize(w.win.tip.Serial, 300, 28, false, nil)
+	want(t, "all that is new, with the pointer there", strip(), []string{"a", "b", "other"})
+	serial := w.win.tip.Serial
+	w.bar.PressSort()
+	w.put(drawn("c", "p/pin"))
+	w.away()
+	w.pass(5 * time.Second)
+	want(t, "it holds still, also without the pointer", w.win.tip.Serial, serial)
+	w.bar.Sort([]string{"b", "a"})
+	w.bar.Release()
+	w.pass(time.Second)
+	want(t, "sorted", strip()[:2], []string{"b", "a"})
+	want(t, "so are the pinned cards", w.win.pins[b].X < w.win.pins[a].X, true)
+	w.looks(func(l *Look) { l.Folded = false })
+	want(t, "and the bar", w.win.texts(), "b, a, c, other")
+}

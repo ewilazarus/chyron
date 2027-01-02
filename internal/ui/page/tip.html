@@ -17,9 +17,11 @@ let up = false, moving = [];
 const through = () => document.documentElement.classList.contains('see-through'), isStrip = () => tip.classList.contains('tail');
 // Called from Go. The answer is the size, and then the window shows.
 function render(t) {
+  if (sort) sortTo(null);
   settle();
   tip.style.maxWidth = '';
-  const old = [...tip.children], was = isStrip() && up ? tip.offsetWidth : 0, at = new Map(old.map(e => [e.topic.id, e.offsetLeft - (right ? tip.offsetWidth : 0)]));
+  const old = [...tip.children], was = isStrip() && up ? tip.offsetWidth : 0, at = new Map(old.map(e => [e.topic.id, e.offsetLeft + new DOMMatrix(getComputedStyle(e).transform).m41 - (right ? tip.offsetWidth : 0)]));
+  tip.classList.remove('sorting');
   if (t.topics.length) strip(tip, t.topics, t.space - (through() ? 0 : dot + 8));
   else {
     tip.classList.remove('tail');
@@ -79,7 +81,9 @@ function markRows(id, rows, isNew) {
   e?.querySelector('.rows')?.replaceWith(line(rows));
 }
 const topicAt = event => event.target.closest?.('.tail > .item');
+addEventListener('mousedown', event => { if (!event.button && !event.ctrlKey) down = event; });
 addEventListener('click', async event => {
+  if (far(event)) return;
   const e = topicAt(event);
   if (!e) return;
   const isNew = await ask('click', { page: 'tip', id: e.topic.id, url: e.topic.url ?? '', x: e.offsetLeft });

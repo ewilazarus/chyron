@@ -68,6 +68,9 @@ func (b *Bar) PressBar() { b.pressed = true; b.NoCard(); b.closeList() }
 // label shows, changes or hides what is beside the dot, and returns how long that stays right.
 func (b *Bar) label(now time.Time) time.Duration {
 	wait := time.Minute
+	if b.sorting && b.visible && b.look.Folded { // the user is dragging something on it
+		return wait
+	}
 	var want *Tip
 	if !b.visible || !b.look.Folded || b.dragged {
 		b.wide = false

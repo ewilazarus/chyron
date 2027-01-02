@@ -31,11 +31,6 @@
 .right #bar { flex-direction: row-reverse; }
 .right #bar > #more, .right #bar > .far { margin: 0 auto 0 0; }
 .right .item + .item:not(#more, .far)::after { left: auto; right: -3px; }
-/* One that is being dragged to another place, and its neighbours, which make room. */
-.sorting .item { transition: transform .18s cubic-bezier(.2,.75,.2,1); }
-.sorting .item::after { visibility: hidden; }
-.sorting .item.held { z-index: 1; transition: none; background: color-mix(in srgb, var(--text) 14%, var(--bg)); }
-@media (prefers-reduced-motion: reduce) { .sorting .item { transition: none; } }
 #rest { position: absolute; visibility: hidden; }
 </style>
 <div id="all"><div id="home"><svg id="logo" viewBox="0 0 16 16"><path d="M5 .9 8 3.9 11 .9M4.3 4.2h7.4a2.6 2.6 0 0 1 2.6 2.6v4.8a2.6 2.6 0 0 1-2.6 2.6H4.3a2.6 2.6 0 0 1-2.6-2.6V6.8a2.6 2.6 0 0 1 2.6-2.6z"/><path class="line" d="M5 11h6"/></svg></div><div id="bar"></div><div id="gear"><svg viewBox="-1.2 -.8 18.4 18.4"><path d="M6.8 1h2.4l.4 1.9 1.2.5 1.6-1.1 1.7 1.7L13 5.6l.5 1.2 1.9.4v2.4l-1.9.4-.5 1.2 1.1 1.6-1.7 1.7-1.6-1.1-1.2.5L9.2 15.8H6.8l-.4-1.9-1.2-.5-1.6 1.1-1.7-1.7L3 11.2 2.5 10 .6 9.6V7.2l1.9-.4.5-1.2L1.9 4l1.7-1.7 1.6 1.1 1.2-.5z"/><circle cx="8" cy="8.4" r="2.3"/></svg></div><div id="ruler"></div><div id="rest"></div>
@@ -143,51 +138,15 @@ function markOpen(id) {
 const topicAt = event => event.target.closest?.('#bar .item');
 // The bar can be dragged by anything on it. That is done in Go, and the end of it is no click.
 // No pointerdown: a menu keeps the release of the right button to itself, and the next click would come without one.
-let down = null;
 addEventListener('mousedown', event => { if (!event.button && !event.ctrlKey) { down = event; ask('drag', { page: 'bar' }); } });
-// What has its place at an end of the bar can be dragged to another one among its neighbours there. Go says when that starts,
-// because anything else moves the bar.
-let sort = null, canSort = false;
-const neighbours = e => e?.topic?.at && !e.topic.undo ? [...bar.children].filter(o => o.topic.at === e.topic.at) : [];
+// Go has to know before the press whether it is for the bar or for an item.
+let canSort = false;
 hovered = hit => {
   const can = neighbours(hit).length > 1;
   if (can !== canSort) ask('sorts', { on: (canSort = can) || '' });
 };
-function sortFrom() {
-  const item = down?.target.closest?.('#bar .item'), all = neighbours(item).map(e => ({ e, x: e.offsetLeft, w: e.offsetWidth })).sort((p, q) => p.x - q.x);
-  if (all.length < 2) return void ask('sort');
-  sort = { item, all, from: all.findIndex(o => o.e === item) };
-  bar.classList.add('sorting');
-  item.classList.add('held');
-}
-addEventListener('mousemove', event => {
-  if (!sort) return;
-  if (!(event.buttons & 1)) return sortTo(null); // the button came up somewhere else
-  const { all, from } = sort, me = all[from], last = all.at(-1), gap = 5;
-  const dx = Math.max(all[0].x - me.x, Math.min(event.clientX - down.clientX, last.x + last.w - me.x - me.w));
-  sort.to = from;
-  all.forEach((o, i) => {
-    const left = i < from && me.x + dx < o.x + o.w / 2, right = i > from && me.x + me.w + dx > o.x + o.w / 2;
-    sort.to += right - left;
-    o.e.style.transform = i === from ? `translateX(${dx}px)` : left || right ? `translateX(${(left - right) * (me.w + gap)}px)` : '';
-  });
-});
-addEventListener('mouseup', () => { if (sort) sortTo(sort.to); });
-// to is the place in the row, and null is back to where it was.
-function sortTo(to) {
-  const { all, from, item } = sort, ids = all.map(o => o.e.topic.id);
-  sort = null;
-  item.classList.remove('held');
-  if (to === null || to === undefined || to === from) {
-    for (const o of all) o.e.style.transform = '';
-    setTimeout(() => sort || bar.classList.remove('sorting'), 200);
-    return void ask('sort');
-  }
-  ids.splice(to, 0, ...ids.splice(from, 1));
-  ask('sort', { ids: JSON.stringify(end.right ? ids.reverse() : ids) }); // from the TV to the gear. The bar is drawn again
-}
 addEventListener('click', async event => {
-  if (down && Math.hypot(event.screenX - down.screenX, event.screenY - down.screenY) >= 5) return;
+  if (far(event)) return;
   if (event.target.closest?.('#gear')) return ask('settings/open');
   if (event.target.closest?.('#home')) return ask('fold');
   const e = topicAt(event);

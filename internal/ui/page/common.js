@@ -153,5 +153,53 @@ function pointer(x, y) {
   b?.classList.add('on');
   button = b;
 }
-let me = '';
+// What has its place at an end of the bar can be dragged to another one among its neighbours there, on the bar and beside the
+// dot. On the bar, Go says when that starts, because anything else there moves the bar.
+let me = '', down = null, sort = null, released = true, begun = null;
+addEventListener('mousedown', () => released = false, true);
+addEventListener('mouseup', () => released = true, true);
+const far = event => !!down && Math.hypot(event.screenX - down.screenX, event.screenY - down.screenY) >= 5;
+const neighbours = e => e?.topic?.at && !e.topic.undo ? [...e.parentElement.children].filter(o => o.topic.at === e.topic.at) : [];
+function sortFrom() {
+  const item = down?.target.closest?.('.item'), all = neighbours(item).map(e => ({ e, x: e.offsetLeft, w: e.offsetWidth })).sort((p, q) => p.x - q.x);
+  if (all.length < 2 || released) return void ask('sort'); // a quick one can be over before it starts
+  sort = { item, all, row: item.parentElement, from: all.findIndex(o => o.e === item) };
+  sort.row.classList.add('sorting');
+  item.classList.add('held');
+}
+addEventListener('mousemove', event => {
+  const pressed = event.buttons & 1;
+  if (!sort && me === 'tip' && pressed && far(event) && Math.abs(event.screenX - down.screenX) > Math.abs(event.screenY - down.screenY) && neighbours(down.target.closest('.item')).length > 1) {
+    begun = ask('sort/start');
+    sortFrom();
+  }
+  if (!sort) return;
+  if (!pressed) return sortTo(null); // the button came up somewhere else
+  const { all, from } = sort, mine = all[from], last = all.at(-1), gap = 5;
+  const dx = Math.max(all[0].x - mine.x, Math.min(event.screenX - down.screenX, last.x + last.w - mine.x - mine.w));
+  sort.to = from;
+  all.forEach((o, i) => {
+    const left = i < from && mine.x + dx < o.x + o.w / 2, right = i > from && mine.x + mine.w + dx > o.x + o.w / 2;
+    sort.to += right - left;
+    o.e.style.transform = i === from ? `translateX(${dx}px)` : left || right ? `translateX(${(left - right) * (mine.w + gap)}px)` : '';
+  });
+});
+addEventListener('mouseup', () => { if (sort) sortTo(sort.to); });
+// to is the place in the row, and null is back to where it was.
+async function sortTo(to) {
+  const { all, from, item, row } = sort, ids = all.map(o => o.e.topic.id), moved = to !== null && to !== undefined && to !== from;
+  sort = null;
+  item.classList.remove('held');
+  const back = () => { for (const o of all) o.e.style.transform = ''; };
+  if (!moved) back();
+  setTimeout(() => { // by then, a new order has been drawn
+    if (sort) return;
+    back();
+    row.classList.remove('sorting');
+  }, moved ? 600 : 200);
+  await begun; // or its end could come first
+  if (!moved) return void ask('sort');
+  ids.splice(to, 0, ...ids.splice(from, 1));
+  ask('sort', { ids: JSON.stringify(document.body.classList.contains('right') ? ids.reverse() : ids) }); // from the TV to the gear
+}
 const start = page => { me = page; document.fonts.load('16px Symbols', '\uf09b').finally(() => ask('ready', { page })); };

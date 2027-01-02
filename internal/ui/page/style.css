@@ -66,3 +66,8 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(-
 .undoing > .again { opacity: 1; } .undoing > .again > svg:first-child { transform: none; }
 @media (prefers-reduced-motion: reduce) { .again > svg, #corners .strip, input[type=checkbox]::after { transition: none !important; } }
 #logo { transition: opacity .16s; } .undoing > #logo, .undoing > #ring { opacity: 0; }
+/* One that is being dragged to another place, and its neighbours, which make room. */
+.sorting .item { transition: transform .18s cubic-bezier(.2,.75,.2,1); }
+.sorting .item::after { visibility: hidden; }
+.sorting .item.held { z-index: 1; transition: none; background: color-mix(in srgb, var(--text) 14%, var(--bg)); }
+@media (prefers-reduced-motion: reduce) { .sorting .item { transition: none; } }

@@ -33,3 +33,36 @@ func TestTheInstallerStopsTheAppThatRunsIt(t *testing.T) {
 		t.Errorf("it was not stopped in %v: %s", time.Since(began), out)
 	}
 }
+
+// A bar with flags, or started as a command, has to go too: it would keep the port, and the new one would leave again.
+func TestWhatTheInstallerStops(t *testing.T) {
+	script, err := os.ReadFile("../../install.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stops := func(line string) bool {
+		for _, m := range regexp.MustCompile(`(?m)^\s*pkill -a -f '(.*)'`).FindAllStringSubmatch(string(script), -1) {
+			if regexp.MustCompile(m[1]).MatchString(line) {
+				return true
+			}
+		}
+		return false
+	}
+	const app = "/Applications/Chyron.app/Contents/MacOS/chyron"
+	for line, want := range map[string]bool{
+		app:                        true,
+		app + " --plugin /a/chart": true,
+		"chyron":                   true,
+		"chyron --plugin chart":    true,
+		"/Users/me/.local/bin/chyron --height 40": true,
+		app + " update":                          false,
+		"chyron update":                          false,
+		"chyron set a --text chyron":             false,
+		"vim /Users/me/chyron":                   false,
+		"git -C /Users/me/chyron --no-pager log": false,
+	} {
+		if stops(line) != want {
+			t.Errorf("%q: stopped is %v", line, !want)
+		}
+	}
+}

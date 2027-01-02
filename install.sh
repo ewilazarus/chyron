@@ -20,7 +20,8 @@ main() {
   codesign --verify "$tmp/Chyron.app" || fail "the download is damaged"
 
   # Only the bar itself, not a chyron command that happens to run. Without -a, pkill spares the bar if that started this.
-  pkill -a -f '/Chyron\.app/Contents/MacOS/chyron$' || true
+  pkill -a -f '/Chyron\.app/Contents/MacOS/chyron( -|$)' || true
+  pkill -a -f '^([^ ]*/)?chyron( -|$)' || true # started in a terminal, such as chyron --plugin
   rm -rf /Applications/Chyron.app
   mv "$tmp/Chyron.app" /Applications/
   mkdir -p "$HOME/.local/bin"

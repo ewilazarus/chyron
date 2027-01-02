@@ -272,7 +272,7 @@ With a library or a framework, build it into the one file. Most bundlers can do 
 |---|---|
 | the usual card instead of yours | The plugin isn't loaded, or its page didn't call `chyron.start` within a second, often because of an error in the script. The log says which |
 | `chyron is already running` | Quit it first. Plugins are loaded at the start |
-| the plugin is gone after a restart | `--plugin` is for one run. Give it each time |
+| the plugin is gone after a restart or an update | `--plugin` is for one run. Give it each time |
 | `plugin in …` in the log | Something is wrong with `plugin.json`, and it says what |
 | nothing new in an open card | The post had no `data`, or it went to another item |
 | the item glows all the time | Post with `quiet` |

@@ -37,7 +37,11 @@ func (w *windows) giveBack(to uintptr) {
 	if to == 0 || now == 0 || now == to {
 		return
 	}
-	for _, mine := range []*application.WebviewWindow{w.bar, w.list.WebviewWindow, w.sub.WebviewWindow, w.dot, w.tip, w.card} {
+	all := []*application.WebviewWindow{w.bar, w.list.WebviewWindow, w.sub.WebviewWindow, w.dot, w.tip}
+	for _, c := range w.allCards() {
+		all = append(all, c.WebviewWindow)
+	}
+	for _, mine := range all {
 		if now == uintptr(mine.NativeWindow()) {
 			setForegroundWindow.Call(to)
 		}
@@ -69,6 +73,9 @@ func raise(w *application.WebviewWindow) {
 		}
 	})
 }
+
+// transparent is for systems where windows can be transparent.
+func transparent(*application.WebviewWindow) {}
 
 // cursor is for systems where the pages can't change the cursor themselves.
 func cursor(hand bool) {}

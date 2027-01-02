@@ -1,0 +1,273 @@
+package ui
+
+import (
+	_ "embed"
+	"encoding/json"
+	"fmt"
+	"log"
+	"maps"
+	"net/http"
+	"slices"
+	"sync/atomic"
+	"time"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+
+	"github.com/ewilazarus/chyron/internal/bar"
+	"github.com/ewilazarus/chyron/internal/settings"
+)
+
+//go:embed page/frame.js
+var frameScript string
+
+// What a page of a plugin looks like if it says nothing about it: as a card.
+const frameStyle = `*{box-sizing:border-box}html{height:100%;overflow:hidden;background:transparent;color:var(--text);cursor:default;` +
+	`-webkit-font-smoothing:antialiased;font:500 var(--size,13.5px)/1.35 -apple-system,"Segoe UI Variable","Segoe UI",sans-serif}`
+
+// pluginPage serves the page of a renderer, for the frame in a card.
+func (a *app) pluginPage(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("plugin") + "/" + r.PathValue("renderer")
+	found, ok := a.Plugins.Find(name)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	page, err := found.Page()
+	if err != nil {
+		log.Println("renderer", name+":", err)
+		http.Error(w, "the page can't be read", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Security-Policy", framePolicy)
+	fmt.Fprintf(w, "<!doctype html><meta charset=\"utf-8\"><style>%s</style><script>%s</script>\n%s", frameStyle, frameScript, page)
+}
+
+func (a *app) history(topic, item string, after int) any {
+	entries, last := a.Store.History(topic, item, after)
+	if entries == nil {
+		entries = []json.RawMessage{}
+	}
+	return struct {
+		Entries []json.RawMessage `json:"entries"`
+		Last    int               `json:"last"`
+	}{entries, last}
+}
+
+func (a *app) renderer(name string) (bar.Renderer, bool) {
+	r, ok := a.Plugins.Find(name)
+	return bar.Renderer{Width: r.Width, Height: r.Height, Pin: r.Pin}, ok
+}
+
+// startFor is how long the page of a plugin has until the default card shows instead.
+const startFor = time.Second
+
+// cardWindow is a window for a card. There is always a spare one, because the one that is pinned keeps its window, or its
+// page would start again. They are all equal, and none is ever closed.
+type cardWindow struct {
+	*application.WebviewWindow
+	name string
+	hand atomic.Bool
+
+	// only used on the goroutine of loop
+	card  bar.Card // what it shows, if it has a serial
+	at    slider
+	end   *time.Timer // hides it once it has faded
+	start *time.Timer // gives up on the page of a plugin
+}
+
+func (w *windows) newCard(make func(name, page string) *application.WebviewWindow) *cardWindow {
+	w.cardsMu.Lock()
+	name := fmt.Sprint("card", len(w.cards)+1)
+	c := &cardWindow{name: name}
+	w.cards = append(w.cards, c)
+	w.cardsMu.Unlock()
+	made := make(name, "/card.html?"+name)
+	w.cardsMu.Lock()
+	defer w.cardsMu.Unlock()
+	c.WebviewWindow = made
+	return c
+}
+
+// allCards is safe on any goroutine. A window that is still being made isn't in it.
+func (w *windows) allCards() []*cardWindow {
+	w.cardsMu.Lock()
+	defer w.cardsMu.Unlock()
+	return slices.DeleteFunc(slices.Clone(w.cards), func(c *cardWindow) bool { return c.WebviewWindow == nil })
+}
+
+func (w *windows) cardNamed(name string) *cardWindow {
+	w.cardsMu.Lock()
+	defer w.cardsMu.Unlock()
+	for _, c := range w.cards {
+		if c.name == name {
+			return c
+		}
+	}
+	return nil
+}
+
+func (w *windows) cardWith(serial int) *cardWindow {
+	if c := w.pinned[serial]; c != nil {
+		return c
+	}
+	if w.card.card.Serial == serial {
+		return w.card
+	}
+	return nil
+}
+
+func (c *cardWindow) stop() {
+	for _, t := range []*time.Timer{c.end, c.start} {
+		if t != nil {
+			t.Stop()
+		}
+	}
+}
+
+func (w *windows) DrawCard(card bar.Card) {
+	c := w.card
+	if c.start != nil {
+		c.start.Stop()
+	}
+	w.cardSame, c.card = false, card
+	call(c.WebviewWindow, "render", card)
+	if card.Renderer != "" {
+		c.start = time.AfterFunc(startFor, func() { w.failed(card) })
+	}
+}
+
+// started is told by the page of a card, which was told by the one in its frame.
+func (w *windows) started(serial int) {
+	if c := w.cardWith(serial); c != nil && c.start != nil {
+		c.start.Stop()
+	}
+}
+
+func (w *windows) ChangeCard(card bar.Card) {
+	if c := w.cardWith(card.Serial); c != nil {
+		c.card = card
+		call(c.WebviewWindow, "change", card)
+	}
+}
+
+func (w *windows) PlaceCard(r bar.Rect, arrow bar.Arrow) {
+	c := w.card
+	if c.end != nil {
+		c.end.Stop()
+	}
+	c.at.move(r, w.cardUp && w.cardSame && !calm(), func(r bar.Rect) { setFrame(c.WebviewWindow, r) })
+	if !w.cardUp {
+		c.Show()
+		raise(c.WebviewWindow)
+	}
+	w.cardUp, w.cardSame = true, true
+	call(c.WebviewWindow, "appear", arrow.Side, arrow.At)
+}
+
+func (w *windows) HideCard() {
+	w.cardUp = false
+	w.card.fade()
+}
+
+func (c *cardWindow) fade() {
+	c.stop()
+	c.card = bar.Card{}
+	c.hand.Store(false)
+	call(c.WebviewWindow, "leave")
+	c.end = time.AfterFunc(140*time.Millisecond, func() { c.Hide() })
+}
+
+func (w *windows) PinCard(serial int, r bar.Rect) {
+	c := w.pinned[serial]
+	if c == nil {
+		c = w.card
+		w.pinned[serial] = c
+		w.card, w.cardUp, w.cardSame = w.spare[0], false, false
+		if w.spare = w.spare[1:]; len(w.spare) == 0 {
+			w.spare = append(w.spare, w.another())
+		}
+		call(c.WebviewWindow, "appear", "", 0)
+	}
+	c.at.move(r, false, func(r bar.Rect) { setFrame(c.WebviewWindow, r) })
+}
+
+func (w *windows) ClosePinned(serial int) {
+	if c := w.pinned[serial]; c != nil {
+		delete(w.pinned, serial)
+		c.fade()
+		w.spare = append(w.spare, c)
+	}
+}
+
+func (w *windows) ShowPinned(show bool) {
+	for _, c := range w.pinned {
+		if show {
+			c.Show()
+			raise(c.WebviewWindow)
+		} else {
+			c.Hide()
+		}
+	}
+}
+
+func (w *windows) PointCard(x, y int) { call(w.card.WebviewWindow, "point", x, y); w.keepHand(x) }
+func (w *windows) PointPinned(serial, x, y int) {
+	if c := w.pinned[serial]; c != nil {
+		call(c.WebviewWindow, "point", x, y)
+		w.keepHand(x)
+	}
+}
+
+// more says that there may be something new to read for what is open.
+func (w *windows) more() {
+	for _, c := range append(slices.Collect(maps.Values(w.pinned)), w.card) {
+		if c.card.Renderer != "" {
+			call(c.WebviewWindow, "more")
+		}
+	}
+}
+
+// anotherCard makes a window while the app runs. Its page says when it is ready, and is dressed then. On Windows a new web
+// view takes the keyboard, so it is given back for a while.
+func (a *app) anotherCard() *cardWindow {
+	before := front()
+	c := a.win.newCard(a.window)
+	a.keepOpen(c.WebviewWindow)
+	go func() {
+		for range 100 {
+			time.Sleep(20 * time.Millisecond)
+			a.win.giveBack(before)
+		}
+	}()
+	return c
+}
+
+// cardReady is for a page that came up while the app runs: of a new window, or again after the system threw it away.
+func (a *app) cardReady(c *cardWindow) {
+	transparent(c.WebviewWindow)
+	a.lookCard(c, a.live.Get())
+	if c.card.Serial > 0 {
+		call(c.WebviewWindow, "render", c.card)
+		if a.win.pinned[c.card.Serial] == c {
+			call(c.WebviewWindow, "appear", "", 0)
+			call(c.WebviewWindow, "setPinned", true)
+		}
+	}
+}
+
+func (a *app) lookCard(c *cardWindow, s settings.Settings) {
+	_, radius := radii(s.Height - bar.Gap)
+	call(c.WebviewWindow, "look", style(s, radius))
+	if rolls { // the page rounds it, and its arrow is outside
+		radius = 0
+	}
+	prepare(c.WebviewWindow, s.OverFullScreen, radius)
+}
+
+// style is what the pages need for their look.
+func style(s settings.Settings, radius int) any {
+	l := lookOf(s)
+	return map[string]any{"size": l.TextSize, "row": bar.RowHeight(l), "dot": bar.DotRect(bar.Rect{}, l).W, "radius": radius, "theme": s.Theme, "colors": s.Colors, "rolls": rolls}
+}

@@ -1,0 +1,24 @@
+<style>
+body { margin: 0; padding: 12px; } h3 { margin: 0 28px 6px 0; font-size: 1em; } svg { width: 100%; height: 90px; display: block; }
+button { font: inherit; }
+</style>
+<h3 id="title"></h3><svg viewBox="0 0 100 40" preserveAspectRatio="none"><polyline fill="none" stroke="var(--brand)" vector-effect="non-scaling-stroke" stroke-width="2"/></svg>
+<button id="big">Bigger</button> <button id="act">Act</button> <span id="says"></span>
+<script>
+let values = [], big = false;
+const show = id => document.getElementById(id);
+function draw() {
+  const last = values.slice(-50), top = Math.max(1, ...last);
+  document.querySelector('polyline').setAttribute('points', last.map((v, i) => `${i * 100 / Math.max(1, last.length - 1)},${39 - v / top * 38}`).join(' '));
+  show('says').textContent = `${values.length} values, last ${values.at(-1)}`;
+}
+chyron.start({
+  show({ item, history }) { show('title').textContent = item.text; values = history.map(e => e.v); draw(); },
+  add(entries) { values.push(...entries.map(e => e.v)); draw(); },
+  change(item) { show('title').textContent = item.text; },
+  pin(pinned) { document.body.style.outline = pinned ? '2px solid var(--good)' : ''; },
+  pointer(x, y) { document.body.style.background = x < 0 ? '' : 'rgb(var(--ink) / 4%)'; },
+});
+show('big').onclick = () => chyron.resize(big ? 360 : 500, (big = !big) ? 300 : 180);
+show('act').onclick = () => chyron.act(0);
+</script>

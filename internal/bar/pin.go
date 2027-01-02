@@ -67,15 +67,15 @@ func (b *Bar) pinBy(serial int) *pinned {
 	return nil
 }
 
-// TogglePin is a click on the pin of a card.
-func (b *Bar) TogglePin(serial int) {
+// TogglePin is a click on the pin of a card. It says whether the card is pinned now.
+func (b *Bar) TogglePin(serial int) bool {
 	if p := b.pinBy(serial); p != nil {
 		p.loose, p.left = !p.loose, b.now()
-		return
+		return !p.loose
 	}
 	c := &b.card
 	if c.shown == nil || c.shown.Serial != serial || !c.shown.Pin || c.rect.W == 0 {
-		return
+		return false
 	}
 	p := &pinned{card: *c.shown, of: c.of, rect: b.freeSpot(c.rect), in: b.inCard}
 	c.shown, c.on, c.rect, c.window, c.gone = nil, "", Rect{}, Rect{}, b.now()
@@ -83,6 +83,7 @@ func (b *Bar) TogglePin(serial int) {
 	b.pins = append(b.pins, p)
 	b.win.PinCard(serial, p.rect)
 	b.win.MarkCard("", Spot{})
+	return true
 }
 
 // freeSpot is the nearest place along the bar where it covers no pinned card, or where it is if there is none.

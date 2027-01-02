@@ -31,8 +31,17 @@ body, .see-through #card { border: 1px solid rgb(var(--ink) / 9%); border-radius
 #stale { flex: none; } #stale:empty { display: none; }
 #age { flex: none; display: flex; align-items: center; } #age:empty { display: none; }
 #age > svg { width: 1em; height: 1em; margin-right: .38em; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+/* The card of a renderer is as big as Go makes the window, and its page is all there is in it, but for the pin. */
+#card.drawn { inset: 0; width: auto; max-width: none !important; padding: 0; }
+#card.drawn.left { left: 8px; } #card.drawn.right { right: 8px; } #card.drawn.top { top: 8px; } #card.drawn.bottom { bottom: 8px; } /* room for the arrow */
+.drawn > #detail, .drawn > #foot { display: none; }
+iframe { display: block; width: 100%; height: 100%; border: 0; border-radius: calc(var(--radius) - 1px); background: transparent; }
+#pin { position: absolute; right: 0; top: 0; width: 28px; height: 28px; padding: 0; justify-content: center; background: none; color: var(--dim); } #pin[hidden] { display: none; }
+#pin.on { background: none; color: var(--text); } #pin.pinned { color: var(--brand); }
+#pin > svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; transform: rotate(40deg); transition: transform .15s; }
+#pin.pinned > svg { fill: currentColor; transform: none; }
 </style>
-<div id="card" class="off"><div id="arrow"></div><div id="detail"></div><div id="foot"><div id="acts"></div><div id="note"><span id="age"></span><span id="stale"></span></div></div></div>
+<div id="card" class="off"><div id="arrow"></div><div id="detail"></div><div id="foot"><div id="acts"></div><div id="note"><span id="age"></span><span id="stale"></span></div></div><div id="pin" class="act" hidden><svg viewBox="0 0 16 16"><path d="M5.5 1.8h5M6.3 1.8v4.4L4.2 9.3h7.6L9.7 6.2V1.8M8 9.3v5"/></svg></div></div>
 <template id="clock"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.3"/><path d="M8 4.5V8l2.3 1.5"/></svg></template>
 <script type="module" src="/wails/runtime.js"></script>
 <script src="common.js"></script>
@@ -61,6 +70,9 @@ const markdown = text => text.split('\n').map(line => {
 });
 // Called from Go. The answer is the size, and then the window shows.
 function render(c) {
+  drop();
+  card.classList.remove('drawn');
+  if (c.renderer) return draw(c);
   document.getElementById('detail').replaceChildren(...c.detail ? markdown(c.detail) : []);
   shown = c.serial;
   button = null;
@@ -75,13 +87,98 @@ function render(c) {
   pointer(px, py);
 }
 function appear(side, at) {
-  card.className = side;
+  card.className = side + (frame ? ' drawn' : '');
   card.style.setProperty('--at', at + 'px');
 }
-const leave = () => card.classList.add('off');
+function leave() {
+  card.classList.add('off');
+  const was = frame;
+  setTimeout(() => frame === was && drop(), 140);
+}
+// Called from Go, instead of pointer. What is in the frame has to be told too.
+function point(x, y) {
+  pointer(x, y);
+  if (!frame) return;
+  const r = frame.getBoundingClientRect(), on = x >= 0 && !button;
+  tell('pointer', on ? x - r.left : -1, on ? y - r.top : -1);
+}
+
+// The card of a renderer: a frame with the page of a plugin. It can't reach anything here, and only sends messages.
+const pin = document.getElementById('pin');
+let frame = null, started = false, now = null, last = 0, reading = false, again = false, wish = null;
+const tell = (type, ...args) => started && frame.contentWindow.postMessage({ type, args }, '*'); // it has no origin to name
+const about = c => ({ id: c.item, topic: c.topic, text: c.text, icon: c.icon, level: c.level || 'info', detail: c.detail, stale: c.stale, since: c.since, actions: c.buttons ? c.buttons.split('\n') : [] });
+function drop() {
+  frame?.remove();
+  [frame, started, now, last, wish] = [null, false, null, 0, null];
+  pin.hidden = true;
+  pin.classList.remove('pinned');
+}
+function draw(c) {
+  [now, shown, button] = [c, c.serial, null];
+  card.classList.add('drawn');
+  frame = el('iframe', '');
+  frame.sandbox = 'allow-scripts';
+  frame.src = '/plugin/' + c.renderer;
+  card.prepend(frame);
+  pin.hidden = !c.pin;
+}
+function colors() {
+  const of = getComputedStyle(document.documentElement), names = ['--size', '--bg', '--text', '--seen', '--dim', '--line', '--ink', '--icon', '--brand', '--info', '--good', '--warn', '--urgent'];
+  return { dark: !document.documentElement.classList.contains('light'), size: parseFloat(of.getPropertyValue('--size')), variables: Object.fromEntries(names.map(n => [n, of.getPropertyValue(n).trim()])) };
+}
+new MutationObserver(() => tell('look', colors())).observe(document.documentElement, { attributes: true });
+// Called from Go when something was posted. One reads at a time, and each from where the last one ended.
+async function more() {
+  if (!started) return;
+  if (reading) return void (again = true);
+  reading = true;
+  const of = frame, first = !last && !of.shown;
+  try {
+    const read = await ask('history', { topic: now.topic, item: now.item, after: last });
+    if (of === frame) {
+      last = read.last;
+      if (first) {
+        of.shown = true;
+        tell('show', { item: about(now), history: read.entries, theme: colors(), pinned: pin.classList.contains('pinned') });
+      } else if (read.entries.length) tell('add', read.entries);
+    }
+  } finally { reading = false; }
+  if (again || of !== frame) { again = false; more(); }
+}
+// Called from Go.
+function change(c) {
+  now = c;
+  if (frame?.shown) tell('change', about(c));
+}
+function setPinned(on) {
+  pin.classList.toggle('pinned', on);
+  tell('pin', on);
+}
+// Only the last of many wishes counts, and there is one question at a time.
+async function resize(w, h) {
+  const busy = wish;
+  wish = [w, h];
+  if (busy) return;
+  let asked = null;
+  while (wish && wish !== asked) await ask('card', { serial: shown, w: (asked = wish)[0], h: asked[1] });
+  if (wish === asked) wish = null;
+}
+addEventListener('message', event => {
+  if (!frame || event.source !== frame.contentWindow) return;
+  const { type, args } = event.data ?? {}, numbers = Array.isArray(args) ? args.filter(Number.isFinite).map(n => Math.round(Math.max(-1, Math.min(n, 1e5)))) : [];
+  if (type === 'started' && !started) {
+    started = true;
+    tell('look', colors());
+    resize(now.width, now.height);
+    more();
+  } else if (type === 'resize' && numbers.length === 2) resize(...numbers);
+  else if (type === 'act' && numbers.length === 1) ask('act', { serial: shown, n: numbers[0] });
+});
 addEventListener('click', event => {
   const hit = event.target.closest?.('.act');
+  if (hit === pin) return void ask('pin', { serial: shown }).then(setPinned);
   if (hit) ask('act', { serial: shown, n: hit.n });
 });
-start('card');
+start(location.search.slice(1));
 </script>

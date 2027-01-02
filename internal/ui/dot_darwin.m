@@ -72,6 +72,14 @@ void dotPrepare(void *dot, void *bar, void *tip, void *ripple, void *card, void 
 	});
 }
 
+void clearWindow(void *window) {
+	NSWindow *w = (NSWindow *)window;
+	dispatch_async(dispatch_get_main_queue(), ^{
+		seeThrough(w.contentView);
+		w.animationBehavior = NSWindowAnimationBehaviorNone;
+	});
+}
+
 void dotGlide(void *window, double x, double y, double seconds) {
 	NSWindow *w = (NSWindow *)window;
 	dispatch_async(dispatch_get_main_queue(), ^{

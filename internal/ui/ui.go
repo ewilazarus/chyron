@@ -57,7 +57,8 @@ type app struct {
 	subReady    atomic.Bool
 	dotReady    atomic.Bool
 	tipReady    atomic.Bool
-	cardReady   atomic.Bool
+	cardsReady  atomic.Int32
+	posted      atomic.Bool // something was, so the cards may have more to read
 	rippleReady atomic.Bool
 	dragging    atomic.Bool
 	running     atomic.Bool
@@ -78,12 +79,16 @@ func Run(c Config) error {
 	a.live = settings.NewLive(c.Path, c.Stored, c.Used, settings.System{
 		Listen: c.Listen, Shortcut: a.shortcut, Login: a.login, Show: func(s settings.Settings) { a.run(func() { a.show(s) }) },
 	})
-	window := func(name string) *application.WebviewWindow {
-		return a.wails.Window.NewWithOptions(panel(name, "/"+name+".html"))
+	window := func(name string) *application.WebviewWindow { return a.window(name, "/"+name+".html") }
+	a.win = &windows{bar: window("bar"), dot: window("dot"), tip: window("tip"), pinned: map[int]*cardWindow{}, another: a.anotherCard}
+	a.win.card = a.win.newCard(a.window)
+	a.win.spare = []*cardWindow{a.win.newCard(a.window)}
+	a.win.failed = func(c bar.Card) {
+		log.Printf("renderer %s: the page didn't call chyron.start within %v", c.Renderer, startFor)
+		a.run(func() { a.bar.Failed(c.Serial) })
 	}
-	a.win = &windows{bar: window("bar"), dot: window("dot"), tip: window("tip"), card: window("card")}
 	a.win.list.WebviewWindow = window("list")
-	a.win.sub.WebviewWindow = a.wails.Window.NewWithOptions(panel("sub", "/list.html?sub"))
+	a.win.sub.WebviewWindow = a.window("sub", "/list.html?sub")
 	if rolls {
 		a.win.ripple = window("ripple")
 	} else {
@@ -96,7 +101,8 @@ func Run(c Config) error {
 		}()
 	}
 	a.bar = bar.New(c.Store, a.win, time.Now)
-	c.Store.OnChange(func() { a.bar.Changed(); a.kick() })
+	a.bar.SetRenderers(a.renderer)
+	c.Store.OnChange(func() { a.posted.Store(true); a.bar.Changed(); a.kick() })
 	if runtime.GOOS == "darwin" { // without a menu, copy and paste don't work in the settings window
 		m := a.wails.Menu.New()
 		m.AddRole(application.AppMenu)
@@ -104,8 +110,8 @@ func Run(c Config) error {
 		m.AddRole(application.WindowMenu)
 		a.wails.Menu.SetApplicationMenu(m)
 	}
-	for _, w := range []*application.WebviewWindow{a.win.bar, a.win.list.WebviewWindow, a.win.sub.WebviewWindow, a.win.dot, a.win.tip, a.win.card} {
-		w.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) { e.Cancel() }) // Alt+F4 must not end them
+	for _, w := range []*application.WebviewWindow{a.win.bar, a.win.list.WebviewWindow, a.win.sub.WebviewWindow, a.win.dot, a.win.tip, a.win.card.WebviewWindow, a.win.spare[0].WebviewWindow} {
+		a.keepOpen(w)
 	}
 	// Opening the app again is the way back to a hidden bar. Wails would show every hidden window instead.
 	a.wails.Event.RegisterApplicationEventHook(events.Mac.ApplicationShouldHandleReopen, func(e *application.ApplicationEvent) {
@@ -120,6 +126,15 @@ func Run(c Config) error {
 	a.wails.Event.OnApplicationEvent(events.Common.SystemDidWake, func(*application.ApplicationEvent) { a.kick() })
 	go a.loop()
 	return a.wails.Run()
+}
+
+func (a *app) window(name, page string) *application.WebviewWindow {
+	return a.wails.Window.NewWithOptions(panel(name, page))
+}
+
+// keepOpen is for Alt+F4, which must not end a window.
+func (a *app) keepOpen(w *application.WebviewWindow) {
+	w.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) { e.Cancel() })
 }
 
 func (a *app) kick() {
@@ -137,7 +152,7 @@ func (a *app) run(f func()) {
 }
 
 func (a *app) loop() {
-	for !a.barReady.Load() || !a.listReady.Load() || !a.subReady.Load() || !a.dotReady.Load() || !a.tipReady.Load() || !a.cardReady.Load() || !a.rippleReady.Load() || len(a.wails.Screen.GetAll()) == 0 {
+	for !a.barReady.Load() || !a.listReady.Load() || !a.subReady.Load() || !a.dotReady.Load() || !a.tipReady.Load() || a.cardsReady.Load() < 2 || !a.rippleReady.Load() || len(a.wails.Screen.GetAll()) == 0 {
 		time.Sleep(20 * time.Millisecond)
 		a.win.giveBack(a.before) // on Windows, a new web view takes the keyboard
 	}
@@ -154,6 +169,7 @@ func (a *app) loop() {
 			Text: "Shortcut " + strings.Join(refused, ", ") + " is taken or not possible. See Settings"})
 	}
 	a.prepareDot()
+	transparent(a.win.spare[0].WebviewWindow)
 	a.running.Store(true)
 	a.show(s)
 	a.win.giveBack(a.before)
@@ -172,6 +188,9 @@ func (a *app) loop() {
 			a.look()
 		}
 		wait := a.bar.Tick(pointer)
+		if a.posted.Swap(false) { // after the tick, which may have closed a card
+			a.win.more()
+		}
 		if runtime.GOOS == "windows" {
 			wait = min(wait, time.Second) // nothing tells when a full-screen app comes or goes
 		}
@@ -220,24 +239,21 @@ func (a *app) show(s settings.Settings) {
 	if l.Margin == 0 { // it fills the corners of the screen
 		barRadius = 0
 	}
-	style := func(radius int) any {
-		return map[string]any{"size": l.TextSize, "row": bar.RowHeight(l), "dot": dot, "radius": radius, "theme": s.Theme, "colors": s.Colors,
-			"rolls": rolls}
-	}
 	a.win.list.up, a.win.sub.up = !l.Top, !l.Top
 	list, sub := a.win.list.WebviewWindow, a.win.sub.WebviewWindow
-	for w, radius := range map[*application.WebviewWindow]int{a.win.bar: barRadius, list: listRadius, sub: listRadius, a.win.dot: dot / 2, a.win.tip: listRadius, a.win.card: listRadius} {
-		call(w, "look", style(radius))
-		if w != a.win.card {
-			call(w, "side", end)
-		}
-		if (w == a.win.card || w == list || w == sub) && rolls { // the page rounds it, and the arrow of a card is outside
+	for w, radius := range map[*application.WebviewWindow]int{a.win.bar: barRadius, list: listRadius, sub: listRadius, a.win.dot: dot / 2, a.win.tip: listRadius} {
+		call(w, "look", style(s, radius))
+		call(w, "side", end)
+		if (w == list || w == sub) && rolls { // the page rounds it
 			radius = 0
 		}
 		prepare(w, s.OverFullScreen, radius)
 	}
+	for _, c := range a.win.allCards() {
+		a.lookCard(c, s)
+	}
 	if w := a.win.ripple; w != nil {
-		call(w, "look", style(0))
+		call(w, "look", style(s, 0))
 		prepare(w, s.OverFullScreen, 0)
 	}
 	if w := a.settings.Load(); w != nil {

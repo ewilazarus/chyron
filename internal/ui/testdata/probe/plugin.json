@@ -1,0 +1,7 @@
+{
+  "api": 1, "name": "probe", "version": "1",
+  "renderers": {
+    "main": { "page": "main.html", "width": 360, "height": 180, "pin": true },
+    "silent": { "page": "silent.html", "width": 200, "height": 100 }
+  }
+}

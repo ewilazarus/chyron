@@ -3,6 +3,7 @@ package ui
 /*
 #cgo LDFLAGS: -framework QuartzCore
 void dotPrepare(void *dot, void *bar, void *tip, void *ripple, void *card, void *list, void *sub);
+void clearWindow(void *window);
 void setFrame(void *window, double x, double y, double w, double h);
 void crop(void *window, double x, double y, double w, double h, double roomX, double roomY, double roomW, double roomH);
 void dotGlide(void *window, double x, double y, double seconds);
@@ -46,6 +47,13 @@ func (a *app) prepareDot() {
 	dragged = a
 	C.dotPrepare(a.win.dot.NativeWindow(), a.win.bar.NativeWindow(), a.win.tip.NativeWindow(), a.win.ripple.NativeWindow(), a.win.card.NativeWindow(),
 		a.win.list.NativeWindow(), a.win.sub.NativeWindow())
+}
+
+// transparent makes a window transparent, as prepareDot does for those that are there at the start.
+func transparent(w *application.WebviewWindow) {
+	if p := w.NativeWindow(); p != nil {
+		C.clearWindow(p)
+	}
 }
 
 // drag is for systems where the page has to say that the dot or the bar was pressed.

@@ -3,6 +3,8 @@ package ui
 import (
 	"encoding/json"
 	"log"
+	"slices"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -13,12 +15,21 @@ import (
 
 // windows draws what package bar decides. The pages answer through /ui/... in pages.go.
 type windows struct {
-	bar, dot, tip, card *application.WebviewWindow
-	list, sub           listWindow                 // sub is beside the list behind "+N"
-	ripple              *application.WebviewWindow // nil where windows can't be transparent
-	run                 func(id, command string)
+	bar, dot, tip *application.WebviewWindow
+	list, sub     listWindow                 // sub is beside the list behind "+N"
+	ripple        *application.WebviewWindow // nil where windows can't be transparent
+	run           func(id, command string)
 
-	barHand, dotHand, tipHand, cardHand atomic.Bool // the pointer is on something to click
+	// See frames.go. All but cards are only used on the goroutine of loop.
+	cardsMu sync.Mutex
+	cards   []*cardWindow // every one there is
+	card    *cardWindow   // for what the pointer is on
+	spare   []*cardWindow // never empty
+	pinned  map[int]*cardWindow
+	another func() *cardWindow
+	failed  func(bar.Card) // the page didn't start in time
+
+	barHand, dotHand, tipHand atomic.Bool // the pointer is on something to click
 
 	// what is on the screen; only used on the goroutine of loop
 	barUp, dotUp, tipUp bool
@@ -27,8 +38,6 @@ type windows struct {
 	rolledUp            time.Time
 	tipEnd              *time.Timer // hides or crops the strip once that can't be seen
 	tipWide             int
-	cardEnd             *time.Timer // hides the card once it has faded
-	cardAt              slider
 	cardUp, cardSame    bool // it has only moved, and not changed
 }
 
@@ -209,7 +218,6 @@ func (w *windows) PointTip(x, y int) {
 }
 func (w *windows) PointList(x, y int) { call(w.list.WebviewWindow, "point", x, y); w.keepHand(x) }
 func (w *windows) PointSub(x, y int)  { call(w.sub.WebviewWindow, "point", x, y); w.keepHand(x) }
-func (w *windows) PointCard(x, y int) { call(w.card, "pointer", x, y); w.keepHand(x) }
 
 // keepHand sets the hand again as the pointer moves, because the app in front may have set its own cursor.
 func (w *windows) keepHand(x int) {
@@ -219,7 +227,8 @@ func (w *windows) keepHand(x int) {
 }
 
 func (w *windows) hand() bool {
-	return w.barHand.Load() || w.list.hand.Load() || w.sub.hand.Load() || w.dotHand.Load() || w.tipHand.Load() || w.cardHand.Load()
+	return w.barHand.Load() || w.list.hand.Load() || w.sub.hand.Load() || w.dotHand.Load() || w.tipHand.Load() ||
+		slices.ContainsFunc(w.allCards(), func(c *cardWindow) bool { return c.hand.Load() })
 }
 
 func (w *windows) ShowList(r bar.Rect, rows []bar.Row, opened bool) {
@@ -238,30 +247,6 @@ func (w *windows) MarkCard(page string, s bar.Spot) {
 			call(at, "markCard", nil)
 		}
 	}
-}
-
-func (w *windows) DrawCard(c bar.Card) { w.cardSame = false; call(w.card, "render", c) }
-
-func (w *windows) PlaceCard(r bar.Rect, arrow bar.Arrow) {
-	if w.cardEnd != nil {
-		w.cardEnd.Stop()
-	}
-	w.cardAt.move(r, w.cardUp && w.cardSame && !calm(), func(r bar.Rect) { setFrame(w.card, r) })
-	if !w.cardUp {
-		w.card.Show()
-		raise(w.card)
-	}
-	w.cardUp, w.cardSame = true, true
-	call(w.card, "appear", arrow.Side, arrow.At)
-}
-
-func (w *windows) HideCard() {
-	if w.cardEnd != nil {
-		w.cardEnd.Stop()
-	}
-	w.cardUp = false
-	call(w.card, "leave")
-	w.cardEnd = time.AfterFunc(140*time.Millisecond, func() { w.card.Hide() })
 }
 
 func (w *windows) Run(id, command string) { w.run(id, command) }

@@ -30,6 +30,11 @@ func (a *app) pages() http.Handler {
 	page, _ := fs.Sub(files, "page")
 	mux := http.NewServeMux()
 	mux.Handle("/", http.FileServerFS(page))
+	mux.HandleFunc("/card.html", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Security-Policy", hostPolicy)
+		http.ServeFileFS(w, r, page, "card.html")
+	})
+	mux.HandleFunc("GET /plugin/{plugin}/{renderer}", a.pluginPage)
 	on := func(path string, f func(get func(string) string) any) {
 		mux.HandleFunc("/ui/"+path, func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
@@ -39,7 +44,14 @@ func (a *app) pages() http.Handler {
 	number := func(s string) int { n, _ := strconv.Atoi(s); return n }
 
 	on("ready", func(get func(string) string) any {
-		map[string]*atomic.Bool{"bar": &a.barReady, "list": &a.listReady, "sub": &a.subReady, "dot": &a.dotReady, "tip": &a.tipReady, "card": &a.cardReady, "ripple": &a.rippleReady}[get("page")].Store(true)
+		if c := a.win.cardNamed(get("page")); c != nil {
+			a.cardsReady.Add(1)
+			if a.running.Load() {
+				a.run(func() { a.cardReady(c) })
+			}
+			return nil
+		}
+		map[string]*atomic.Bool{"bar": &a.barReady, "list": &a.listReady, "sub": &a.subReady, "dot": &a.dotReady, "tip": &a.tipReady, "ripple": &a.rippleReady}[get("page")].Store(true)
 		if a.running.Load() { // the page had to reload and is empty, which happens after sleep
 			a.run(func() { a.show(a.live.Get()) })
 		}
@@ -92,8 +104,19 @@ func (a *app) pages() http.Handler {
 		return nil
 	})
 	on("card", func(get func(string) string) any {
-		a.run(func() { a.bar.CardSize(number(get("serial")), number(get("w")), number(get("h"))) })
+		a.run(func() {
+			a.win.started(number(get("serial")))
+			a.bar.CardSize(number(get("serial")), number(get("w")), number(get("h")))
+		})
 		return nil
+	})
+	on("pin", func(get func(string) string) any {
+		pinned := false
+		a.run(func() { pinned = a.bar.TogglePin(number(get("serial"))) })
+		return pinned
+	})
+	on("history", func(get func(string) string) any {
+		return a.history(get("topic"), get("item"), number(get("after")))
 	})
 	on("scroll", func(get func(string) string) any { a.run(a.bar.Scrolled); return nil })
 	on("menu", func(get func(string) string) any {
@@ -119,7 +142,9 @@ func (a *app) pages() http.Handler {
 	})
 
 	on("hand", func(get func(string) string) any {
-		if hand := map[string]*atomic.Bool{"bar": &a.win.barHand, "list": &a.win.list.hand, "sub": &a.win.sub.hand, "card": &a.win.cardHand, "dot": &a.win.dotHand, "tip": &a.win.tipHand}[get("page")]; hand != nil {
+		if c := a.win.cardNamed(get("page")); c != nil {
+			c.hand.Store(get("on") != "")
+		} else if hand := map[string]*atomic.Bool{"bar": &a.win.barHand, "list": &a.win.list.hand, "sub": &a.win.sub.hand, "dot": &a.win.dotHand, "tip": &a.win.tipHand}[get("page")]; hand != nil {
 			hand.Store(get("on") != "")
 		}
 		cursor(a.win.hand())

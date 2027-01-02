@@ -3,6 +3,7 @@ package topics
 
 import (
 	"cmp"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -51,6 +52,9 @@ type Item struct {
 	Quiet      bool   `json:"quiet,omitempty"`
 
 	Actions []Action `json:"actions,omitempty"` // a click does the first one, unless there is a link or command too
+
+	Renderer string          `json:"renderer,omitempty"` // of a plugin, which draws the card
+	Data     json.RawMessage `json:"data,omitempty"`     // for the renderer. It is added to the history, and not kept here
 }
 
 // Topic is something on the bar: an item by itself, if Items is nil, or else a topic with its items. A topic has only
@@ -68,6 +72,7 @@ type Topic struct {
 	TTL        int      `json:"ttl,omitempty"`
 	StaleAfter int      `json:"stale_after,omitempty"`
 	Quiet      bool     `json:"quiet,omitempty"`
+	Renderer   string   `json:"renderer,omitempty"`
 }
 
 // View is a topic as the bar shows it.
@@ -115,10 +120,14 @@ type Store struct {
 	mutes    map[string]time.Time // the zero time means until unmuted
 	rowMutes []RowMute
 	onChange []func()
+
+	histories map[place]*history // see history.go
+	entry     int                // the number of the last entry of any history
+	collected chan struct{}      // holds one value while a history may have to be saved
 }
 
 func New(now func() time.Time) *Store {
-	return &Store{now: now, mutes: map[string]time.Time{}}
+	return &Store{now: now, mutes: map[string]time.Time{}, histories: map[place]*history{}, collected: make(chan struct{}, 1)}
 }
 
 // OnChange adds a function to call after every change.
@@ -136,6 +145,7 @@ func (s *Store) change(f func(now time.Time) bool) bool {
 	s.purge(now)
 	changed := f(now)
 	s.lineUp()
+	s.dropHistories()
 	listeners := slices.Clone(s.onChange)
 	s.mu.Unlock()
 	if changed {
@@ -166,6 +176,7 @@ func (s *Store) purge(now time.Time) {
 	}
 	s.rowMutes = slices.DeleteFunc(s.rowMutes, func(m RowMute) bool { return !m.Until.IsZero() && !now.Before(m.Until) })
 	s.lineUp()
+	s.dropHistories()
 }
 
 // lineUp puts what came back to the bar last, as if it were new. In its old place it would push away what is there now.
@@ -616,15 +627,16 @@ func (s *Store) DismissRow(id string, it Item) bool {
 	})
 }
 
-// DismissSeen dismisses all that shows and isn't new, also single rows, and returns it for Undismiss.
-func (s *Store) DismissSeen() (gone []View) {
+// DismissSeen dismisses all that shows and isn't new, also single rows, and returns it for Undismiss. An item on the bar
+// stays if keep says so; nil keeps none.
+func (s *Store) DismissSeen(keep func(View) bool) (gone []View) {
 	s.change(func(time.Time) bool {
 		for _, e := range s.entries {
 			if _, muted := s.mutes[e.Topic.ID]; muted || e.Dismissed || e.Empty {
 				continue
 			}
 			if e.Topic.Items == nil {
-				if !e.Fresh {
+				if !e.Fresh && (keep == nil || !keep(View{Topic: e.Topic})) {
 					e.Dismissed = true
 					gone = append(gone, View{Topic: e.Topic})
 				}
@@ -794,6 +806,9 @@ func clean(t Topic) (Topic, error) {
 	if err := CheckLink(t.URL); err != nil {
 		return t, err
 	}
+	if err := checkRenderer(t.Renderer); err != nil {
+		return t, err
+	}
 	t.Items = slices.Clone(t.Items)
 	ids := map[string]bool{}
 	for i, it := range t.Items {
@@ -831,7 +846,8 @@ func cleanItem(it Item) (Item, error) {
 	if it.Actions, err = cleanActions(it.Actions, &it.URL, &it.Run); err != nil {
 		return it, err
 	}
-	return it, CheckLink(it.URL)
+	it.Data = nil // see PutItem
+	return it, cmp.Or(CheckLink(it.URL), checkRenderer(it.Renderer))
 }
 
 // cleanDetail keeps the lines, unlike the other texts.

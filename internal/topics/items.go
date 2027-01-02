@@ -1,6 +1,7 @@
 package topics
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -18,17 +19,24 @@ func (s *Store) PutItem(topic string, it Item) error {
 	if it.ID == "" {
 		return errors.New("id is required")
 	}
-	it, err := cleanItem(it)
+	data, err := it.entries()
 	if err != nil {
 		return err
 	}
+	if it, err = cleanItem(it); err != nil {
+		return err
+	}
+	at := place{topic, it.ID}
 	if topic == "" {
 		t, err := clean(Topic{ID: it.ID, Text: it.Text, Icon: it.Icon, Level: it.Level, Detail: it.Detail, URL: it.URL, Run: it.Run,
-			Actions: it.Actions, TTL: it.TTL, StaleAfter: it.StaleAfter, Quiet: it.Quiet})
+			Actions: it.Actions, TTL: it.TTL, StaleAfter: it.StaleAfter, Quiet: it.Quiet, Renderer: it.Renderer})
 		if err != nil {
 			return err
 		}
 		s.change(func(now time.Time) bool {
+			if err = s.room(at, data); err != nil {
+				return false
+			}
 			if i := s.index(t.ID); i >= 0 && s.entries[i].Topic.Items != nil {
 				if !s.entries[i].Empty {
 					err = fmt.Errorf("%s is a topic, so an item on the bar needs another name", t.ID)
@@ -36,12 +44,17 @@ func (s *Store) PutItem(topic string, it Item) error {
 				}
 				s.entries = slices.Delete(s.entries, i, i+1) // nobody sees that topic, so it can't be in the way
 			}
-			err = s.put(t, now)
+			if err = s.put(t, now); err == nil {
+				s.collect(at, t.Renderer, data)
+			}
 			return err == nil
 		})
 		return err
 	}
 	return s.inTopic(topic, true, func(e *entry, now time.Time) error {
+		if err := s.room(at, data); err != nil {
+			return err
+		}
 		items := slices.Clone(e.Topic.Items)
 		if n := slices.IndexFunc(items, func(o Item) bool { return o.key() == it.ID }); n >= 0 && e.GoneRows[it.ID] {
 			items = append(slices.Delete(items, n, n+1), it) // if it comes back, then last, as in lineUp
@@ -54,12 +67,20 @@ func (s *Store) PutItem(topic string, it Item) error {
 		}
 		e.posted([]Item{it}, now)
 		e.setRows(items, now)
+		s.collect(at, it.Renderer, data)
 		return nil
 	})
 }
 
 // PutItems replaces all the items of a topic.
 func (s *Store) PutItems(topic string, items []Item) error {
+	data := make([][]json.RawMessage, len(items))
+	for i, it := range items {
+		var err error
+		if data[i], err = it.entries(); err != nil {
+			return fmt.Errorf("item %d: %w", i+1, err)
+		}
+	}
 	t, err := clean(Topic{ID: topic, Text: "x", Items: append([]Item{}, items...)})
 	if err != nil {
 		return err
@@ -68,9 +89,15 @@ func (s *Store) PutItems(topic string, items []Item) error {
 		return fmt.Errorf("item %d: id is required", i+1)
 	}
 	return s.inTopic(topic, true, func(e *entry, now time.Time) error {
+		if err := s.roomForAll(topic, t.Items, data); err != nil {
+			return err
+		}
 		e.RowPosted = nil
 		e.posted(t.Items, now)
 		e.setRows(t.Items, now)
+		for i, it := range t.Items {
+			s.collect(place{topic, it.ID}, it.Renderer, data[i])
+		}
 		return nil
 	})
 }

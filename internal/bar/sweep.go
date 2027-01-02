@@ -20,7 +20,7 @@ type swept struct {
 
 // DismissSeen dismisses everything that isn't new, also in topics.
 func (b *Bar) DismissSeen() {
-	gone := b.store.DismissSeen()
+	gone := b.store.DismissSeen(nil)
 	if len(gone) == 0 {
 		return
 	}

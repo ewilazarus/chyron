@@ -137,7 +137,8 @@ type Windows interface {
 	ChangeCard(Card)
 	// PinCard makes the card with this serial one that stays, or moves one that is. The next DrawCard is for another one.
 	// Without a place it is hidden, until it gets one.
-	PinCard(serial int, r Rect)
+	PinCard(serial int, r Rect, m Mark)
+	LightPinned(serial int, on bool) // the pointer is on its item
 	ClosePinned(serial int)
 	PointPinned(serial, x, y int)
 	// MarkCard says which item has the card: it looks as if the pointer were still there. No page is none.
@@ -210,6 +211,8 @@ type Bar struct {
 	spots   map[string]Spot // by page, what the pointer is on
 	card    cardState
 	pins    []*pinned
+	marked  Spot                        // the item that looks pointed at because of its pinned card
+	places  map[string]map[string]Place // by page, where the topics are
 	hovered hoverState
 	undos   []*undo
 	swept   *swept
@@ -239,7 +242,7 @@ type Bar struct {
 }
 
 func New(s *topics.Store, w Windows, now func() time.Time) *Bar {
-	b := &Bar{store: s, win: w, now: now, changed: make(chan struct{}, 1), running: map[string]string{}, spots: map[string]Spot{}}
+	b := &Bar{store: s, win: w, now: now, changed: make(chan struct{}, 1), running: map[string]string{}, places: map[string]map[string]Place{}, spots: map[string]Spot{}}
 	b.Changed()
 	return b
 }
@@ -294,6 +297,10 @@ func (b *Bar) Tick(pointer func() (x, y int)) time.Duration {
 	}
 	wait = min(wait, b.hover(now)) // first, because an open list decides the rest
 	wait = min(wait, b.label(now), b.remind(now), b.showCard(now))
+	if len(b.pins) > 0 || b.marked.ID != "" {
+		b.placePins() // now it is known what is beside the dot
+		b.lightPins()
+	}
 	if len(b.changed) > 0 {
 		wait = min(wait, drawEvery)
 	}

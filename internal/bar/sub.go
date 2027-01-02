@@ -89,6 +89,7 @@ type Place struct{ X, W int }
 
 // Placed is told by the pages after they have drawn the topics. An open list or card goes along with its topic.
 func (b *Bar) Placed(page string, places map[string]Place) {
+	b.places[page] = places
 	if (page == "tip") != b.look.Folded || !b.visible {
 		return
 	}

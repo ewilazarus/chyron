@@ -93,6 +93,7 @@ func (b *Bar) hideCard() {
 		c := &b.card
 		c.failed = cardOf{}
 		c.shown, c.on, c.rect, c.window, c.gone = nil, "", Rect{}, Rect{}, b.now()
+		b.marked = Spot{}
 		if b.inCard {
 			b.inCard = false
 			b.win.PointCard(-1, -1)
@@ -283,7 +284,7 @@ func (b *Bar) about(page string, s Spot) (card Card, of Row, ok bool) {
 	return card, of, false
 }
 
-// cardGap is between a card and what it is at. A pinned one has no arrow, but doesn't move when it is pinned.
+// cardGap is between a card and what it is at. It is the same for all, so none moves when it is pinned.
 func (b *Bar) cardGap() int {
 	if b.look.Arrows {
 		return arrowSize + 1
@@ -345,22 +346,30 @@ func (b *Bar) CardSize(serial, w, h int) {
 		switch side {
 		case "left", "right":
 			arrow.At = pointAt(r.Y, h, item.Y, item.H)
-			window.W += arrowSize
 		default:
 			arrow.At = pointAt(r.X, w, item.X, item.W)
-			window.H += arrowSize
 		}
-		switch side {
-		case "left":
-			window.X -= arrowSize
-		case "top":
-			window.Y -= arrowSize
-		}
+		window = arrow.around(r)
 	}
 	if r != c.rect || arrow != c.arrow {
 		c.rect, c.window, c.arrow = r, window, arrow
 		b.win.PlaceCard(window, arrow)
 	}
+}
+
+// around is the window of a card with this arrow.
+func (a Arrow) around(r Rect) Rect {
+	switch a.Side {
+	case "left":
+		r.X, r.W = r.X-arrowSize, r.W+arrowSize
+	case "right":
+		r.W += arrowSize
+	case "top":
+		r.Y, r.H = r.Y-arrowSize, r.H+arrowSize
+	case "bottom":
+		r.H += arrowSize
+	}
+	return r
 }
 
 // pointAt is the middle of what a card and its item have in common, from the start of the card.

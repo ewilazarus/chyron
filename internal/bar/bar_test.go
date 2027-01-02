@@ -46,6 +46,8 @@ type screen struct {
 
 	changed string // the text of the last ChangeCard
 	pins    map[int]Rect
+	marks   map[int]Mark
+	lit     map[int]bool
 	onPin   [3]int
 }
 
@@ -85,15 +87,17 @@ func (s *screen) ChangeCard(c Card)            { s.changed = c.Text }
 func (s *screen) ClosePinned(serial int)       { delete(s.pins, serial) }
 func (s *screen) PointPinned(serial, x, y int) { s.onPin = [3]int{serial, x, y} }
 
+func (s *screen) LightPinned(serial int, on bool) { s.lit[serial] = on }
+
 // PinCard takes the card away from the place where the next one will be.
-func (s *screen) PinCard(serial int, r Rect) {
+func (s *screen) PinCard(serial int, r Rect, m Mark) {
 	if s.pins == nil {
-		s.pins = map[int]Rect{}
+		s.pins, s.marks, s.lit = map[int]Rect{}, map[int]Mark{}, map[int]bool{}
 	}
 	if s.card.Serial == serial {
 		s.card, s.cardAt = Card{}, Rect{}
 	}
-	s.pins[serial] = r
+	s.pins[serial], s.marks[serial] = r, m
 }
 
 func (s *screen) texts() string {

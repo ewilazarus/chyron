@@ -397,7 +397,8 @@ chyron set cpu --text "CPU 41%" --renderer chart/line --data '{"v": 41}' --quiet
   `"history": "memory"`.
 - The page draws everything in the card. `chyron.resize(width, height)` changes its size, and `chyron.act(n)` does the nth of the item's
   `actions`, counted from 0. The page gets their names, but not their links or commands.
-- With `"pin": true` the card has a pin. Any number of cards can stay open. They go where the bar goes and never cover each other; if there
+- With `"pin": true` the card has a pin. Any number of cards can stay open. They point at their items, go where those go, and never cover each other. One
+  that can't be at its item has the item's text at its top; if there
   isn't room for all, the largest get smaller. While the bar is folded, they are at the dot if the plugin has `beside_dot`, and hidden if not.
 - The colors of the theme are there as `var(--bg)`, `--text`, `--dim`, `--line`, `--brand`, `--info`, `--good`, `--warn` and `--urgent`.
 - The page is one file, with its scripts and styles in it. It can't load anything, from the network or from the folder.

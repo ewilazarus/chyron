@@ -268,6 +268,75 @@ func TestPinnedCardsFollowTheDot(t *testing.T) {
 	want(t, "back along the bar", []int{w.win.pins[a].X, w.win.pins[b].X}, []int{1004, 2004})
 }
 
+// at tells where items are, as the pages do: each 80 wide.
+func (w *world) itemsAt(page string, x map[string]int) {
+	places := map[string]Place{}
+	for id, x := range x {
+		places[id] = Place{x, 80}
+	}
+	w.bar.Placed(page, places)
+	w.pass(time.Second)
+}
+
+func TestAPinnedCardPointsAtItsItem(t *testing.T) {
+	w := drawing(t, drawn("a", "p/pin"), drawn("b", "p/pin"), drawn("c", "p/pin"))
+	w.looks(func(l *Look) { l.Arrows = true })
+	w.itemsAt("bar", map[string]int{"a": 1000, "b": 1090, "c": 1180})
+	a := w.pin("a", 1000)
+	want(t, "where its card was", w.win.pins[a], Rect{1004, 1459, 400, 208})
+	want(t, "arrow", w.win.marks[a], Mark{Arrow: Arrow{"bottom", 40}})
+	b := w.pin("b", 1090)
+	want(t, "the first makes room, and still points", []any{w.win.pins[a].X, w.win.marks[a].Arrow.At}, []any{690, 354})
+	want(t, "the second", []any{w.win.pins[b].X, w.win.marks[b].Arrow.At}, []any{1094, 40})
+	c := w.pin("c", 1180)
+	want(t, "no arrow reaches, so it says whose it is", []any{w.win.marks[c].Arrow, w.win.marks[c].Tag > 0}, []any{Arrow{}, true})
+	want(t, "which makes it higher", w.win.pins[c].H, 200+w.win.marks[c].Tag)
+	w.apart("three")
+	w.itemsAt("bar", map[string]int{"a": 100, "b": 1090, "c": 2000})
+	for id, s := range map[string]int{"a": a, "b": b, "c": c} {
+		want(t, id+" goes with its item", []any{w.win.pins[s].X, w.win.marks[s]}, []any{map[string]int{"a": 104, "b": 1094, "c": 2004}[id], Mark{Arrow: Arrow{"bottom", 40}}})
+	}
+	w.itemsAt("bar", map[string]int{"b": 1090, "c": 2000})
+	want(t, "behind +N", []any{w.win.marks[a].Arrow, w.win.marks[a].Tag > 0}, []any{Arrow{}, true})
+	w.itemsAt("bar", map[string]int{"a": 100, "b": 1090, "c": 2000})
+	w.looks(func(l *Look) { l.Top = true })
+	want(t, "at the top", []any{w.win.pins[a], w.win.marks[a].Arrow}, []any{Rect{104, 32 + 1, 400, 208}, Arrow{"top", 40}})
+	w.looks(func(l *Look) { l.Arrows = false })
+	want(t, "where there are no arrows", w.win.marks[a].Tag > 0, true)
+}
+
+func TestAPinnedCardPointsAtTheStrip(t *testing.T) {
+	w := drawing(t, drawn("a", "p/pin"))
+	w.looks(func(l *Look) { l.Arrows, l.Places = true, map[string]PluginPlace{"p": {BesideDot: true}} })
+	w.itemsAt("bar", map[string]int{"a": 1000})
+	a := w.pin("a", 1000)
+	w.away()
+	w.looks(func(l *Look) { l.Folded = true })
+	w.bar.TipSize(w.win.tip.Serial, 300, 28, false, nil)
+	w.itemsAt("tip", map[string]int{"a": 20})
+	x := w.win.tipAt.X + 20
+	want(t, "at its item", []any{w.win.pins[a].X, w.win.marks[a]}, []any{x, Mark{Arrow: Arrow{"bottom", 40}}})
+	w.looks(func(l *Look) { l.Folded = false })
+	want(t, "and on the bar again", w.win.pins[a].X, 1004)
+}
+
+func TestACardAndItsItemLightUpTogether(t *testing.T) {
+	w := drawing(t, drawn("a", "p/pin"))
+	w.itemsAt("bar", map[string]int{"a": 100})
+	a := w.pin("a", 100)
+	w.away()
+	want(t, "nothing", []any{w.win.has, w.win.lit[a]}, []any{" ", false})
+	w.x, w.y = 300, 1600
+	w.pass(time.Second)
+	want(t, "the item of the card", w.win.has, "bar a")
+	w.away()
+	want(t, "not anymore", w.win.has, " ")
+	w.hovers("a", 100)
+	want(t, "the card of the item", w.win.lit[a], true)
+	w.away()
+	want(t, "it neither", w.win.lit[a], false)
+}
+
 func TestPinningAtTheDot(t *testing.T) {
 	w := drawing(t, drawn("a", "p/pin"))
 	w.looks(func(l *Look) { l.Folded, l.Places = true, map[string]PluginPlace{"p": {BesideDot: true}} })

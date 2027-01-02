@@ -25,7 +25,6 @@ func TestPinnedCardsStartWithTheStrip(t *testing.T) {
 	w, s := atTheDot(t, false, strip, "b")
 	first := w.win.tipAt.X + 10
 	want(t, "at the first item, and not at its own", w.win.pins[s[0]].X, first)
-	want(t, "its arrow is at its own", w.win.marks[s[0]].At, []int{90 + 40})
 
 	w, s = atTheDot(t, false, strip, "a", "c")
 	want(t, "the first of two", w.win.pins[s[0]].X, w.win.tipAt.X+10)
@@ -64,10 +63,8 @@ func TestAResizedCardStartsWithTheStripToo(t *testing.T) {
 	want(t, "and back where the user left it", w.win.pins[s[0]], was)
 }
 
-func TestANarrowCardStillReachesItsItem(t *testing.T) {
+func TestANarrowCardStartsWithTheStripToo(t *testing.T) {
 	w, s := atTheDot(t, false, map[string]int{"a": 10, "b": 100, "c": 190}, "c")
-	w.bar.CardSize(s[0], 120, 100)
-	w.pass(0)
-	p, m := w.win.pins[s[0]], w.win.marks[s[0]]
-	want(t, "only as far as it has to", []int{p.X + m.At[0], m.At[0]}, []int{w.win.tipAt.X + 190 + 40, 120 - arrowEdge})
+	w.drags(s[0], "r", -9999, 0)
+	want(t, "although its item is further away", []int{w.win.pins[s[0]].X, w.win.pins[s[0]].W}, []int{w.win.tipAt.X + 10, 120})
 }

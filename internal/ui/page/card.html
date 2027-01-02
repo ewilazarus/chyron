@@ -121,7 +121,7 @@ function appear(side, ...at) {
 // The same for a pinned card: m is a Mark, as in pack.go.
 function stay(m) {
   const was = ['lit', 'dim'].filter(c => card.classList.contains(c));
-  appear(m.side, ...m.at ?? []);
+  appear(m.side);
   card.classList.add('stays', ...was);
   for (const [name, on] of Object.entries({ tagged: m.tag, under: m.top, joined: m.left || m.right })) card.classList.toggle(name, !!on);
   for (const [name, on] of Object.entries({ after: m.left, before: m.right })) document.body.classList.toggle(name, on);

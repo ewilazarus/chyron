@@ -2,7 +2,6 @@ package bar
 
 import (
 	"cmp"
-	"reflect"
 	"slices"
 )
 
@@ -10,8 +9,7 @@ import (
 
 // Mark is how a pinned card looks at its place.
 type Mark struct {
-	Side  string `json:"side"`  // where the arrows are, as in Arrow. No side is no arrow
-	At    []int  `json:"at"`    // along the card. Those of others in the pack can be below it, and partly beside it
+	Side  string `json:"side"`  // where its window has room for an arrow. Only the card that isn't pinned has one
 	Tag   int    `json:"tag"`   // the height of a line at its top with the icon and the text of its item, or 0
 	Left  bool   `json:"left"`  // another card of the pack is there
 	Right bool   `json:"right"` // and there
@@ -64,7 +62,7 @@ func (b *Bar) placePins() {
 			to = spots[i]
 		}
 		p.rect, p.pack = to.card, to.pack
-		if to.window != p.window || !reflect.DeepEqual(to.mark, p.mark) {
+		if to.window != p.window || to.mark != p.mark {
 			p.window, p.mark = to.window, to.mark
 			b.win.PinCard(p.card.Serial, p.window, p.mark)
 		}
@@ -180,7 +178,7 @@ func (b *Bar) pinSpots(pins []*pinned) ([]pinSpot, bool) {
 	return spots, true
 }
 
-// packOf puts a pack where the arrows are nearest to the middle of their cards, or where the user has left it. Beside the
+// packOf puts a pack where the items are nearest to the middle of their cards, or where the user has left it. Beside the
 // dot it starts with the strip.
 func (b *Bar) packOf(pins []*pinned, heights []int, rooms []room) pack {
 	p := pack{rooms: rooms}
@@ -200,7 +198,7 @@ func (b *Bar) packOf(pins []*pinned, heights []int, rooms []room) pack {
 	}
 	least, most := -1<<30, 1<<30
 	for _, r := range rooms {
-		if r.there {
+		if r.there && !b.look.Folded {
 			least, most = max(least, r.middle+arrowEdge-p.w), min(most, r.middle-arrowEdge)
 		}
 	}
@@ -222,15 +220,9 @@ func (b *Bar) furnish(spots []pinSpot, pins []*pinned, p pack, n int) {
 	if b.look.Top {
 		side = "top"
 	}
-	arrows := []int{}
-	for _, r := range p.rooms {
-		if at := max(p.x+arrowEdge, min(r.middle, p.x+p.w-arrowEdge)); r.there && b.look.Arrows && !slices.Contains(arrows, at) {
-			arrows = append(arrows, at)
-		}
-	}
 	tag := 0
 	for _, r := range p.rooms {
-		if _, _, own, known := b.itemAt(pins[r.pin].card.of()); len(p.rooms) > 1 || known && (!own || !b.look.Arrows) {
+		if _, _, own, known := b.itemAt(pins[r.pin].card.of()); len(p.rooms) > 1 || known && !own {
 			tag = b.tagHeight()
 		}
 	}
@@ -252,14 +244,9 @@ func (b *Bar) furnish(spots []pinSpot, pins []*pinned, p pack, n int) {
 			s.mark.Fixed = fixed
 		}
 		s.window = s.card
-		if len(arrows) > 0 { // all windows are equally high
+		if b.look.Arrows { // the card stays where it is when it gets pinned
 			s.mark.Side = side
 			s.window = Arrow{Side: side}.around(s.card)
-		}
-		for _, at := range arrows {
-			if at > x-arrowSize && at < x+r.w+arrowSize {
-				s.mark.At = append(s.mark.At, at-x)
-			}
 		}
 		spots[r.pin] = s
 		x += r.w
@@ -328,10 +315,10 @@ func (b *Bar) drag() {
 	}
 	dx, dy, x, h := b.x-g.x, b.y-g.y, g.from, g.height
 	widths, sum := slices.Clone(g.widths), 0
-	least, most := 1<<30, -1<<30 // of the arrows, which have to stay on the pack
+	least, most := 1<<30, -1<<30 // of the items, which the pack has to stay at
 	for i, p := range g.pins {
 		sum += widths[i]
-		if at, there, _, _ := b.itemAt(p.card.of()); there {
+		if at, there, _, _ := b.itemAt(p.card.of()); there && !b.look.Folded {
 			least, most = min(least, at.X+at.W/2-arrowEdge), max(most, at.X+at.W/2+arrowEdge)
 		}
 	}

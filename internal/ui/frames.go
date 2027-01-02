@@ -7,7 +7,6 @@ import (
 	"log"
 	"maps"
 	"net/http"
-	"reflect"
 	"slices"
 	"strconv"
 	"sync/atomic"
@@ -214,7 +213,7 @@ func (w *windows) PinCard(serial int, r bar.Rect, m bar.Mark) {
 		c.Hide()
 		return
 	}
-	if isNew || !reflect.DeepEqual(m, c.mark) {
+	if isNew || m != c.mark {
 		if joined := m.Left || m.Right; joined != (c.mark.Left || c.mark.Right) {
 			roundCorners(c.WebviewWindow, !joined)
 		}

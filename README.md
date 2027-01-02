@@ -361,7 +361,7 @@ A topic without items doesn't show, but keeps its text and icon until you remove
 <summary><i>Draw your own cards (experimental)</i></summary>
 <br/>
 
-**This will still change.** A plugin can draw the card of an item, such as a chart or the last lines of a log. It is a folder with a `plugin.json`
+**This will still change.** [Writing a plugin](docs/plugins.md) has all of it, and this is the short version. A plugin can draw the card of an item, such as a chart or the last lines of a log. It is a folder with a `plugin.json`
 and a page for each of its renderers:
 
 ```json

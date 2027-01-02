@@ -16,6 +16,7 @@ type Mark struct {
 	Left  bool   `json:"left"`  // another card of the pack is there
 	Right bool   `json:"right"` // and there
 	Top   bool   `json:"top"`   // the bar is above it
+	Fixed string `json:"fixed"` // l or r is the end that stays where it is, beside the dot
 }
 
 type pinSpot struct {
@@ -94,6 +95,24 @@ func (b *Bar) itemAt(of cardOf) (at Place, there, own, known bool) {
 	return at, there || own, own, places != nil
 }
 
+// stripEnd is where the strip beside the dot starts: the near end of its first item. It is not ok on the bar, or while there
+// is no strip.
+func (b *Bar) stripEnd() (x int, ok bool) {
+	if !b.look.Folded || b.tip == nil || b.tipRect.W == 0 {
+		return 0, false
+	}
+	for _, at := range b.places["tip"] {
+		end := at.X
+		if b.look.Right {
+			end += at.W
+		}
+		if !ok || b.look.Right && end > x || !b.look.Right && end < x {
+			x, ok = end, true
+		}
+	}
+	return x + b.tipRect.X, ok
+}
+
 // pinSpots is where these cards go. Those that don't show get an empty place. It is not ok if there isn't room for all.
 func (b *Bar) pinSpots(pins []*pinned) ([]pinSpot, bool) {
 	spots, heights := make([]pinSpot, len(pins)), make([]int, len(pins))
@@ -140,6 +159,9 @@ func (b *Bar) pinSpots(pins []*pinned) ([]pinSpot, bool) {
 	}
 	slices.SortStableFunc(rooms, func(p, q room) int { return p.middle - q.middle })
 	packs := []pack{}
+	if _, ok := b.stripEnd(); ok && len(rooms) > 0 { // all start at the same place
+		packs, rooms = append(packs, b.packOf(pins, heights, rooms)), nil
+	}
 	for _, r := range rooms {
 		packs = append(packs, b.packOf(pins, heights, []room{r}))
 	}
@@ -158,7 +180,8 @@ func (b *Bar) pinSpots(pins []*pinned) ([]pinSpot, bool) {
 	return spots, true
 }
 
-// packOf puts a pack where the arrows are nearest to the middle of their cards, or where the user has left it.
+// packOf puts a pack where the arrows are nearest to the middle of their cards, or where the user has left it. Beside the
+// dot it starts with the strip.
 func (b *Bar) packOf(pins []*pinned, heights []int, rooms []room) pack {
 	p := pack{rooms: rooms}
 	held := slices.ContainsFunc(rooms, func(r room) bool { return pins[r.pin].held })
@@ -181,7 +204,14 @@ func (b *Bar) packOf(pins []*pinned, heights []int, rooms []room) pack {
 			least, most = max(least, r.middle+arrowEdge-p.w), min(most, r.middle-arrowEdge)
 		}
 	}
-	p.x = min(max(sum/n, least), most)
+	p.x = sum / n
+	if end, ok := b.stripEnd(); ok {
+		p.x = end
+		if b.look.Right {
+			p.x -= p.w
+		}
+	}
+	p.x = min(max(p.x, least), most)
 	p.x = max(first, min(p.x, last-p.w))
 	return p
 }
@@ -204,6 +234,13 @@ func (b *Bar) furnish(spots []pinSpot, pins []*pinned, p pack, n int) {
 			tag = b.tagHeight()
 		}
 	}
+	fixed := ""
+	if _, ok := b.stripEnd(); ok {
+		fixed = "l"
+		if b.look.Right {
+			fixed = "r"
+		}
+	}
 	h := min(p.h+tag, max(b.highest(), minCardH+tag))
 	x, y := p.x, b.rect.Y-b.cardGap()-h
 	if b.look.Top {
@@ -211,6 +248,9 @@ func (b *Bar) furnish(spots []pinSpot, pins []*pinned, p pack, n int) {
 	}
 	for i, r := range p.rooms {
 		s := pinSpot{card: Rect{x, y, r.w, h}, pack: n, mark: Mark{Tag: tag, Left: i > 0, Right: i < len(p.rooms)-1, Top: b.look.Top}}
+		if fixed == "l" && i == 0 || fixed == "r" && i == len(p.rooms)-1 {
+			s.mark.Fixed = fixed
+		}
 		s.window = s.card
 		if len(arrows) > 0 { // all windows are equally high
 			s.mark.Side = side
@@ -249,9 +289,9 @@ func (b *Bar) GrabPin(serial int, edges string) {
 	for _, e := range edges {
 		switch e {
 		case 'l':
-			g.left = true
+			g.left = p.mark.Fixed != "l"
 		case 'r':
-			g.right = true
+			g.right = p.mark.Fixed != "r"
 		case 'a':
 			g.away = true
 		}
@@ -322,7 +362,11 @@ func (b *Bar) drag() {
 		h = max(minCardH, min(h+dy, b.highest()-g.pins[0].mark.Tag))
 	}
 	for i, p := range g.pins {
-		p.w, p.h, p.sized, p.held = widths[i], h, true, true
+		p.w, p.h, p.sized = widths[i], h, true
+		if _, ok := b.stripEnd(); ok { // where it is on the bar stays as it was
+			continue
+		}
+		p.held = true
 		if at, there, _, _ := b.itemAt(p.card.of()); there {
 			p.off = x - at.X - at.W/2
 		}

@@ -375,8 +375,8 @@ func TestPinnedCardsFollowTheDot(t *testing.T) {
 	w.looks(func(l *Look) { l.Top, l.Right = true, true })
 	w.bar.TipSize(w.win.tip.Serial, 300, 28, false, nil)
 	w.itemsAt("tip", map[string]int{"a": 150, "b": 20})
-	want(t, "with it to another corner, mirrored", w.win.pins[a], Rect{2996 - 400, 36 + Gap, 400, 227})
-	want(t, "both", w.win.pins[b], Rect{2996 - 800, 36 + Gap, 400, 227})
+	want(t, "with it to another corner, mirrored", w.win.pins[a], Rect{w.win.tipAt.X + 230 - 400, 36 + Gap, 400, 227})
+	want(t, "both", w.win.pins[b], Rect{w.win.tipAt.X + 230 - 800, 36 + Gap, 400, 227})
 	w.looks(func(l *Look) { l.Top, l.Right, l.Folded = false, false, false })
 	want(t, "back along the bar", []int{w.win.pins[a].X, w.win.pins[b].X}, []int{1004, 2004})
 }
@@ -415,7 +415,7 @@ func TestAPinnedCardPointsAtTheStrip(t *testing.T) {
 	w.bar.TipSize(w.win.tip.Serial, 300, 28, false, nil)
 	w.itemsAt("tip", map[string]int{"a": 20})
 	x := w.win.tipAt.X + 20
-	want(t, "at its item", []any{w.win.pins[a].X, w.win.marks[a]}, []any{x, Mark{Side: "bottom", At: []int{40}}})
+	want(t, "at its item", []any{w.win.pins[a].X, w.win.marks[a]}, []any{x, Mark{Side: "bottom", At: []int{40}, Fixed: "l"}})
 	w.looks(func(l *Look) { l.Folded = false })
 	want(t, "and on the bar again", w.win.pins[a].X, 1004)
 }

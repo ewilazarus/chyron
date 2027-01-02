@@ -56,7 +56,7 @@ body.before, .see-through .before #card { border-right-width: 0; border-top-righ
 .after iframe { border-top-left-radius: 0; border-bottom-left-radius: 0; } .before iframe { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .tagged > iframe { border-top-left-radius: 0; border-top-right-radius: 0; }
 /* What the user drags to resize a pinned card. The corners are above the sides. */
-.edge { position: absolute; touch-action: none; } #card:not(.stays) > .edge { display: none; }
+.edge { position: absolute; touch-action: none; } #card:not(.stays) > .edge, .edge[hidden] { display: none; }
 .edge.l { left: -1px; top: 0; bottom: 0; width: 6px; cursor: ew-resize; } .edge.r { right: -1px; top: 0; bottom: 0; width: 6px; cursor: ew-resize; }
 .edge.a { left: 0; right: 0; height: 6px; cursor: ns-resize; } .edge.la, .edge.ra { width: 12px; height: 12px; }
 .edge.la { left: -1px; } .edge.ra { right: -1px; }
@@ -127,6 +127,7 @@ function stay(m) {
   for (const [name, on] of Object.entries({ after: m.left, before: m.right })) document.body.classList.toggle(name, on);
   const shapes = { a: 3, l: 2, r: 2, la: m.top ? 5 : 4, ra: m.top ? 4 : 5 };
   for (const e of document.querySelectorAll('.edge')) e.dataset.shape = shapes[e.classList[1]];
+  for (const e of document.querySelectorAll('.edge')) e.hidden = !!m.fixed && e.classList[1].startsWith(m.fixed);
   card.style.setProperty('--tag', m.tag + 'px');
   named();
 }
